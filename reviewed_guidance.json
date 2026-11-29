@@ -53746,6 +53746,17 @@
         "scope": "The weekly backstop for 2026-W47 (weekly:2026-W47, the only item in the live queue), against the live bundles published 2026-11-22T21:28:36+00:00 (publish run 45072017904, tool 2.59.0; collection 2026-11-22 about 12:24-12:26 CST). Pred.gg could not be refreshed in that collection ('Pred.gg: no structured page responses found'), so Bronze+ to Paragon+ keep their Pred.gg 1.18 (version 170) samples of 11 Nov, labelled retained, and the new Master+ rank has no Pred.gg sample or definitions at all. Every inactive plan on any rank was checked: Akeron Support and Wukong Offlane (all seven ranks, parked by the owner's 1.18 decisions) and, on Master+ only, the other 92 plans, which wait there because Master+ has no Pred.gg mechanics to compare their preconditions with. Drongo Carry is active on every rank since PR #227. All 87 reviewed Gold+ grades are withheld (Gold+: 'Retained sample; refresh required to reassess this tier'; other ranks: 'Review covers a different cohort'); none has moved statistics against it, so none was rechecked or changed. Not a full review.",
         "ledger": "docs/rechecks/2026-11-22-2132-ledger.json",
         "result": "0 changed, 0 checked and retained, 2 unresolved"
+      },
+      {
+        "kind": "weekly",
+        "week": "2026-W48",
+        "reviewed_at": "2026-11-29T21:40:00+00:00",
+        "items": [
+          "weekly:2026-W48"
+        ],
+        "scope": "The weekly backstop for 2026-W48 (weekly:2026-W48), against the live bundles published 2026-11-29T20:46:47+00:00 (publish run 46308211854, tool 2.59.0; collection 2026-11-29 about 14:41-14:44 CST, cloud host). The live queue also held 91 plan-mechanics items and patch-change:15140aded67576 (live patch 1.18.2, guidance reviewed for 1.18). Pred.gg failed on all seven ranks in that collection ('Pred.gg: no structured page responses found'), with no retained sample or definitions, so item, ability and loadout text is the omeda.city fallback and no rank has a Pred.gg sample. Every one of the 94 reviewed plans is inactive on every rank and was checked: 91 report changed mechanics that cannot be compared with fallback text, Akeron Support and Wukong Offlane stay parked by the owner's 1.18 decisions, and Argus Support waits only on the 1.18.2 review. All 87 reviewed Gold+ grades are withheld ('Patch or guidance needs review'); with no Pred.gg sample there is nothing to recheck them against, so none was rechecked or changed. The 91 plan-mechanics items and the patch-change item stay queued. Not a full review and not a 1.18.2 build pass.",
+        "ledger": "docs/rechecks/2026-11-29-2134-ledger.json",
+        "result": "0 changed, 0 checked and retained, 94 unresolved"
       }
     ]
   },
