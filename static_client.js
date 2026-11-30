@@ -489,10 +489,21 @@ if (APP_CONFIG.mode === 'static') {
       if (!withdrawn) return true;
       return !withdrawnHere(at);
     };
-    for (const url of saved) if (savedBracket(url) === bracket && url !== bundleURL && !(await keep(url))) await data.delete(url);
+    // Without Web Locks a newer release can be saved between keep()'s check and the removal, and one that lists the
+    // same checksum-named file leaves it as it is (Muse review of PR #241 at 29927c9). So the file is held while it is
+    // removed and put back if this publication no longer stands. Paired with the newer commit's own re-check of its
+    // bundle after its manifest write, one of the two always sees the other.
+    const drop = async url => {
+      if (locked) return data.delete(url);
+      let held; try { const res = await data.match(url); held = res && {bytes: await res.arrayBuffer(), headers: res.headers}; } catch { return; }
+      if (!held) return;
+      await data.delete(url);
+      if (!(await stillStands())) await data.put(url, new Response(held.bytes, {headers: held.headers}));
+    };
+    for (const url of saved) if (savedBracket(url) === bracket && url !== bundleURL && !(await keep(url))) await drop(url);
     // Evidence saved for an older publication of this rank is removed with it.
     const current = new Set([entry.projection?.guide, entry.projection?.catalog, entry.projection?.history, entry.projection?.shared, ...Object.values(entry.projection?.heroes || {})].filter(Boolean).map(p => siteURL(p.url)));
-    for (const url of saved) if (evidenceBracket(url) === bracket && !current.has(url) && !(await keep(url))) await data.delete(url);
+    for (const url of saved) if (evidenceBracket(url) === bracket && !current.has(url) && !(await keep(url))) await drop(url);
     return true;
   }
   // ---- Evidence annexes (audit item 11). The core holds everything the engine and the main screens read; display-only

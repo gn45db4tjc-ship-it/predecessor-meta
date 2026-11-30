@@ -23,13 +23,15 @@ function store() {
   return {entries, caches: {open: async () => cache}};
 }
 
-function client(shared, liveManifest, beforePut = null, {beforeKeys = null, served = null} = {}) {
+function client(shared, liveManifest, beforePut = null, {beforeKeys = null, served = null, beforeDelete = null} = {}) {
   // beforePut lets a test hold one tab at a chosen write while another tab runs (an interleaving without Web Locks);
-  // beforeKeys does the same at a listing of the store. `served` is the server's Date on the live manifest.
-  const caches = !beforePut && !beforeKeys ? shared.caches : {open: async name => {
+  // beforeKeys does the same at a listing of the store, and beforeDelete at a removal. `served` is the server's Date
+  // on the live manifest.
+  const caches = !beforePut && !beforeKeys && !beforeDelete ? shared.caches : {open: async name => {
     const cache = await shared.caches.open(name);
     return {...cache, put: async (url, response) => { if (beforePut) await beforePut(String(url)); return cache.put(url, response); },
-      keys: async () => { if (beforeKeys) await beforeKeys(); return cache.keys(); }};
+      keys: async () => { if (beforeKeys) await beforeKeys(); return cache.keys(); },
+      delete: async url => { if (beforeDelete) await beforeDelete(String(url)); return cache.delete(url); }};
   }};
   const sandbox = {caches, Response, URL, JSON, Date, Set, Object, console, navigator: {},
     fetch: async () => liveManifest ? new Response(JSON.stringify(liveManifest), {status: 200, headers: served ? {Date: served} : {}}) : (() => { throw new Error('offline'); })(),
@@ -308,4 +310,24 @@ test('F16: a delayed unmarked save of the same publication never hides a rollbac
   assert.equal(await earlyRun, true);
   assert.equal(await client(shared, null).commitNow(newer.manifest, 'gold', newer.entry, newer.loaded), 'superseded', 'the withdrawn publication stays withdrawn offline');
   assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at, rolledBack.manifest.published_at);
+});
+
+test('F16: a rollback\'s cleanup never removes a bundle a newer release saved meanwhile still lists', async () => {
+  // Muse review of #241 at 29927c9: without Web Locks, the rollback's cleanup checked that it still stood, a newer
+  // release listing the same checksum-named bundle was then saved (leaving the file as it was), and the cleanup removed
+  // the bundle, so the standing release had no saved bundle offline.
+  const shared = store(), withdrawn = publication('2026-11-27T09:23:00Z', 'b'), rolledBack = publication('2026-11-27T08:23:00Z', 'a');
+  const release = {...publication('2026-11-27T10:23:00Z', 'b'), manifest: {published_at: '2026-11-27T10:23:00Z', cohorts: {gold: withdrawn.entry}}};
+  await client(shared, withdrawn.manifest).commitNow(withdrawn.manifest, 'gold', withdrawn.entry, withdrawn.loaded);
+  let reached, go;
+  const atDelete = new Promise(resolve => { reached = resolve; }), resume = new Promise(resolve => { go = resolve; });
+  const hold = async url => { if (url === SITE + withdrawn.entry.url) { reached(); await resume; } };
+  const rollbackRun = client(shared, rolledBack.manifest, null, {beforeDelete: hold})
+    .commitNow(rolledBack.manifest, 'gold', rolledBack.entry, rolledBack.loaded);
+  await atDelete;                                   // checked that it stands; the removal waits
+  assert.equal(await client(shared, release.manifest).commitNow(release.manifest, 'gold', withdrawn.entry, withdrawn.loaded), true);
+  go();
+  await rollbackRun;
+  assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at, release.manifest.published_at, 'the newer release stands');
+  assert.ok(shared.entries.has(SITE + withdrawn.entry.url), 'the bundle it lists is still saved');
 });

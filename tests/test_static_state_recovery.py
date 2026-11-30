@@ -257,6 +257,9 @@ class PartialRecovery(unittest.TestCase):
         sp.restore_from_live(self.dir, SITE, fetch=live_site(self.live, broken={'silver'}))
         first = sp.load_state(self.dir)['live_recovery']
         older = dict(self.live, silver=dict(self.live['silver'], generated_at='2026-09-30T16:40:02-05:00'))
+        # Codex review of #241 at 29927c9: the older bundle failing its checksum first must not lower the pending date.
+        sp.restore_from_live(self.dir, SITE, fetch=live_site(older, broken={'silver'}))
+        self.assertEqual(sp.load_state(self.dir)['live_recovery']['pending'], {'silver': SILVER_AT})
         report = sp.restore_from_live(self.dir, SITE, fetch=live_site(older))
         self.assertIn('silver', report['rejected'])
         state = sp.load_state(self.dir)

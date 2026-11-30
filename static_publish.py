@@ -669,6 +669,11 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
         # from it and dropped from the record, so the hold for the missing newer bundle ended. A pending rank stays
         # pending until a bundle at least as new as the one the live site had replaces it.
         for b, at in (recovery.get('pending') or {}).items():
+            # A rank whose older live bundle also failed keeps the newer date it was pending for (Codex review of #241
+            # at 29927c9: the older date replaced it, and restoring that older bundle next time ended the hold).
+            if b in left and at and not replaced({'generated_at': left[b]} if left[b] else None, at):
+                left[b] = at
+                continue
             if b != '*' and b in CONFIG['brackets'] and b not in left and not replaced(load_publication(folder, b), at):
                 left[b] = at
                 report['rejected'].setdefault(b, 'not on the live site any more and not replaced' if b not in wanted
