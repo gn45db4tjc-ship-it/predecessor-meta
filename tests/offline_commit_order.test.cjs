@@ -345,6 +345,29 @@ test('F16: without Web Locks, a rollback removes no bundle another rank of a new
   assert.ok(shared.entries.has(SITE + main.cohorts.gold.url), 'the Gold bundle it lists is saved (' + first + ')');
 });
 
+test('F16: without Web Locks, a superseded tab never removes the bundle it wrote once a newer release lists it', async () => {
+  // Codex review of #241 at 307c8db: a stale tab wrote bundle A, lost to P2 (naming B) and paused at removing A; a
+  // third tab then saved P3 naming A, leaving A as it was because it was already saved. The stale tab resumed and
+  // removed A, so the standing P3 had no saved bundle offline.
+  const stale = publication('2026-11-27T08:23:00Z', 'a'), p2 = publication('2026-11-27T09:23:00Z', 'b');
+  const p3 = {published_at: '2026-11-27T10:23:00Z', cohorts: {gold: stale.entry}};
+  const shared = store();
+  let reached, go, wroteA = false;
+  const atDelete = new Promise(resolve => { reached = resolve; }), resume = new Promise(resolve => { go = resolve; });
+  // The stale tab passes its check, then P2 is saved before it writes its manifest.
+  const staleTab = client(shared, null, async url => { if (url === SITE + stale.entry.url && !wroteA) { wroteA = true; return; }
+    if (url.includes('/saved-manifests/') && wroteA && !shared.entries.has(SITE + p2.entry.url)) await client(shared, p2.manifest).commitNow(p2.manifest, 'gold', p2.entry, p2.loaded); },
+    {beforeDelete: async url => { if (url === SITE + stale.entry.url) { reached(); await resume; } }});
+  const staleRun = staleTab.commitNow(stale.manifest, 'gold', stale.entry, stale.loaded);
+  const first = await Promise.race([atDelete.then(() => 'at delete'), staleRun.then(() => 'done')]);
+  assert.equal(await client(shared, p3).commitNow(p3, 'gold', stale.entry, stale.loaded), true);
+  go();
+  await staleRun;
+  const main = JSON.parse(shared.entries.get(SITE + 'manifest.json'));
+  assert.equal(main.published_at, p3.published_at, 'P3 stands');
+  assert.ok(shared.entries.has(SITE + stale.entry.url), 'the bundle P3 lists is saved (' + first + ')');
+});
+
 test('F16: under Web Locks, superseded and withdrawn bundles are removed', async () => {
   const newer = publication('2026-11-27T09:23:00Z', 'b'), rolledBack = publication('2026-11-27T08:23:00Z', 'a');
   const shared = store();

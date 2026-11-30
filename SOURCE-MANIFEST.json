@@ -393,7 +393,7 @@
     "docs/rechecks/2026-11-15-2040.md": "87168f5054584ef1068df4b08fc7680285497fcf1ef4036a5c192e44e5c90bc7",
     "docs/rechecks/2026-11-22-2132-ledger.json": "cfcfad4be1fbf72c17e7d978c843dc5d463968ba6ada272320184b12a99c8df1",
     "docs/rechecks/2026-11-22-2132.md": "443d1c0143103558a080049acf67b0e18d7ffb7a03254476d7ff173326abedab",
-    "tests/offline_commit_order.test.cjs": "539c748550acdf3f7cbd3e653e75ee387fc2df79a64f552225eb4bcfd3b6fa33",
+    "tests/offline_commit_order.test.cjs": "8a43d8e6789fb07dfbdf59bdc3f25887e8b7c23ec897d645c10de5ee75ca26b3",
     "tests/test_static_official_year.py": "2d182feface93cfe3d344d376e76020668cde586ccf3085456e9786a17c60331",
     "tests/test_static_omeda_items.py": "637b167aa88de9367da616801875da9e32b16751aaad5f5f4fb01e70e6341e21",
     "tests/test_static_pred_access_scope.py": "2d5283aa8f43d3d14d834bf0d14a496dd8740b200409ffabe03ca8778d2a9b1e",
