@@ -149,7 +149,8 @@ test('F16: without Web Locks, an older tab that writes after the newer tab finis
   assert.equal(await oldRun, 'superseded');
   assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at, newer.manifest.published_at, 'the main copy is the newer one');
   assert.ok(shared.entries.has(SITE + newer.entry.url), 'the newer bundle is still saved');
-  assert.ok(!shared.entries.has(SITE + older.entry.url), 'the older tab took its own bundle back');
+  // Without Web Locks no saved bundle is removed (Muse review at 307c8db); the older bundle is left unused.
+  assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).cohorts.gold.url, newer.entry.url, 'the older bundle is not the one described');
   const copies = [...shared.entries.keys()].filter(url => url.includes('/saved-manifests/'));
   assert.deepEqual(copies.map(url => JSON.parse(shared.entries.get(url)).published_at), [newer.manifest.published_at]);
 });
@@ -182,7 +183,7 @@ test('F16: a stale tab holding the withdrawn newer publication cannot undo a sav
     assert.equal(await client(shared, live).commitNow(newer.manifest, 'gold', newer.entry, newer.loaded), 'superseded', live ? 'online' : 'offline');
     assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at, rolledBack.manifest.published_at);
     assert.ok(shared.entries.has(SITE + rolledBack.entry.url), 'the rolled-back bundle is still saved');
-    assert.ok(!shared.entries.has(SITE + newer.entry.url), 'the withdrawn bundle was not saved again');
+    assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).cohorts.gold.url, rolledBack.entry.url, 'the withdrawn bundle is not the one described');
   }
 });
 
@@ -218,7 +219,7 @@ test('F16: a rollback that lands between a tab\'s copy and main writes still sta
   assert.equal(await staleRun, 'superseded');
   assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at, rolledBack.manifest.published_at, 'the rollback stands');
   assert.ok(shared.entries.has(SITE + rolledBack.entry.url), 'the rolled-back bundle is still saved');
-  assert.ok(!shared.entries.has(SITE + newer.entry.url), 'the withdrawn bundle was taken back');
+  assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).cohorts.gold.url, rolledBack.entry.url, 'the withdrawn bundle is not the one described');
   const copies = [...shared.entries.keys()].filter(url => url.includes('/saved-manifests/'));
   assert.deepEqual(copies.map(url => JSON.parse(shared.entries.get(url)).published_at), [rolledBack.manifest.published_at]);
 });
@@ -240,7 +241,7 @@ test('F16: a stale tab that runs while the rollback tab is paused before its mai
     assert.equal(await rollbackRun, true);
     assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at, rolledBack.manifest.published_at, 'the rollback stands');
     assert.ok(shared.entries.has(SITE + rolledBack.entry.url), 'the rolled-back bundle is still saved');
-    assert.ok(!shared.entries.has(SITE + newer.entry.url), 'the withdrawn bundle is gone');
+    assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).cohorts.gold.url, rolledBack.entry.url, 'the withdrawn bundle is not the one described');
   }
 });
 
@@ -312,22 +313,46 @@ test('F16: a delayed unmarked save of the same publication never hides a rollbac
   assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at, rolledBack.manifest.published_at);
 });
 
-test('F16: a rollback\'s cleanup never removes a bundle a newer release saved meanwhile still lists', async () => {
-  // Muse review of #241 at 29927c9: without Web Locks, the rollback's cleanup checked that it still stood, a newer
-  // release listing the same checksum-named bundle was then saved (leaving the file as it was), and the cleanup removed
-  // the bundle, so the standing release had no saved bundle offline.
-  const shared = store(), withdrawn = publication('2026-11-27T09:23:00Z', 'b'), rolledBack = publication('2026-11-27T08:23:00Z', 'a');
-  const release = {...publication('2026-11-27T10:23:00Z', 'b'), manifest: {published_at: '2026-11-27T10:23:00Z', cohorts: {gold: withdrawn.entry}}};
+test('F16: without Web Locks, a rollback removes no bundle another rank of a newer release still lists', async () => {
+  // Muse reviews of #241 at 29927c9 and 307c8db: without Web Locks, the rollback's cleanup removed the bundle of the
+  // publication it withdrew. A newer release saved by another tab for a different rank listed the same checksum-named
+  // bundle for this one, and its manifest could land after any check the rollback made, so the standing release had no
+  // saved bundle for that rank offline. Without Web Locks no saved bundle is removed now.
+  const withdrawn = publication('2026-11-27T09:23:00Z', 'b'), rolledBack = publication('2026-11-27T08:23:00Z', 'a');
+  const silver = {status: 'available', sha256: sha('d'), url: 'bundles/silver-' + sha('d') + '.json', generated_at: '2026-11-27T10:23:00Z'};
+  const release = {published_at: '2026-11-27T10:23:00Z', cohorts: {gold: withdrawn.entry, silver}};
+  // The release tab reads what is saved (the Gold bundle is there) and pauses before writing its manifest; the rollback
+  // reaches its cleanup and, if it removes the bundle at all, does so and finishes while the release is paused.
+  const shared = store();
   await client(shared, withdrawn.manifest).commitNow(withdrawn.manifest, 'gold', withdrawn.entry, withdrawn.loaded);
-  let reached, go;
-  const atDelete = new Promise(resolve => { reached = resolve; }), resume = new Promise(resolve => { go = resolve; });
-  const hold = async url => { if (url === SITE + withdrawn.entry.url) { reached(); await resume; } };
-  const rollbackRun = client(shared, rolledBack.manifest, null, {beforeDelete: hold})
-    .commitNow(rolledBack.manifest, 'gold', rolledBack.entry, rolledBack.loaded);
-  await atDelete;                                   // checked that it stands; the removal waits
-  assert.equal(await client(shared, release.manifest).commitNow(release.manifest, 'gold', withdrawn.entry, withdrawn.loaded), true);
-  go();
-  await rollbackRun;
-  assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at, release.manifest.published_at, 'the newer release stands');
-  assert.ok(shared.entries.has(SITE + withdrawn.entry.url), 'the bundle it lists is still saved');
+  let releaseHeld, releaseGo, rollbackHeld, rollbackGo;
+  const atCopy = new Promise(resolve => { releaseHeld = resolve; }), releaseResume = new Promise(resolve => { releaseGo = resolve; });
+  const atDelete = new Promise(resolve => { rollbackHeld = resolve; }), rollbackResume = new Promise(resolve => { rollbackGo = resolve; });
+  const tab = client(shared, release, async url => { if (url.includes('/saved-manifests/')) { releaseHeld(); await releaseResume; } });
+  tab.S.bracket = 'silver';
+  const rollback = client(shared, rolledBack.manifest, null, {served: 'Fri, 27 Nov 2026 09:30:00 GMT',
+    beforeDelete: async url => { if (url === SITE + withdrawn.entry.url) { rollbackHeld(); await rollbackResume; } }});
+  const rollbackRun = rollback.commitNow(rolledBack.manifest, 'gold', rolledBack.entry, rolledBack.loaded);
+  const first = await Promise.race([atDelete.then(() => 'at delete'), rollbackRun.then(() => 'done')]);
+  const releaseRun = tab.commitNow(release, 'silver', silver, {url: silver.url, bytes: '{"bundle":"d"}'});
+  await atCopy;                                     // the release saw the Gold bundle saved; its manifest waits
+  rollbackGo();
+  await rollbackRun;                                // the rollback finished while the release was paused
+  releaseGo();
+  assert.equal(await releaseRun, true);
+  const main = JSON.parse(shared.entries.get(SITE + 'manifest.json'));
+  assert.equal(main.published_at, release.published_at, 'the newer release stands');
+  assert.ok(shared.entries.has(SITE + main.cohorts.gold.url), 'the Gold bundle it lists is saved (' + first + ')');
+});
+
+test('F16: under Web Locks, superseded and withdrawn bundles are removed', async () => {
+  const newer = publication('2026-11-27T09:23:00Z', 'b'), rolledBack = publication('2026-11-27T08:23:00Z', 'a');
+  const shared = store();
+  await client(shared, newer.manifest).commitNow(newer.manifest, 'gold', newer.entry, newer.loaded, true);
+  assert.equal(await client(shared, rolledBack.manifest).commitNow(rolledBack.manifest, 'gold', rolledBack.entry, rolledBack.loaded, true), true);
+  assert.ok(shared.entries.has(SITE + rolledBack.entry.url), 'the rolled-back bundle is saved');
+  assert.ok(!shared.entries.has(SITE + newer.entry.url), 'the withdrawn bundle is removed');
+  const next = publication('2026-11-27T10:23:00Z', 'c');
+  assert.equal(await client(shared, next.manifest).commitNow(next.manifest, 'gold', next.entry, next.loaded, true), true);
+  assert.ok(!shared.entries.has(SITE + rolledBack.entry.url), 'the older bundle is pruned by the newer save');
 });

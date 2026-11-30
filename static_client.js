@@ -355,10 +355,11 @@ if (APP_CONFIG.mode === 'static') {
   const standsOver = (a, b) => !!a && (!b || (a.published_at === b.published_at ? mark(a) > mark(b)
     : (withdrew(a, b) || (!withdrew(b, a) && olderPublication(b, a)))));
   // `locked` is true when Web Locks serialize every tab's commit. Without them, the Cache API has no compare-and-
-  // delete, so a commit never removes another publication's files on its own judgment (a paused stale tab removed a
-  // rollback's copy and bundle that were written after it looked: Codex verify of PR #241, VERIFY-4 h). It removes
-  // only its own files, and files of publications its own live check withdrew, each re-checked just before removal;
-  // which saved manifest stands is decided by standsOver whatever is left.
+  // delete, so a commit never removes a saved bundle or evidence file, not even its own (a paused stale tab removed a
+  // rollback's copy and bundle that were written after it looked: Codex verify of PR #241, VERIFY-4 h; a newer tab
+  // can list the same checksum-named file: Muse review at 307c8db). It removes only manifest copies: its own when it
+  // does not stand, and on a verified rollback those of the publications it withdrew. Which saved manifest stands is
+  // decided by standsOver whatever is left.
   async function commitNow(manifest, bracket, entry, loaded, locked = false) {
     const overtaken = () => S.bracket === bracket && !!site.loadedEntry && site.loadedEntry !== entry
       && (site.loadedEntry.sha256 !== entry.sha256 || site.loadedEntry.projection?.core?.sha256 !== entry.projection?.core?.sha256);
@@ -428,7 +429,7 @@ if (APP_CONFIG.mode === 'static') {
     const latest = await savedManifest();
     if (mustBeServed(latest)) {
       if (!(await served())) {
-        if (wroteTarget && !describedBy(latest).has(target)) await data.delete(target);
+        if (locked && wroteTarget && !describedBy(latest).has(target)) await data.delete(target);
         return keepUnderNewer(latest);
       }
       rollback = true;
@@ -471,39 +472,29 @@ if (APP_CONFIG.mode === 'static') {
       // Another tab's publication stands; leave its files alone and take back only this tab's own bundle and
       // manifest copy, unless that publication describes the bundle too.
       const kept = await keepUnderNewer(final);
-      if (kept !== true && wroteTarget) await data.delete(target);
+      if (locked && kept !== true && wroteTarget) await data.delete(target);
       await data.delete(ownCopy);
       return kept;
     }
     // This commit's own bundle was taken by another tab's cleanup while it saved: put it back (its bytes are verified).
     if (target && !(await data.match(target))) await data.put(target, new Response(loaded.bytes, {headers: stamped(manifest)}));
-    const stillStands = async () => (await savedManifest())?.published_at === manifest.published_at;
     if (locked) for (const url of await copies()) if (url !== ownCopy && olderPublication(await readJSON(url), manifest)) await data.delete(url);
     // A file saved for a newer publication is kept, unless this commit is the rollback that withdrew that publication.
-    // Without Web Locks, only files of publications this commit's live check withdrew are removed, and only while
-    // this publication still stands.
+    // Without Web Locks no saved bundle or evidence file is removed at all: another tab may be saving a newer
+    // publication that lists the same checksum-named file for a rank it did not load, and its manifest can land after
+    // any check made here (Muse review of PR #241 at 307c8db). Such files only take storage; which one is served is
+    // decided by the standing manifest, and the next commit under Web Locks removes them.
     const keep = async url => {
+      if (!locked) return true;
       let at; try { at = (await data.match(url))?.headers.get(PUBLISHED_HEADER); } catch { return true; }
-      if (!locked) return !(withdrawnHere(at) && await stillStands());
       if (!(await savedForNewer(data, url, manifest))) return false;
       if (!withdrawn) return true;
       return !withdrawnHere(at);
     };
-    // Without Web Locks a newer release can be saved between keep()'s check and the removal, and one that lists the
-    // same checksum-named file leaves it as it is (Muse review of PR #241 at 29927c9). So the file is held while it is
-    // removed and put back if this publication no longer stands. Paired with the newer commit's own re-check of its
-    // bundle after its manifest write, one of the two always sees the other.
-    const drop = async url => {
-      if (locked) return data.delete(url);
-      let held; try { const res = await data.match(url); held = res && {bytes: await res.arrayBuffer(), headers: res.headers}; } catch { return; }
-      if (!held) return;
-      await data.delete(url);
-      if (!(await stillStands())) await data.put(url, new Response(held.bytes, {headers: held.headers}));
-    };
-    for (const url of saved) if (savedBracket(url) === bracket && url !== bundleURL && !(await keep(url))) await drop(url);
+    for (const url of saved) if (savedBracket(url) === bracket && url !== bundleURL && !(await keep(url))) await data.delete(url);
     // Evidence saved for an older publication of this rank is removed with it.
     const current = new Set([entry.projection?.guide, entry.projection?.catalog, entry.projection?.history, entry.projection?.shared, ...Object.values(entry.projection?.heroes || {})].filter(Boolean).map(p => siteURL(p.url)));
-    for (const url of saved) if (evidenceBracket(url) === bracket && !current.has(url) && !(await keep(url))) await drop(url);
+    for (const url of saved) if (evidenceBracket(url) === bracket && !current.has(url) && !(await keep(url))) await data.delete(url);
     return true;
   }
   // ---- Evidence annexes (audit item 11). The core holds everything the engine and the main screens read; display-only
