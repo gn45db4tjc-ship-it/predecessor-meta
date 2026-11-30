@@ -70,6 +70,20 @@ class YearResolution(unittest.TestCase):
         self.assertEqual(parse(article('It launches in November 2026.', published=None), at(2027, 1, 1))['release_date'], None)
         self.assertEqual(parse(article('It launches on November 20, 2026.', published=None), at(2027, 1, 1))['release_date'], '2026-11-20')
 
+    def test_a_weekday_or_year_written_in_another_form_is_still_checked(self):
+        # Codex verify of PR #241 (VERIFY-4 a): "Friday the 3rd" skipped the weekday check, and "3rd November, 2027"
+        # dropped the year after the comma and took the article's 2026. Both read as live on 3 November 2026.
+        for sentence in ('It launches on Friday the 3rd November 2026.', 'It launches on Friday, the 3rd November.',
+                         'It launches on Tuesday 3rd November, 2027.', 'It launches on Friday, November 3rd, 2026.'):
+            a = parse(article(sentence), at(2027, 1, 1))
+            self.assertEqual((a['status'], a['release_date']), ('release date unverified', None), sentence)
+        self.assertEqual(parse(article('It launches on Tuesday the 3rd November 2026.'), at(2027, 1, 1))['release_date'], '2026-11-03')
+        self.assertEqual(parse(article('It launches on Wednesday 3rd November, 2027.'), at(2027, 1, 1))['release_date'], '2027-11-03')
+        a = parse(article('Update 1.18 launches on 3rd November.', hotfix='5th January, 2027'), at(2027, 1, 6))
+        self.assertEqual(a['hotfixes'][0]['release_date'], '2027-01-05')
+        html = article('Update 1.18 launches on 3rd November.').replace('</div>', '<p>v1.18.1 - 5th January, 2027</p></div>')
+        self.assertEqual(parse(html, at(2027, 1, 6))['hotfixes'][0]['release_date'], '2027-01-05')
+
     def test_without_a_publication_date_the_clock_anchors_the_nearest_year(self):
         self.assertEqual(parse(article('Update 1.18 launches on 3rd November.', published=None), at(2027, 1, 1))['release_date'], '2026-11-03')
 

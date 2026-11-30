@@ -218,6 +218,21 @@ class KeptItems(unittest.TestCase):
                 self.assertFalse(sp.optional_pred_only(attempt, b), meta)
                 self.assertTrue(sp.required_source_failure(attempt), meta)
 
+    def test_saved_text_ids_keep_their_own_key(self):
+        # Codex verify of PR #241 (VERIFY-4 f): saved keys "1" and "01" both came back as id 1, so the rebuilt index
+        # lost one item, and a saved "²" key (text, and digits to str.isdigit()) raised in int() and stopped retention.
+        first = next(iter(self.saved['omeda_items'].values()))
+        index = {'1': dict(first, slug='one', display_name='One'), '01': dict(first, slug='zero-one', display_name='Zero One'),
+                 '\u00b2': dict(first, slug='squared', display_name='Squared'), 'abc': dict(first, slug='text', display_name='Text')}
+        saved = dict(copy.deepcopy(self.saved), omeda_items=index)
+        m.save_bundle(saved, self.tmp / 'last_available_gold.json', False)
+        previous = m.previous_omeda_items('gold')
+        self.assertEqual(sorted((repr(r['id']), r['slug']) for r in previous['items']),
+                         sorted([('1', 'one'), ("'01'", 'zero-one'), ("'\u00b2'", 'squared'), ("'abc'", 'text')]))
+        _, b = self.build(previous['items'], {'items_error': 'URLError: timed out',
+                                              'items_retained': {'fetched_at': previous['fetched_at'], 'collector': previous['collector']}})
+        self.assertEqual(sorted(v['slug'] for v in b['omeda_items'].values()), ['one', 'squared', 'text', 'zero-one'])
+
     def test_items_kept_again_keep_their_original_date_and_collector(self):
         older = '2026-09-01T18:00:00-05:00'
         saved = copy.deepcopy(self.saved)

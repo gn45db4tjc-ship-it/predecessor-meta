@@ -27,7 +27,11 @@ class UnreadableQueue(unittest.TestCase):
         api = FakeIssues([{'number': 4, 'title': 'Watchdog: Rechecks are overdue', 'body': '<!-- watchdog:queue-overdue -->'}])
         # Muse review of PR #241: a wrong-typed rechecks beside a packets list, and non-object entries.
         for index in (None, [], {'something': 1}, {'rechecks': 'x'}, {'rechecks': 'x', 'packets': []},
-                      {'rechecks': {'a': 1}, 'packets': []}, {'rechecks': ['x']}, {'rechecks': [], 'packets': [3]}):
+                      {'rechecks': {'a': 1}, 'packets': []}, {'rechecks': ['x']}, {'rechecks': [], 'packets': [3]},
+                      # Codex verify of PR #241 (VERIFY-4 g): the producer's "queue unknown" is an explicit null, and
+                      # an entry with no readable date cannot be judged.
+                      {'rechecks': None, 'packets': []}, {'rechecks': [{'id': 'grade:x'}], 'packets': []},
+                      {'rechecks': [{'id': 'grade:x', 'first_queued_at': 'soon'}]}, {'packets': [{'id': 'p', 'review_due': True}]}):
             with self.subTest(index=index):
                 problems = watchdog.check(manifest(), index, NOW)
                 self.assertNotIn('queue-overdue', ids(problems))
@@ -49,6 +53,18 @@ class UnreadableQueue(unittest.TestCase):
     def test_an_unreadable_manifest_closes_nothing(self):
         state = {'open': {'stats-age': {'first_seen': iso(3)}, 'collector-quiet': {'first_seen': iso(3)}}}
         self.assertEqual(watchdog.unknown_ids(None, None, state), {'stats-age', 'collector-quiet'})
+
+
+class OverflowingTimes(unittest.TestCase):
+    def test_a_time_past_the_calendar_reads_as_no_time(self):
+        # Codex verify of PR #241 (VERIFY-4 g): an offset that moves a time past year 1 raised OverflowError in the
+        # dispatch history and stopped the watchdog.
+        for value in ('0001-01-01T00:00:00+05:00', '9999-12-31T23:59:59-05:00'):
+            self.assertIsNone(watchdog.utc(value), value)
+        state = {'dispatches': ['0001-01-01T00:00:00+05:00', iso(1)], 'open': {'x': {'first_seen': '0001-01-01T00:00:00+05:00'}}}
+        new = watchdog.next_state(state, [], {'dispatch': False}, NOW)
+        self.assertEqual(new['dispatches'], [iso(1)])
+        self.assertEqual([m['hours'] for m in new['misses'] if m['event'] == 'cleared'], [None])
 
 
 class WrongShapedState(unittest.TestCase):

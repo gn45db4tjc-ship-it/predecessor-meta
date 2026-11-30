@@ -23,14 +23,16 @@ function store() {
   return {entries, caches: {open: async () => cache}};
 }
 
-function client(shared, liveManifest, beforePut = null) {
-  // beforePut lets a test hold one tab at a chosen write while another tab runs (an interleaving without Web Locks).
-  const caches = !beforePut ? shared.caches : {open: async name => {
+function client(shared, liveManifest, beforePut = null, {beforeKeys = null, served = null} = {}) {
+  // beforePut lets a test hold one tab at a chosen write while another tab runs (an interleaving without Web Locks);
+  // beforeKeys does the same at a listing of the store. `served` is the server's Date on the live manifest.
+  const caches = !beforePut && !beforeKeys ? shared.caches : {open: async name => {
     const cache = await shared.caches.open(name);
-    return {...cache, put: async (url, response) => { await beforePut(String(url)); return cache.put(url, response); }};
+    return {...cache, put: async (url, response) => { if (beforePut) await beforePut(String(url)); return cache.put(url, response); },
+      keys: async () => { if (beforeKeys) await beforeKeys(); return cache.keys(); }};
   }};
   const sandbox = {caches, Response, URL, JSON, Date, Set, Object, console, navigator: {},
-    fetch: async () => liveManifest ? new Response(JSON.stringify(liveManifest), {status: 200}) : (() => { throw new Error('offline'); })(),
+    fetch: async () => liveManifest ? new Response(JSON.stringify(liveManifest), {status: 200, headers: served ? {Date: served} : {}}) : (() => { throw new Error('offline'); })(),
     S: {bracket: 'gold'}, site: {}, connectionLost: false, APP_CONFIG: {manifest: 'manifest.json'},
     baseURL: SITE, publicationBytes: (entry, url) => url === entry.url};
   // The page's own siteURL, which accepts only published paths (Codex review of #241 at bbed6ae: a stand-in that
@@ -153,10 +155,16 @@ test('F16: without Web Locks, an older tab that writes after the newer tab finis
 test('F16: a manifest copy is named by its publication and never overwritten by another', async () => {
   const shared = store(), first = publication('2026-11-27T08:23:00Z', 'a'), second = publication('2026-11-27T09:23:00Z', 'b');
   const tab = client(shared, null);
-  await tab.commitNow(first.manifest, 'gold', first.entry, first.loaded);
-  await tab.commitNow(second.manifest, 'gold', second.entry, second.loaded);
+  await tab.commitNow(first.manifest, 'gold', first.entry, first.loaded, true);
+  await tab.commitNow(second.manifest, 'gold', second.entry, second.loaded, true);
   const copies = [...shared.entries.keys()].filter(url => url.includes('/saved-manifests/'));
-  assert.deepEqual(copies, [SITE + 'saved-manifests/2026-11-27T09-23-00Z.json'], 'the older copy is pruned by the newer save');
+  assert.deepEqual(copies, [SITE + 'saved-manifests/2026-11-27T09-23-00Z.json'], 'under Web Locks the older copy is pruned by the newer save');
+  // Without Web Locks a commit removes no other publication's file on its own judgment (VERIFY-4 h); the newer stands.
+  const unlocked = store();
+  await client(unlocked, null).commitNow(first.manifest, 'gold', first.entry, first.loaded);
+  await client(unlocked, null).commitNow(second.manifest, 'gold', second.entry, second.loaded);
+  assert.equal([...unlocked.entries.keys()].filter(url => url.includes('/saved-manifests/')).length, 2);
+  assert.equal(JSON.parse(unlocked.entries.get(SITE + 'manifest.json')).published_at, second.manifest.published_at);
 });
 
 test('F16: a stale tab holding the withdrawn newer publication cannot undo a saved rollback', async () => {
@@ -232,4 +240,72 @@ test('F16: a stale tab that runs while the rollback tab is paused before its mai
     assert.ok(shared.entries.has(SITE + rolledBack.entry.url), 'the rolled-back bundle is still saved');
     assert.ok(!shared.entries.has(SITE + newer.entry.url), 'the withdrawn bundle is gone');
   }
+});
+
+test('F16: a rollback never withdraws a release published after its live check', async () => {
+  // Codex verify of #241 at 7e8659d (VERIFY-4 h): an older rollback tab passed its live check, paused, and a still
+  // newer release was saved in the gap; the rollback then withdrew that release, removed its copy and bundle, and left
+  // the older publication in main. A rollback now withdraws only publications dated before the site served it.
+  const shared = store(), withdrawn = publication('2026-11-27T09:23:00Z', 'b'), rolledBack = publication('2026-11-27T08:23:00Z', 'a');
+  const release = publication('2026-11-27T10:23:00Z', 'c');
+  await client(shared, withdrawn.manifest).commitNow(withdrawn.manifest, 'gold', withdrawn.entry, withdrawn.loaded);
+  let reached, go;
+  const atTarget = new Promise(resolve => { reached = resolve; }), resume = new Promise(resolve => { go = resolve; });
+  const hold = async url => { if (url === SITE + rolledBack.entry.url) { reached(); await resume; } };
+  const rollbackRun = client(shared, rolledBack.manifest, hold, {served: 'Fri, 27 Nov 2026 09:30:00 GMT'})
+    .commitNow(rolledBack.manifest, 'gold', rolledBack.entry, rolledBack.loaded);
+  await atTarget;                                   // checked against the site at 09:30; now paused
+  assert.equal(await client(shared, release.manifest).commitNow(release.manifest, 'gold', release.entry, release.loaded), true);
+  go();
+  assert.equal(await rollbackRun, 'superseded');
+  const main = JSON.parse(shared.entries.get(SITE + 'manifest.json'));
+  assert.equal(main.published_at, release.manifest.published_at, 'the newer release stands');
+  assert.ok(shared.entries.has(SITE + release.entry.url), 'the newer release keeps its bundle');
+  assert.ok([...shared.entries.keys()].some(url => url.includes('saved-manifests/2026-11-27T10-23-00Z')), 'and its copy');
+});
+
+test('F16: a stale tab paused after choosing what to clean cannot remove a rollback written meanwhile', async () => {
+  // Codex verify of #241 at 7e8659d (VERIFY-4 h): a tab re-saving the withdrawn publication chose its cleanup, paused;
+  // a verified rollback wrote its marked copy and paused before main; the stale tab resumed and removed the marked
+  // copy and its bundle. Without Web Locks a commit now removes no other publication's files on its own judgment.
+  const newer = publication('2026-11-27T09:23:00Z', 'b'), rolledBack = publication('2026-11-27T08:23:00Z', 'a');
+  const shared = store();
+  await client(shared, newer.manifest).commitNow(newer.manifest, 'gold', newer.entry, newer.loaded);
+  let wroteMain = false, listings = 0, staleHeld, staleGo, rollbackHeld, rollbackGo;
+  const staleAt = new Promise(resolve => { staleHeld = resolve; }), staleResume = new Promise(resolve => { staleGo = resolve; });
+  const rollbackAt = new Promise(resolve => { rollbackHeld = resolve; }), rollbackResume = new Promise(resolve => { rollbackGo = resolve; });
+  // The stale tab holds at its second listing after its main write: after it has read what stands, before cleanup.
+  const stale = client(shared, null, async url => { if (url === SITE + 'manifest.json') wroteMain = true; },
+    {beforeKeys: async () => { if (wroteMain && ++listings === 2) { staleHeld(); await staleResume; } }});
+  const staleRun = stale.commitNow(newer.manifest, 'gold', newer.entry, newer.loaded);
+  const first = await Promise.race([staleAt.then(() => 'held'), staleRun.then(() => 'done')]);
+  const rollbackRun = client(shared, rolledBack.manifest, async url => { if (url === SITE + 'manifest.json') { rollbackHeld(); await rollbackResume; } })
+    .commitNow(rolledBack.manifest, 'gold', rolledBack.entry, rolledBack.loaded);
+  await rollbackAt;                                 // the rollback's marked copy and bundle are written; main waits
+  staleGo();
+  await staleRun;
+  assert.ok([...shared.entries.keys()].some(url => url.includes('--withdrew-')), 'the marked copy is still saved (' + first + ')');
+  assert.ok(shared.entries.has(SITE + rolledBack.entry.url), 'the rolled-back bundle is still saved');
+  rollbackGo();
+  assert.equal(await rollbackRun, true);
+  assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at, rolledBack.manifest.published_at, 'the rollback stands');
+  assert.ok(shared.entries.has(SITE + rolledBack.entry.url), 'the rolled-back bundle is still saved');
+});
+
+test('F16: a delayed unmarked save of the same publication never hides a rollback mark', async () => {
+  // Codex verify of #241 at 7e8659d (VERIFY-4 h): a tab saving the rolled-back publication from before the rollback
+  // wrote its unmarked copy over the rollback's marked one, so a stale tab could then save the withdrawn publication.
+  const newer = publication('2026-11-27T09:23:00Z', 'b'), rolledBack = publication('2026-11-27T08:23:00Z', 'a');
+  const shared = store();
+  let reached, go;
+  const atCopy = new Promise(resolve => { reached = resolve; }), resume = new Promise(resolve => { go = resolve; });
+  const hold = async url => { if (url.includes('/saved-manifests/')) { reached(); await resume; } };
+  const earlyRun = client(shared, null, hold).commitNow(rolledBack.manifest, 'gold', rolledBack.entry, rolledBack.loaded);
+  await atCopy;                                     // it read the store before anything newer was saved
+  await client(shared, newer.manifest).commitNow(newer.manifest, 'gold', newer.entry, newer.loaded);
+  assert.equal(await client(shared, rolledBack.manifest).commitNow(rolledBack.manifest, 'gold', rolledBack.entry, rolledBack.loaded), true);
+  go();
+  assert.equal(await earlyRun, true);
+  assert.equal(await client(shared, null).commitNow(newer.manifest, 'gold', newer.entry, newer.loaded), 'superseded', 'the withdrawn publication stays withdrawn offline');
+  assert.equal(JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at, rolledBack.manifest.published_at);
 });

@@ -80,7 +80,7 @@ class CorruptState(unittest.TestCase):
 
     def test_wrong_shapes_are_set_aside(self):
         for text in ('[1]', '{"attempts": [1]}', '{"attempts": {"gold": 3}}', '{"required_retry": "x"}',
-                     '{"last_full_attempt_at": 5}', '{"live_recovery": {"pending": ["gold"]}}'):
+                     '{"last_full_attempt_at": 5}'):
             self.write(text)
             self.assertIsNone(sp.load_state(self.dir), text)
             self.assertFalse((self.dir / 'publication.json').exists(), text)
@@ -89,9 +89,15 @@ class CorruptState(unittest.TestCase):
         # Codex verify of PR #241 (item c): "attempts": null passed validation, skipped the restore, then crashed the
         # manifest step on state.get('attempts', {}).get(...).
         for key in sp.STATE_OBJECTS:
+            if key == 'live_recovery':
+                continue
             self.write(json.dumps({'schema': 1, 'attempts': {}, key: None}))
             self.assertIsNone(sp.load_state(self.dir), key)
             self.assertFalse((self.dir / 'publication.json').exists(), key)
+        # A null recovery record is repaired instead (VERIFY-4 d): its ranks are unknown, so everything is held
+        # until the next pass reads the live manifest.
+        self.write(json.dumps({'schema': 1, 'attempts': {}, 'live_recovery': None}))
+        self.assertEqual(sp.load_state(self.dir)['live_recovery']['pending'], {'*': None})
         self.write('{"schema": 1, "attempts": null}')
         self.assertEqual(sp.restore_from_live(self.dir, SITE, fetch=live_site(bundles()))['restored'], ['gold', 'silver'])
         self.assertIsInstance(sp.load_state(self.dir)['attempts'], dict)
@@ -105,7 +111,6 @@ class CorruptState(unittest.TestCase):
                       {'attempts': {}, 'required_retry': {'attempts': '2'}}, {'attempts': {}, 'required_retry': {'attempts': True}},
                       {'attempts': {}, 'required_retry': {'next_at': 'soon'}}, {'attempts': {}, 'pred_retry': {'attempts': -1}},
                       {'attempts': {}, 'pred_retry': {'limit': 'four'}}, {'attempts': {}, 'patch_check': {'signature': 7}},
-                      {'attempts': {}, 'live_recovery': {'pending': {'silver': None}, 'since': 'yesterday'}},
                       # Muse round 2: the watchdog int()s required_retry.limit, and the retry rules match each error's
                       # source and detail as text.
                       {'attempts': {}, 'required_retry': {'limit': 'two'}}, {'attempts': {}, 'required_retry': {'limit': -1}},
@@ -245,6 +250,46 @@ class PartialRecovery(unittest.TestCase):
         (self.dir / 'publication.json').write_text(json.dumps(state), encoding='utf8')
         sp.restore_from_live(self.dir, SITE, fetch=live_site(self.live, broken={'silver'}))
         self.assertIsNotNone(sp.utc_time(sp.load_state(self.dir)['live_recovery']['since']), 'the next pass starts the clock')
+
+    def test_an_older_live_bundle_does_not_end_the_hold_for_a_newer_one(self):
+        # Codex verify of PR #241 (VERIFY-4 d): the live site served a valid but older Silver+ bundle on the next pass;
+        # restoring it dropped Silver+ from the record although the newer bundle it was pending for never came back.
+        sp.restore_from_live(self.dir, SITE, fetch=live_site(self.live, broken={'silver'}))
+        first = sp.load_state(self.dir)['live_recovery']
+        older = dict(self.live, silver=dict(self.live['silver'], generated_at='2026-09-30T16:40:02-05:00'))
+        report = sp.restore_from_live(self.dir, SITE, fetch=live_site(older))
+        self.assertIn('silver', report['rejected'])
+        state = sp.load_state(self.dir)
+        self.assertEqual((state['live_recovery']['pending'], state['live_recovery']['since']), ({'silver': SILVER_AT}, first['since']))
+        self.assertEqual(sp.held_ranks(self.dir, state), ['silver'])
+        # The newer bundle, once served again, ends it.
+        sp.restore_from_live(self.dir, SITE, fetch=live_site(self.live))
+        self.assertNotIn('live_recovery', sp.load_state(self.dir))
+
+    def test_an_unreadable_hold_start_keeps_its_ranks_pending(self):
+        # Codex verify of PR #241 (VERIFY-4 d): a saved unreadable `since` set the whole state aside, so the next
+        # pass, reading a live manifest that no longer listed Silver+, forgot it was pending.
+        sp.restore_from_live(self.dir, SITE, fetch=live_site(self.live, broken={'silver'}))
+        state = sp.load_state(self.dir)
+        state['live_recovery']['since'] = 'not a time'
+        (self.dir / 'publication.json').write_text(json.dumps(state), encoding='utf8')
+        loaded = sp.load_state(self.dir)
+        self.assertEqual(loaded['live_recovery']['pending'], {'silver': SILVER_AT})
+        self.assertNotIn('since', loaded['live_recovery'])
+        self.assertEqual(loaded['attempts'], state['attempts'])
+        self.assertEqual(list(self.dir.glob('publication.json.invalid-*')), [])
+        self.assertEqual(sp.held_ranks(self.dir, loaded), ['silver'])
+        sp.restore_from_live(self.dir, SITE, fetch=live_site({'gold': self.live['gold']}))
+        kept = sp.load_state(self.dir)['live_recovery']
+        self.assertEqual(kept['pending'], {'silver': SILVER_AT})
+        self.assertIsNotNone(sp.utc_time(kept['since']), 'the next pass starts the clock')
+        # An unreadable pending record holds everything until the live manifest is read again.
+        for pending in (['gold'], {'silver': 'not a time'}, {'silver': 5}):
+            (self.dir / 'publication.json').write_text(json.dumps(dict(state, live_recovery={'pending': pending})), encoding='utf8')
+            self.assertEqual(sp.load_state(self.dir)['live_recovery']['pending'].get('*', 'missing'), None, pending)
+        # A state wrong elsewhere is still set aside.
+        (self.dir / 'publication.json').write_text(json.dumps(dict(state, attempts=[1])), encoding='utf8')
+        self.assertIsNone(sp.load_state(self.dir))
 
     def test_render_site_publishes_nothing_while_a_rank_is_held(self):
         sp.restore_from_live(self.dir, SITE, fetch=live_site(self.live, broken={'silver'}))

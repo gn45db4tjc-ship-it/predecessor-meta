@@ -106,6 +106,10 @@ def state_problem(state):
         problem = nested_problem(state.get(key) or {}, fields)
         if problem:
             return key + ' ' + problem
+    # held_ranks and replaced() compare each pending rank's date: one that is not a readable time never compares.
+    for rank, at in ((state.get('live_recovery') or {}).get('pending') or {}).items():
+        if at is not None and nested_problem({'at': at}, {'at': TIME}):
+            return 'live_recovery pending ' + str(rank)[:40] + ' is not a readable time'
     for key in STATE_TIMES:
         if state.get(key) is not None:
             try:
@@ -115,11 +119,47 @@ def state_problem(state):
     return None
 
 
+def repaired_recovery(state):
+    """The state with a usable live_recovery record, when that record is its only problem, else None. Ranks whose
+    entry is readable stay pending with their dates; anything unreadable among them becomes '*' (hold until the
+    live manifest is read again). An unreadable start or check time is dropped, so the hold lasts and the next
+    restore pass starts the clock (held_ranks)."""
+    if not isinstance(state, dict) or 'live_recovery' not in state:
+        return None
+    rest = {k: v for k, v in state.items() if k != 'live_recovery'}
+    if state_problem(rest):
+        return None
+    record = state['live_recovery'] if isinstance(state['live_recovery'], dict) else {}
+    def readable(value):
+        try:
+            utc_time(value); return True
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return False
+    raw = record.get('pending')
+    pending, unsure = {}, not isinstance(raw, dict)
+    for rank, at in (raw.items() if isinstance(raw, dict) else ()):
+        if isinstance(rank, str) and (rank == '*' or rank in CONFIG['brackets']) and (at is None or readable(at)):
+            pending[rank] = at
+        else:
+            unsure = True
+    if unsure:
+        pending['*'] = None
+    fixed = dict(rest)
+    if pending:
+        fixed['live_recovery'] = {'pending': pending, 'reason': record['reason'] if isinstance(record.get('reason'), str)
+                                  else 'Live recovery record repaired'}
+        for key in ('since', 'checked_at'):
+            if readable(record.get(key)):
+                fixed['live_recovery'][key] = record[key]
+    return fixed if state_problem(fixed) is None else None
+
+
 def load_state(folder, default=None):
     """The saved publication state, or `default` when there is none. A file that is not JSON or has the wrong shape
     (a truncated cache, audit #239 F4) is moved aside as publication.json.invalid-<time>, never parsed again and never
     saved back into the cache, so the next step (restore_from_live) recovers from the verified live publication."""
     path = Path(folder) / 'publication.json'
+    state = None
     try:
         state = json.loads(path.read_text(encoding='utf8'))
         problem = state_problem(state)
@@ -129,6 +169,15 @@ def load_state(folder, default=None):
         problem = 'unreadable: ' + str(error)[:200]
     if problem is None:
         return state
+    repaired = repaired_recovery(state)
+    if repaired is not None:
+        # Codex verify of PR #241 (VERIFY-4 d): an unreadable hold start set the whole state aside, and with it the
+        # pending ranks, so the next pass forgot a rank the live site no longer listed. The rest of the state is
+        # sound here, so only the recovery record is repaired: its ranks stay pending, and the clock restarts.
+        print('::warning::Saved live recovery record repaired (' + problem + '); its ranks stay pending.', flush=True)
+        base.log('Live recovery record repaired: ' + problem)
+        write_json(path, repaired)
+        return repaired
     target = path.with_name('publication.json.invalid-' + base.now_utc().strftime('%Y%m%dT%H%M%SZ'))
     try:
         path.replace(target)
@@ -616,10 +665,14 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
         # A rank published as unavailable after the hold expired is no longer available on the live site, so it is
         # not in `wanted`; it stays pending, with its original date, until a validated bundle replaces it (Codex
         # review of #241 at 7c5dc11: the record, and with it the watchdog alert, vanished on the next pass).
+        # Codex verify of PR #241 (VERIFY-4 d): a rank the live site now serves only in an older bundle was restored
+        # from it and dropped from the record, so the hold for the missing newer bundle ended. A pending rank stays
+        # pending until a bundle at least as new as the one the live site had replaces it.
         for b, at in (recovery.get('pending') or {}).items():
-            if b != '*' and b in CONFIG['brackets'] and b not in wanted and b not in left and not replaced(load_publication(folder, b), at):
+            if b != '*' and b in CONFIG['brackets'] and b not in left and not replaced(load_publication(folder, b), at):
                 left[b] = at
-                report['rejected'].setdefault(b, 'not on the live site any more and not replaced')
+                report['rejected'].setdefault(b, 'not on the live site any more and not replaced' if b not in wanted
+                                              else 'the live site now serves an older bundle than the one pending')
         for k, e in restored.items():
             if isinstance(e.get('last_attempt'), dict):
                 state.setdefault('attempts', {})[k] = copy.deepcopy(e['last_attempt'])
@@ -669,7 +722,7 @@ def replaced(bundle, live_generated_at):
         return True
     try:
         return utc_time(bundle['generated_at']) >= utc_time(live_generated_at)
-    except (KeyError, AttributeError, TypeError, ValueError):
+    except (KeyError, AttributeError, TypeError, ValueError, OverflowError):
         return False
 
 
@@ -684,7 +737,7 @@ def held_ranks(folder, state, now=None):
         return []
     try:
         since = utc_time(recovery.get('since'))
-    except (AttributeError, TypeError, ValueError):
+    except (AttributeError, TypeError, ValueError, OverflowError):
         since = None
     now = now or base.now_utc()
     # A pending rank with no readable start time stays held (Muse review of PR #241: a missing `since` lifted the
@@ -706,7 +759,7 @@ def expired_hold(folder, state, now=None):
         return {}
     try:
         since = utc_time(recovery.get('since'))
-    except (AttributeError, TypeError, ValueError):
+    except (AttributeError, TypeError, ValueError, OverflowError):
         return {}   # no readable start time: the hold still lasts (held_ranks)
     hours = CONFIG.get('live_recovery_hold_hours', 24)
     if (now or base.now_utc()) - since <= dt.timedelta(hours=hours):

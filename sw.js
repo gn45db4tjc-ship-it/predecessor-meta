@@ -72,9 +72,12 @@ async function adoptNewestCopy(data, manifestURL) {
   const read = async url => { try { return (await (await data.match(url))?.json()) ?? null; } catch { return null; } };
   const when = value => Date.parse(value?.published_at);
   // The same order as static_client.js standsOver: the later publication, except that a saved rollback stands over
-  // every publication it withdrew (saved_rollback.withdrawn and anything between).
+  // every publication it withdrew (saved_rollback.withdrawn and anything between), and of two saves of the same
+  // publication the one that withdrew more stands (Codex verify of PR #241, VERIFY-4 h).
   const withdrew = (a, b) => { const w = Date.parse(a?.saved_rollback?.withdrawn); return Number.isFinite(w) && when(a) < when(b) && when(b) <= w; };
-  const standsOver = (a, b) => !!a && Number.isFinite(when(a)) && (!b || !Number.isFinite(when(b)) || (when(a) !== when(b) && (withdrew(a, b) || (!withdrew(b, a) && when(a) > when(b)))));
+  const mark = value => { const w = Date.parse(value?.saved_rollback?.withdrawn); return Number.isFinite(w) ? w : -Infinity; };
+  const standsOver = (a, b) => !!a && Number.isFinite(when(a)) && (!b || !Number.isFinite(when(b)) || (when(a) === when(b) ? mark(a) > mark(b)
+    : (withdrew(a, b) || (!withdrew(b, a) && when(a) > when(b)))));
   let main = await read(manifestURL), newest = main;
   for (const key of await data.keys()) {
     if (!MANIFEST_COPY.test(new URL(key.url).pathname)) continue;

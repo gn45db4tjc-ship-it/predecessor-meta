@@ -72,7 +72,12 @@ QUERIES = {k: v for k, v in json.loads((Path(__file__).with_name('pred_api_queri
 
 
 class PredApiError(ValueError):
-    """The API answered with errors other than a missing authorization."""
+    """The API answered with errors other than a missing authorization. `code` is the HTTP status the API answered
+    with, when there was one: diagnostics report it from here, never from text (Codex verify of PR #241, VERIFY-4 e)."""
+
+    def __init__(self, message='', status=None):
+        super().__init__(message)
+        self.code = status if isinstance(status, int) and not isinstance(status, bool) else None
 
 
 class PredApiUnauthorized(PredApiError):
@@ -89,6 +94,9 @@ def _post(body, headers, timeout=60, url=API_URL):
     request = urllib.request.Request(url, data=body, headers=headers, method='POST')
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.status, response.read()
+
+
+OAUTH_ERRORS = ('invalid_request', 'invalid_client', 'invalid_grant', 'unauthorized_client', 'unsupported_grant_type', 'invalid_scope')
 
 
 def client_credentials_token(client_id, client_secret, *, post=None):
@@ -110,8 +118,12 @@ def client_credentials_token(client_id, client_secret, *, post=None):
     except ValueError:
         payload = {}
     if status != 200:
-        reason = str(payload.get('error') or 'HTTP ' + str(status))[:80] if isinstance(payload, dict) else 'HTTP ' + str(status)
-        raise PredApiUnauthorized('Pred.gg refused the application credentials (' + reason + ')')
+        # The status always, and the body's error only when it is one of OAuth's own codes (RFC 6749 section 5.2):
+        # the body is the server's text, and it once replaced the status in the diagnostics (VERIFY-4 e). Published
+        # diagnostics carry the type and `code` only (predecessor_meta.api_failure_detail).
+        code = payload.get('error') if isinstance(payload, dict) else None
+        named = ', ' + code if code in OAUTH_ERRORS else ''
+        raise PredApiUnauthorized('Pred.gg refused the application credentials (HTTP ' + str(status) + named + ')', status=status)
     token = payload.get('access_token') if isinstance(payload, dict) else None
     if not isinstance(token, str) or not token.strip() or str(payload.get('token_type', 'bearer')).lower() != 'bearer':
         raise PredApiError('Pred.gg token response has no bearer access token')
@@ -143,9 +155,9 @@ def graphql(query, variables=None, *, token=None, post=None):
     if status in (401, 403):
         # An expired or revoked token is a refusal, remembered like refused credentials (audit #239 F8), not an
         # outage that every later adapter asks again.
-        raise PredApiUnauthorized('Pred.gg API refused the access token (HTTP ' + str(status) + ')')
+        raise PredApiUnauthorized('Pred.gg API refused the access token (HTTP ' + str(status) + ')', status=status)
     if status != 200:
-        raise PredApiError('Pred.gg API returned HTTP ' + str(status))
+        raise PredApiError('Pred.gg API returned HTTP ' + str(status), status=status)
     payload = json.loads(raw)
     # HTTP 200 is not success: GraphQL reports refusals in the body. Any "Forbidden" is a denial, even beside other
     # errors (Rocket, 2 Oct 2026: hero.generalStatistic null with "Forbidden" under HTTP 200). Stop on denied fields.

@@ -2400,15 +2400,21 @@ def official_parse(html, url):
         except ValueError: published = None
     anchor = published or now_utc().date()
     released = None
-    weekday = r'(?:(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?'
-    match = re.search(r'(?:launch(?:es|ing)?|releases?|available|live)[^\n]{0,70}?' + weekday + r'\b(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)(?:\s+(20\d\d))?', text, re.I)
+    weekday = r'(?:(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+(?:the\s+)?)?'
+    def written_weekday(match, day):
+        # Codex verify of PR #241 (VERIFY-4 a): "Friday the 3rd November 2026" let the lazy gap swallow the weekday,
+        # so it was never checked. Any weekday written between the trigger word and the date is the date's weekday.
+        names = re.findall(r'\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b', text[match.start():match.start(day)], re.I)
+        return names[-1] if names else None
+    # A year may follow a comma ("3rd November, 2027"); it was dropped, and the article's year taken instead.
+    match = re.search(r'(?:launch(?:es|ing)?|releases?|available|live)[^\n]{0,70}?' + weekday + r'\b(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\s+(20\d\d))?', text, re.I)
     if match:
-        released = release_year(match.group(2), match.group(3), match.group(4), anchor, match.group(1))
+        released = release_year(match.group(2), match.group(3), match.group(4), anchor, written_weekday(match, 2))
     if not released:
         # The day ends at a word boundary: "November 2026" is a month and year, never 20 November (Muse review of PR #241).
         match = re.search(r'(?:launch(?:es|ing)?|releases?|available|live)[^\n]{0,70}?' + weekday + r'\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(20\d\d))?', text, re.I)
         if match:
-            released = release_year(match.group(3), match.group(2), match.group(4), anchor, match.group(1))
+            released = release_year(match.group(3), match.group(2), match.group(4), anchor, written_weekday(match, 2))
     today = now_utc().date().isoformat()
     status = 'announced' if released and released > today else ('live' if released else 'release date unverified')
     # Actual hotfix labels are dated paragraphs, not the related-news card headings.
@@ -2417,7 +2423,7 @@ def official_parse(html, url):
         return release_year(day,month,year,anchor)
     hotfix_status=lambda date:'announced' if date and date>today else 'live' if date else 'release date unverified'
     for i,(tag,value) in enumerate(p.blocks):
-        h = re.fullmatch(r'\s*(?:hotfix\s*)?v?(\d+\.\d+\.\d+)\s*[-–:]\s*(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)(?:\s+(20\d\d))?\s*',value,re.I)
+        h = re.fullmatch(r'\s*(?:hotfix\s*)?v?(\d+\.\d+\.\d+)\s*[-–:]\s*(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)(?:,?\s+(20\d\d))?\s*',value,re.I)
         if h:
             date=hotfix_date(h.group(2),h.group(3),h.group(4))
             hotfixes.append({'heading':value,'version':h.group(1),'release_date':date,'status':hotfix_status(date)})
@@ -3428,13 +3434,12 @@ def pred_source_fetch(environ=None):
 
 
 def api_failure_detail(error):
-    """The exception's type and, when its text names one, its HTTP status: never the rest of the text. Pred.gg's own
-    error messages are server-controlled and could echo a credential, and this text reaches the public bundle's
-    errors (Codex security review of PR #241)."""
+    """The exception's type and the HTTP status it carries (its `code`), never its text. Pred.gg's own error messages
+    are server-controlled and could echo a credential, and this text reaches the public bundle's errors (Codex
+    security review of PR #241). The status is never read from the text either: a body saying "HTTP 503" under an
+    HTTP 401 was reported as 503 (Codex verify of PR #241, VERIFY-4 e)."""
     status=getattr(error,'code',None)
-    if not isinstance(status,int):
-        found=re.search(r'\bHTTP(?: Error)? ([1-5][0-9][0-9])\b',str(error))
-        status=int(found.group(1)) if found else None
+    if isinstance(status,bool):status=None
     return type(error).__name__+(': HTTP %d'%status if isinstance(status,int) and 100<=status<=599 else '')
 
 
@@ -4566,18 +4571,24 @@ def previous_omeda_items(bracket):
         if source.get('status') not in ('ok', 'retained') or source.get('offline') or timestamp_age(source.get('fetched_at')) is None or not isinstance(index, dict):
             continue
         saved = value.get('items') if isinstance(value.get('items'), dict) else {}
-        rows = []
+        rows, ids = [], set()
         for key, entry in index.items():
             if not isinstance(entry, dict):
                 continue
-            item_id = int(key) if isinstance(key, str) and key.isdigit() else key
+            # Saved JSON turned each whole-number id into its digits. Only those digits become a number again: "01"
+            # and "²" passed str.isdigit(), so "01" collided with "1" and int("²") stopped the retention (Codex
+            # verify of PR #241, VERIFY-4 f). Any other text stays the text id it was, and a repeated id keeps
+            # its first row.
+            item_id = int(key) if isinstance(key, str) and re.fullmatch(r'0|[1-9][0-9]*', key) else key
+            if item_id in ids:
+                continue
             row = {'id': item_id, **{k: entry.get(k) for k in ('display_name', 'slug', 'image', 'slot_type', 'total_price', 'rarity', 'build_paths', 'requirements', 'stats')}}
             kept = saved.get(entry.get('slug')) if isinstance(entry.get('slug'), str) else None
             if isinstance(kept, dict) and kept.get('source') == 'omeda.city/items.json':
                 row['effects'] = [{'name': e.get('name'), 'active': e.get('active'), 'cooldown': e.get('cooldown'), 'condition': e.get('condition'),
                                    'menu_description': e.get('text')} for e in kept.get('effects') or [] if isinstance(e, dict)]
             if omeda_item_id_ok(row['id']) and isinstance(row['slug'], str) and row['slug'] and isinstance(row['display_name'], str) and row['display_name']:
-                rows.append(row)
+                rows.append(row); ids.add(item_id)
         if not rows:
             continue
         kept_by = ((value.get('retained_sources') or {}).get('omeda_items') or {}).get('collector') if source.get('status') == 'retained' else None

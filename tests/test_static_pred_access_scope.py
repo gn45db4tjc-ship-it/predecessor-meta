@@ -151,8 +151,29 @@ class ApiFailureNamedInStatus(unittest.TestCase):
 
     def test_the_detail_keeps_only_the_type_and_status(self):
         self.assertEqual(m.api_failure_detail(urllib.error.HTTPError('u', 401, 'Unauthorized', {}, None)), 'HTTPError: HTTP 401')
-        self.assertEqual(m.api_failure_detail(pred_api.PredApiError('Pred.gg API returned HTTP 503')), 'PredApiError: HTTP 503')
+        self.assertEqual(m.api_failure_detail(pred_api.PredApiError('Pred.gg API returned HTTP 503', status=503)), 'PredApiError: HTTP 503')
         self.assertEqual(m.api_failure_detail(pred_api.PredApiError('Pred.gg API: secret text')), 'PredApiError')
+        # Codex verify of PR #241 (VERIFY-4 e): the status comes from the response, never from text.
+        self.assertEqual(m.api_failure_detail(pred_api.PredApiError('Pred.gg API: upstream said HTTP 503')), 'PredApiError')
+
+    def test_a_refused_exchange_reports_the_response_status_not_the_body(self):
+        # Codex verify of PR #241 (VERIFY-4 e): an OAuth 401 whose body said invalid_client lost its status, and one
+        # whose body mentioned HTTP 503 was reported as 503, in the bundle and in the saved denial.
+        for raw in (b'{"error": "invalid_client"}', b'{"error": "HTTP 503 upstream"}', b'not json'):
+            def refuse(body, headers, raw=raw, **kw):
+                raise urllib.error.HTTPError(pred_api.TOKEN_URL, 401, 'Unauthorized', {}, __import__('io').BytesIO(raw))
+            bundle = {'errors': [], 'sources': {}}
+            with patch.object(m, 'pred_api_approved', return_value=True), tempfile.TemporaryDirectory() as d, \
+                    patch.object(m, 'DATA_DIR', Path(d)), patch.object(pred_api, '_post', refuse), patch.object(m, 'http_get', return_value=PAGE):
+                fetch = m.pred_source_fetch(CREDS)
+                fetch('https://pred.gg/heroes')
+                m.note_pred_api_health(bundle, fetch)
+                saved = [json.loads(f.read_text(encoding='utf-8')) for f in Path(d).glob('*.json')]
+            note = [e for e in bundle['errors'] if e.get('source') == 'Pred.gg API'][0]['detail']
+            self.assertIn('(PredApiUnauthorized: HTTP 401)', note, raw)
+            self.assertNotIn('503', note, raw)
+            self.assertNotIn('invalid_client', note, raw)
+            self.assertEqual([s['reason'] for s in saved if 'reason' in s], ['PredApiUnauthorized: HTTP 401'], raw)
 
 
 if __name__ == '__main__':

@@ -55,11 +55,13 @@ def utc(value):
     """An aware UTC datetime from an ISO string, or None."""
     if not value or not isinstance(value, str):
         return None
+    # An offset that moves the time past year 1 or 9999 raises OverflowError, not ValueError (Codex verify of
+    # PR #241, VERIFY-4 g: one such entry in the dispatch history stopped the watchdog).
     try:
         parsed = dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
-    except ValueError:
+        return (parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)).astimezone(dt.timezone.utc)
+    except (ValueError, OverflowError):
         return None
-    return (parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)).astimezone(dt.timezone.utc)
 
 
 def hours_since(value, now):
@@ -325,8 +327,13 @@ def check(manifest, review_index, now, release=None):
 def queue_readable(review_index):
     """Whether the review index can be judged (audit #239 F11): an object whose rechecks and packets are each absent
     or a list of objects, with at least one of them a list. A wrong-typed rechecks beside a packets list (Muse review of
-    PR #241) is unreadable, so packets alone never clear the overdue alert, and a non-object entry never raises."""
+    PR #241) is unreadable, so packets alone never clear the overdue alert, and a non-object entry never raises.
+    Codex verify of PR #241 (VERIFY-4 g): an explicit null rechecks is the producer's "queue unknown"
+    (review_queue.cjs), and the list that judges the queue (rechecks, or packets in an older index without rechecks)
+    must date every entry, so neither an unknown queue nor an undated entry clears an open alert."""
     if not isinstance(review_index, dict):
+        return False
+    if 'rechecks' in review_index and review_index['rechecks'] is None:
         return False
     lists = 0
     for key in ('rechecks', 'packets'):
@@ -336,7 +343,10 @@ def queue_readable(review_index):
         if not isinstance(value, list) or not all(isinstance(entry, dict) for entry in value):
             return False
         lists += 1
-    return lists > 0
+    if lists == 0:
+        return False
+    judged, stamp = (review_index['rechecks'], 'first_queued_at') if 'rechecks' in review_index else (review_index['packets'], 'generated_at')
+    return all(utc(entry.get(stamp)) is not None for entry in judged)
 
 
 def unknown_ids(manifest, review_index, state):
