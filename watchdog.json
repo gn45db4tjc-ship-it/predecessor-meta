@@ -1,19 +1,24 @@
 {
  "schema": 1,
- "checked_at": "2026-12-10T04:07:42+00:00",
+ "checked_at": "2026-12-10T08:06:17+00:00",
  "open": {
+  "stats-age": {
+   "first_seen": "2026-12-10T08:06:17+00:00"
+  },
   "pred-age": {
    "first_seen": "2026-11-04T18:10:16+00:00"
   },
   "attempt-failed": {
    "first_seen": "2026-11-01T19:53:31+00:00"
   },
+  "patch-check": {
+   "first_seen": "2026-12-10T08:06:17+00:00"
+  },
   "queue-overdue": {
    "first_seen": "2026-11-23T18:33:14+00:00"
   }
  },
  "dispatches": [
-  "2026-12-03T06:32:03+00:00",
   "2026-12-04T04:04:42+00:00",
   "2026-12-04T10:24:09+00:00",
   "2026-12-05T04:05:45+00:00",
@@ -1435,6 +1440,18 @@
    "at": "2026-12-10T04:07:42+00:00",
    "started_at": "2026-12-09T12:59:16+00:00",
    "hours": 15.1
+  },
+  {
+   "id": "stats-age",
+   "event": "started",
+   "at": "2026-12-10T08:06:17+00:00",
+   "summary": "Statistics older than 24 hours: Master+ (25 h)."
+  },
+  {
+   "id": "patch-check",
+   "event": "started",
+   "at": "2026-12-10T08:06:17+00:00",
+   "summary": "The live patch check is failed."
   }
  ]
 }
