@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "checked_at": "2026-12-13T20:22:15+00:00",
+ "checked_at": "2026-12-14T01:10:31+00:00",
  "open": {
   "stats-age": {
    "first_seen": "2026-12-10T08:06:17+00:00"
@@ -10,6 +10,9 @@
   },
   "attempt-failed": {
    "first_seen": "2026-11-01T19:53:31+00:00"
+  },
+  "collector-quiet": {
+   "first_seen": "2026-12-14T01:10:31+00:00"
   },
   "queue-overdue": {
    "first_seen": "2026-11-23T18:33:14+00:00"
@@ -1502,6 +1505,12 @@
    "at": "2026-12-12T17:57:01+00:00",
    "started_at": "2026-12-11T04:45:48+00:00",
    "hours": 37.2
+  },
+  {
+   "id": "collector-quiet",
+   "event": "started",
+   "at": "2026-12-14T01:10:31+00:00",
+   "summary": "No Windows collector check-in for 7.3 hours."
   }
  ]
 }
