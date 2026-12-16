@@ -156,7 +156,7 @@ class AttachTests(unittest.TestCase):
         self.assertEqual(out['status'], 'unconfirmed')
         self.assertNotIn(marker, repr(b))
         details = {e['source']: e['detail'] for e in b['errors']}
-        self.assertEqual(details['Pred.gg page table all roles'], 'FetchError: the page could not be fetched (details in the collection log)')
+        self.assertEqual(details['Pred.gg page table all roles'], 'FetchError (HTTPError): the page could not be fetched (details in the collection log)')
         self.assertEqual(details['Pred.gg page table carry'], 'KeyError: the page could not be read (details in the collection log)')
         self.assertEqual(details['Pred.gg page table jungle'], 'OSError: HTTP 502: the page could not be read (details in the collection log)')
         self.assertEqual(out['roles']['carry']['error'], details['Pred.gg page table carry'])
@@ -164,6 +164,30 @@ class AttachTests(unittest.TestCase):
         b = failed_bundle()
         pm.attach_pred_page_statistics(b, pages=pages_for(lambda role: table(role, copy.deepcopy(ROWS), version='1.18.2')))
         self.assertTrue(any(e['detail'].startswith('Pred.gg shows version 1.18.2, not the verified live patch 1.19') for e in b['errors']))
+
+    def test_redacted_failures_keep_what_the_same_day_retry_reads(self):
+        # Codex review of PR #261: a 503 or a dropped connection must still schedule the Windows same-day retry,
+        # and an access stop or a pause must still never be retried.
+        import static_publish as sp
+        marker = 'SECRET-PAGE-TEXT'
+        def attempt(error):
+            b = failed_bundle()
+            pm.attach_pred_page_statistics(b, pages=pages_for(lambda role: error if role == 'carry' else table(role, copy.deepcopy(ROWS))))
+            self.assertNotIn(marker, repr(b))
+            return {'errors': [e for e in b['errors'] if e['source'].startswith('Pred.gg page table')]}
+        url = 'https://pred.gg/heroes?role=CARRY'
+        transient = [pm.FetchError('HTTP 503 for ' + url), pm.FetchError('URLError: <urlopen error ' + marker + '> (for ' + url + ')'),
+                     pm.FetchError('TimeoutError: ' + marker + ' (for ' + url + ')'), pm.FetchError('RemoteDisconnected: ' + marker + ' (for ' + url + ')')]
+        for error in transient:
+            with self.subTest(str(error)[:30]):
+                self.assertTrue(sp.pred_retryable(attempt(error)))
+        for error in (pm.SourceBlocked('HTTP 429 from ' + url + ' - the site is rate-limiting or blocking requests; stopping.'),
+                      pm.FetchError('Pred.gg collection paused: ' + marker + ' No request was sent.'),
+                      pm.FetchError('HTTP 404 for ' + url)):
+            with self.subTest(str(error)[:30]):
+                self.assertFalse(sp.pred_retryable(attempt(error)))
+        self.assertEqual(pm.pred_page_failure(pm.FetchError('HTTP 503 for ' + url)), 'FetchError: HTTP 503: the page could not be fetched (details in the collection log)')
+        self.assertEqual(pm.pred_page_failure(pm.FetchError('body says HTTP 503 for https://x ' + marker)), 'FetchError: the page could not be fetched (details in the collection log)')
 
     def test_page_cache_is_separate_and_api_routes_stay_closed(self):
         import tempfile

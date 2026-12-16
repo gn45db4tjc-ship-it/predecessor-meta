@@ -3287,14 +3287,25 @@ class PredPageError(ValueError):
 
 def pred_page_failure(error):
     """What the bundle publishes for a page-table failure: the reader's own fixed reason, or for any other exception
-    its type, the HTTP status it carries and a fixed reason. Page and server text stay in the local log only (Muse,
-    PR #241 round 12, on the reader of PR #259)."""
+    its type, a status or category and a fixed reason. Page and server text stay in the local log only (Muse, PR #241
+    round 12, on the reader of PR #259). The status and category come from http_get's own message prefixes
+    ("HTTP 503 for <url>", "URLError: ... (for <url>)"), never from a response body, and keep what
+    static_publish.pred_retryable reads: a 5xx or dropped connection is retried the same day, an access stop or a
+    pause never is (Codex review of PR #261)."""
     if isinstance(error, PredPageError): return str(error)
+    text = str(error)
     status = getattr(error, 'code', None)
-    status = ': HTTP %d' % status if isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599 else ''
-    reason = ('Pred.gg refused or limited access; no further requests were sent' if isinstance(error, SourceBlocked) else
-              'the page could not be fetched' if isinstance(error, FetchError) else 'the page could not be read')
-    return type(error).__name__ + status + ': ' + reason + ' (details in the collection log)'
+    if not (isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599):
+        m = re.match(r'HTTP ([1-5]\d\d) (?:for|from) https?://', text) if isinstance(error, FetchError) else None
+        status = int(m.group(1)) if m else None
+    status = ': HTTP %d' % status if status else ''
+    kind = re.match(r'([A-Za-z_][A-Za-z0-9_]{0,60}): ', text) if isinstance(error, FetchError) and not status else None
+    kind = ' (' + kind.group(1) + ')' if kind else ''
+    if isinstance(error, SourceBlocked): reason = 'Pred.gg refused or limited access; no further requests were sent'
+    elif isinstance(error, FetchError) and text.startswith('Pred.gg collection paused'): reason = 'Pred.gg collection paused; no request was sent'
+    elif isinstance(error, FetchError): reason = 'the page could not be fetched'
+    else: reason = 'the page could not be read'
+    return type(error).__name__ + kind + status + ': ' + reason + ' (details in the collection log)'
 
 
 def pred_page_table(html):
