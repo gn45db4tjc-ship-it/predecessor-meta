@@ -767,7 +767,52 @@ def render_site(folder, out, state):
     for name in base.UI_FONTS + ('OFL-Barlow.txt', 'OFL-SairaCondensed.txt'):
         (fonts / name).write_bytes((ROOT / 'assets' / 'fonts' / name).read_bytes())
     write_json(out / 'manifest.json', manifest)
+    prune_bundles(out, manifest, now)
     return manifest
+
+
+# Checksum-named files render_site writes: <rank>-<sha256>.json and <rank>-<part>-<sha256>.json.
+BUNDLE_NAME = re.compile(r'^[a-z]+(?:-[a-z0-9-]+)?-[0-9a-f]{64}\.json$')
+BUNDLE_KEEP_DAYS = 7
+
+
+def manifest_bundle_urls(value):
+    """Every 'bundles/...' path the manifest names (full bundles, projection parts and hero files)."""
+    if isinstance(value, dict):
+        return set().union(*(manifest_bundle_urls(v) for v in value.values())) if value else set()
+    if isinstance(value, list):
+        return set().union(*(manifest_bundle_urls(v) for v in value)) if value else set()
+    return {value} if isinstance(value, str) and value.startswith('bundles/') else set()
+
+
+def prune_bundles(out, manifest, now=None, keep_days=BUNDLE_KEEP_DAYS):
+    """Remove checksum-named files the new manifest no longer names, once they are keep_days old.
+
+    The cloud renders into a fresh _site each run, but the Windows collector renders into the same
+    .local-publisher/preview folder every three hours, so superseded files piled up (about 21 GB by
+    Dec 2026). A file the manifest names is never removed, and render_site rewrites each named file,
+    so its modification time is the last render that named it: a page opened on an earlier manifest
+    keeps its files for keep_days. Only regular files matching the checksum name are touched."""
+    folder = Path(out) / 'bundles'
+    if not folder.is_dir():
+        return {'removed': 0, 'bytes': 0}
+    referenced = {Path(url).name for url in manifest_bundle_urls(manifest.get('cohorts', {}))}
+    cutoff = (now or base.now_utc()).timestamp() - keep_days * 86400
+    removed = size = 0
+    for path in folder.iterdir():
+        if path.name in referenced or not BUNDLE_NAME.match(path.name) or path.is_symlink() or not path.is_file():
+            continue
+        try:
+            stat = path.stat()
+            if stat.st_mtime >= cutoff:
+                continue
+            path.unlink()
+        except OSError:
+            continue  # a locked or vanished file is left for the next render
+        removed += 1; size += stat.st_size
+    if removed:
+        base.log('Removed %d superseded preview bundle files (%.1f MB) older than %d days.' % (removed, size / 1e6, keep_days))
+    return {'removed': removed, 'bytes': size}
 
 
 def run(folder, out, *, manual=False, preview_seeds=(), check_only=False):
