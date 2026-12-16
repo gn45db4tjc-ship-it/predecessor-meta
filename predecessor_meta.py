@@ -260,6 +260,8 @@ def http_get(url, timeout=REQUEST_TIMEOUT, retries=0):
 #     statz.gg #rankDropdownOptions offers bronze/silver/gold/platinum/diamond/master and no longer lists paragon;
 #     /predecessor/hero-tier-list/paragon returns HTTP 200 with #rankDropdownToggle "Paragon+" and an empty <tbody>.
 #     Unlisted brackets must fail loudly and are never mapped to a neighbouring bracket.
+#   * Verified 2026-12-16 (Patch 1.19 week): the Gold+ option links to /predecessor/hero-tier-list with no segment
+#     (the other options keep theirs). An option link without a segment is the default bracket, gold.
 #   * Image names: hero portraits are harvested from the tier list; perk and item icons follow
 #     display_name.replace(' ', '-') + '.webp' (verified on every harvested example).
 
@@ -270,6 +272,7 @@ class StatzParseError(Exception):
 STATZ_MAX_HTML_CHARS = 8 * 1024 * 1024
 STATZ_MAX_STRICT_DEPTH = 256
 STATZ_MAX_DROPDOWN_OPTIONS = 64
+STATZ_DEFAULT_BRACKET = "gold"
 PATCH_RX = re.compile(r"Patch\s+(\d+\.\d+(?:\.\d+)?)")
 STATZ_WS_RX = re.compile(r"\s+")
 EXPECTED_TIERLIST_HEADERS = ["rank", "role", "hero", "tier", "win rate", "pick rate", "matches"]
@@ -288,11 +291,11 @@ STATZ_QUOTED_ATTR_RX = re.compile(r"'[^']*'|\"[^\"]*\"")
 STATZ_SCRIPT_VAR_TERM_RX = re.compile(r"\s*;[ \t\f\v]*(?:\r?\n|</script>|$)", re.I)
 STATZ_SCRIPT_SEMI_RX = re.compile(r";[ \t\f\v]*(?:\r?\n|</script>|$)", re.I)
 STATZ_TIERLIST_OPT_HREF_RX = re.compile(
-    r"^(?:https?://statz\.gg)?/predecessor/hero-tier-list/([a-z0-9-]+)/?$",
+    r"^(?:https?://statz\.gg)?/predecessor/hero-tier-list(?:/([a-z0-9-]+))?/?$",
     re.I,
 )
 STATZ_HERO_OPT_HREF_RX = re.compile(
-    r"^(?:https?://statz\.gg)?/predecessor/heroes/[a-z0-9-]+/build/[a-z]+/([a-z0-9-]+)/?$",
+    r"^(?:https?://statz\.gg)?/predecessor/heroes/[a-z0-9-]+/build/[a-z]+(?:/([a-z0-9-]+))?/?$",
     re.I,
 )
 STATZ_BUILD_HREF_RX = re.compile(
@@ -605,7 +608,8 @@ class _StatzDropdownParser(HTMLParser):
                     raise StatzParseError("%s: unexpected option link %r inside rankDropdownOptions"
                                           % (self.context, href))
                 self.in_option_a = True
-                self._opt_seg = m.group(1).lower()
+                # No segment is statz.gg's default bracket (Gold+); since Dec 2026 its Gold+ option links there.
+                self._opt_seg = (m.group(1) or STATZ_DEFAULT_BRACKET).lower()
                 self._opt_parts = []
                 marker = "option_a"
             elif tag not in ("div", "span", "ul", "li", "img"):
@@ -3270,6 +3274,220 @@ def pred_parse_stats(payloads,cohort,role,heroes,url,when):
     return rows
 
 
+# ----------------------------------------------------------------------------
+# 11c. PRED.GG PAGE TABLES (16 Dec 2026, owner's choice: "Build a reader with unchecked rank")
+# ----------------------------------------------------------------------------
+# From about 27 Nov 2026 Pred.gg's pages stopped embedding their data responses (no data-sveltekit-fetched scripts;
+# the hydrate call carries data: [null, ...]), so pred_payloads finds nothing. The /heroes page still renders its
+# statistics table server-side, and its filter controls state the applied filter in hidden inputs: the version id
+# (beside "Current Version (x)"), the game mode, the rank IDs and the role. Their visible rank label always reads
+# "All Ranks", and the page no longer carries the catalog that maps rank IDs to rank names, so the IDs below are the
+# last ones Pred.gg's own catalog confirmed. The rank is therefore labelled unconfirmed: scoped_statistics.status is
+# 'unconfirmed', never 'ok', so reviewed grades, history, trends, item pools and primary-freshness checks (which all
+# require 'ok') stay off, and the page shows these rows with that label. Kits, items and builds are not read here.
+PRED_PAGE_RANKS = {
+    # Rating "Season 1 - Split 6": rank IDs per bracket from Pred.gg's catalog in the 11 Nov 2026 collections
+    # (paragon 16 Nov). Master+ had no rank of its own in that rating, so it has no Pred.gg page sample.
+    'rating': 'Season 1 - Split 6', 'confirmed_at': '2026-11-11',
+    'brackets': {'bronze': ['37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '53'],
+                 'silver': ['40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '53'],
+                 'gold': ['43', '44', '45', '46', '47', '48', '49', '50', '51', '53'],
+                 'platinum': ['46', '47', '48', '49', '50', '51', '53'],
+                 'diamond': ['49', '50', '51', '53'],
+                 'paragon': ['53']}}
+PRED_PAGE_HEADERS = ['Hero', 'Winrate', 'Banrate', 'Pickrate', 'First tower', 'Gold @ 15 Min', 'Matches']
+PRED_PAGE_MAX_ROWS = 400
+PRED_PAGE_PCT = re.compile(r'(\d{1,3}(?:\.\d{1,2})?)%')
+
+
+class _PredPageParser(HTMLParser):
+    """Strict reader of the /heroes statistics table and the hidden inputs of its filter controls."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.inputs = []; self.spans = []; self.tables = 0; self.depth = 0
+        self.in_head = self.in_body = False; self.headers = []; self.rows = []
+        self.cell = None; self.row = None; self.link = None; self.span_text = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == 'input' and (a.get('type') or '').lower() == 'hidden' and not self.tables:
+            self.inputs.append((a.get('name') or '', a.get('value') or ''))
+        elif tag == 'span' and not self.tables and self.span_text is None:
+            self.span_text = []
+        elif tag == 'table':
+            self.tables += 1
+            if self.tables > 1: raise ValueError('Pred.gg page: more than one statistics table')
+        elif self.tables == 1:
+            if tag == 'thead': self.in_head = True
+            elif tag == 'tbody': self.in_body = True
+            elif tag == 'tr' and self.in_body:
+                if self.row is not None: raise ValueError('Pred.gg page: nested table row')
+                self.row = {'cells': [], 'href': None, 'label': None}
+            elif tag in ('td', 'th'):
+                if self.cell is not None: raise ValueError('Pred.gg page: nested table cell')
+                self.cell = []
+            elif tag == 'a' and self.row is not None and self.cell is not None and not self.row['cells']:
+                if self.row['href'] is not None: raise ValueError('Pred.gg page: two hero links in one row')
+                self.row['href'] = a.get('href'); self.row['label'] = a.get('aria-label')
+
+    def handle_endtag(self, tag):
+        if tag == 'span' and self.span_text is not None and not self.tables:
+            text = ' '.join(''.join(self.span_text).split())
+            if text: self.spans.append(text)
+            self.span_text = None
+        elif self.tables == 1:
+            if tag in ('td', 'th') and self.cell is not None:
+                text = ' '.join(''.join(self.cell).split()); self.cell = None
+                if self.in_head and self.row is None: self.headers.append(text)
+                elif self.row is not None: self.row['cells'].append(text)
+            elif tag == 'tr' and self.row is not None:
+                self.rows.append(self.row); self.row = None
+                if len(self.rows) > PRED_PAGE_MAX_ROWS: raise ValueError('Pred.gg page: too many table rows')
+            elif tag == 'thead': self.in_head = False
+            elif tag == 'tbody': self.in_body = False
+
+    def handle_data(self, data):
+        if self.cell is not None: self.cell.append(data)
+        elif self.span_text is not None: self.span_text.append(data)
+
+
+def pred_page_table(html):
+    """The /heroes table and the filter its controls state: {'version_id', 'version', 'modes', 'ranks', 'role', 'rows'}.
+    Each row: {'slug', 'name', 'winRate', 'banRate', 'pickRate', 'matches'}. Anything unexpected raises ValueError."""
+    if not isinstance(html, str) or len(html) > 8 * 1024 * 1024: raise ValueError('Pred.gg page: missing or oversized page')
+    p = _PredPageParser(); p.feed(html); p.close()
+    if p.tables != 1: raise ValueError('Pred.gg page: no statistics table found')
+    if p.headers != PRED_PAGE_HEADERS: raise ValueError('Pred.gg page: table headers changed: ' + repr(p.headers[:10]))
+    versions = [s for s in p.spans if s.startswith('Current Version')]
+    if len(versions) != 1: raise ValueError('Pred.gg page: current version label missing or repeated')
+    m = re.fullmatch(r'Current Version \((\d+\.\d+(?:\.\d+)?)\)', versions[0])
+    if not m: raise ValueError('Pred.gg page: unreadable version label ' + repr(versions[0]))
+    # Unnamed hidden inputs, in page order: version id, game mode(s), rank IDs (empty when no rank filter applies) and
+    # the minimum-matches filter, which must be empty ("No minimum matches") so no hero is left out of the table.
+    unnamed = [v for n, v in p.inputs if not n]
+    roles = [v for n, v in p.inputs if n == 'role']
+    if len(unnamed) != 4 or len(roles) != 1: raise ValueError('Pred.gg page: filter controls changed')
+    version_id, mode_value, rank_value, minimum = unnamed
+    if minimum: raise ValueError('Pred.gg page: a minimum-matches filter is applied')
+    if not re.fullmatch(r'\d+', version_id) or not re.fullmatch(r'[A-Z_]+(?:,[A-Z_]+)*', mode_value) or not re.fullmatch(r'(?:\d+(?:,\d+)*)?', rank_value):
+        raise ValueError('Pred.gg page: unreadable filter controls')
+    rows = []; seen = set()
+    for r in p.rows:
+        c = r['cells']
+        if len(c) != len(PRED_PAGE_HEADERS): raise ValueError('Pred.gg page: row has %d cells' % len(c))
+        hm = re.fullmatch(r'/heroes/([a-z0-9]+(?:-[a-z0-9]+)*)', r['href'] or '')
+        if not hm or not r['label'] or c[0] != r['label']: raise ValueError('Pred.gg page: hero link or name changed')
+        if hm.group(1) in seen: raise ValueError('Pred.gg page: duplicate hero ' + hm.group(1))
+        seen.add(hm.group(1))
+        # A hero with no games in the filter is listed with "NaN%" as its win rate.
+        if not re.fullmatch(r'\d{1,9}', c[6]): raise ValueError('Pred.gg page: unreadable games for ' + hm.group(1))
+        no_games = c[6] == '0' and c[1] == 'NaN%'
+        rates = [PRED_PAGE_PCT.fullmatch(x) for x in c[2 if no_games else 1:4]]
+        if not all(rates): raise ValueError('Pred.gg page: unreadable rates for ' + hm.group(1))
+        values = [float(x.group(1)) for x in rates]
+        if not all(0 <= v <= 100 for v in values): raise ValueError('Pred.gg page: rate out of range for ' + hm.group(1))
+        wr, ban, pick = ([None] + values) if no_games else values
+        rows.append({'slug': hm.group(1), 'name': r['label'], 'winRate': wr, 'banRate': ban, 'pickRate': pick, 'matches': int(c[6])})
+    return {'version_id': version_id, 'version': m.group(1), 'modes': mode_value.split(','),
+            'ranks': rank_value.split(',') if rank_value else [], 'role': roles[0] or None, 'rows': rows}
+
+
+def pred_page_url(bracket, role=None):
+    params = {'gameMode': 'RANKED', 'ranks': ','.join(PRED_PAGE_RANKS['brackets'][bracket])}
+    if role: params['role'] = role.upper()
+    return PRED_BASE + '/heroes?' + urllib.parse.urlencode(params)
+
+
+def pred_page_needed(bundle):
+    """The page reader runs only when the embedded-data reader found no data at all on Pred.gg's pages."""
+    scoped = bundle.get('scoped_statistics') or {}
+    return scoped.get('status') == 'failed' and any('no structured page responses' in str(e.get('detail')) for e in scoped.get('errors') or [])
+
+
+def pred_page_rows(table, role, heroes, url, when):
+    """Join a page table to the roster, as pred_parse_stats does, and derive wins from the shown two-decimal rate."""
+    by_slug = {norm_key(s): s for s in heroes}; rows = []; seen = set()
+    for t in table['rows']:
+        slug = by_slug.get(norm_key(t['slug']))
+        if not slug or norm_key(t['name']) != norm_key(heroes[slug].get('display_name')): raise ValueError('Pred.gg hero join failed: ' + t['slug'])
+        seen.add(slug); n = t['matches']
+        if n == 0: continue
+        w = round(t['winRate'] * n / 100)
+        if abs(100 * w / n - t['winRate']) > 0.005 + 1e-9: raise ValueError('Pred.gg page: win rate does not fit the games for ' + slug)
+        rows.append({'slug': slug, 'role': role, 'winRate': 100 * w / n, 'shownWinRate': t['winRate'], 'matches': n, 'wonGames': w,
+                     'banGames': None, 'interval95': wilson(w, n), 'tier': None, 'pickRate': t['pickRate'], 'banRate': t['banRate'],
+                     'source': 'Pred.gg', 'source_hero_id': None, 'url': url, 'fetched_at': when, 'filter': None, 'rank_confirmed': False,
+                     'rate_method': 'Pred.gg page table: win rate shown to two decimals; wins = rate × games, rounded (exact for these game counts).'})
+    if seen != set(heroes): raise ValueError('Pred.gg roster coverage mismatch: ' + ', '.join(sorted(set(heroes) - seen)))
+    return rows
+
+
+def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
+    """Owner's choice, 16 Dec 2026: read Pred.gg's statistics tables when its pages no longer embed data. Labelled
+    'unconfirmed' (see section 11c); never written as 'ok', never pooled with Statz, never fills a failed role."""
+    if not pred_page_needed(bundle): return None
+    scoped = bundle['scoped_statistics']; bracket = (bundle.get('bracket') or {}).get('segment')
+    t = time.perf_counter(); records = []; errors = []
+    out = {'source': 'Pred.gg', 'method': 'page_table', 'status': 'failed', 'cohort_confirmed': False, 'roles': {}, 'hero_wide': {}, 'rows': [],
+           'errors': errors, 'gameModes': ['RANKED'], 'rating': PRED_PAGE_RANKS['rating'], 'bracket': bracket,
+           'bracket_label': (bracket or '').title() + '+', 'hotfixes': [],
+           'scope_note': ('Read from Pred.gg\'s statistics tables, because its pages no longer embed their data. The page states its version, '
+                          'ranked mode, rank IDs and role in its filter controls; the rank IDs are the ones Pred.gg\'s catalog gave for this '
+                          'rank on ' + PRED_PAGE_RANKS['confirmed_at'] + ', which the page cannot confirm by name, so the rank is unconfirmed. '
+                          'Reviewed grades are withheld. Kits, items and builds are not read from these pages.')}
+    def fail(label, e): errors.append({'source': 'Pred.gg page table ' + label, 'severity': 'error', 'detail': str(e)})
+    try:
+        official = bundle.get('official') or {}
+        if official.get('status') != 'verified': raise ValueError('Official live patch is unverified; current-patch statistics withheld')
+        if bracket not in PRED_PAGE_RANKS['brackets']: raise ValueError('No Pred.gg rank IDs are known for ' + str(bracket) + '+; no other rank is substituted')
+        live = official['live']['version']; hotfixes = live_hotfix_versions(official)
+        expected_ranks = PRED_PAGE_RANKS['brackets'][bracket]
+        for role in [None] + list(ROLES):
+            label = role or 'all roles'; url = pred_page_url(bracket, role)
+            progress('Reading Pred.gg statistics table: ' + label + '…')
+            try:
+                rec = pages.get(url, ttl=0, kind='table'); table = rec['table']; when = rec['fetched_at']
+                if table['version'] != live and table['version'] not in hotfixes:
+                    raise ValueError('Pred.gg shows version ' + table['version'] + ', not the verified live patch ' + live + '; no older or neighbouring patch is relabelled')
+                if table['modes'] != ['RANKED'] or sorted(table['ranks'], key=int) != sorted(expected_ranks, key=int) or table['role'] != (role.upper() if role else None):
+                    raise ValueError('Pred.gg page states a different mode, rank or role filter than requested')
+                if not table['rows']: raise ValueError('Pred.gg page table is empty for this rank filter; its rank IDs may be out of date')
+                rows = pred_page_rows(table, role, bundle['heroes'], url, when)
+                if out.get('version_id') not in (None, table['version_id']) or out.get('shown_version') not in (None, table['version']):
+                    raise ValueError('Pred.gg pages state different versions within one collection')
+                out['version_id'] = table['version_id']; out['shown_version'] = table['version']
+                records.append({'url': url, 'fetched_at': when, 'secs': rec.get('seconds'), 'status': 'ok', 'role': role})
+                if role:
+                    out['roles'][role] = {'status': 'ok', 'url': url, 'fetched_at': when, 'rows': rows}
+                    out['rows'].extend(r for r in rows if role in bundle['heroes'][r['slug']].get('roles_order', []))
+                else: out['hero_wide'] = {r['slug']: r for r in rows}
+            except SourceBlocked as e:
+                fail(label, e); break
+            except Exception as e:
+                if role: out['roles'][role] = {'status': 'failed', 'url': url, 'error': str(e)}
+                fail(label, e)
+        if out['rows']:
+            v = out['shown_version']
+            out.update(status='unconfirmed', patch=live, hotfixes=[v] if v != live else [], versions=[out['version_id']], ranks=list(expected_ranks),
+                       label='Pred.gg ' + v + ' (version ' + out['version_id'] + ') · ' + out['bracket_label'] + ' requested, rank unconfirmed')
+            if v != live: out['scope_note'] += ' Pred.gg\'s current version is Hotfix ' + v + ' alone, not the whole ' + live + ' line.'
+    except Exception as e: fail('collection', e)
+    out['records'] = records; out['seconds'] = round(time.perf_counter() - t, 2)
+    # The embedded-data errors are replaced by this reader's own outcome; earlier sources keep theirs.
+    replaced = {id(e) for e in scoped.get('errors') or []}
+    bundle['errors'] = [e for e in bundle.get('errors', []) if id(e) not in replaced]
+    if out['status'] == 'unconfirmed':
+        bundle['errors'].append({'source': 'Pred.gg current-patch statistics', 'severity': 'warning',
+            'detail': 'Pred.gg no longer embeds its data in its pages. Win rates and games were read from its statistics tables; the rank filter is unconfirmed, so reviewed grades are withheld.'})
+    else:
+        bundle['errors'].extend(scoped.get('errors') or [])
+    bundle['errors'].extend(errors)
+    if out['status'] == 'unconfirmed' or not scoped.get('records'):
+        bundle['scoped_statistics'] = out
+        bundle.setdefault('sources', {})['pred_scoped'] = {'url': PRED_BASE + '/heroes', 'status': out['status'], 'method': 'page_table',
+            'fetched_at': max((r['fetched_at'] for r in records), default=None), 'secs': out['seconds']}
+    return out
+
 def attach_scoped_statistics(bundle,progress=lambda s:None,fetch=None,pages=None):
     """Fetch each public URL once, sequentially with spacing; any block stops this source."""
     t=time.perf_counter();records=[];cache={};blocked=False
@@ -3510,7 +3728,9 @@ class PredPages:
         self.blocked.set()
         atomic_write(self.access_file,json.dumps({'schema':1,'status':'blocked',
             'checked_at':iso(now_utc()),'reason':str(reason)},ensure_ascii=False))
-    def get(self,url,ttl=1800):
+    def get(self,url,ttl=1800,kind='payloads'):
+        """kind 'table' reads the page's statistics table instead of embedded data (section 11c), cached separately."""
+        if kind not in ('payloads','table'):raise ValueError('Unknown Pred.gg page reading')
         parsed=urllib.parse.urlparse(url)
         if (parsed.scheme!='https' or parsed.netloc!='pred.gg' or parsed.fragment
                 or not re.fullmatch(r'/(?:items|eternals|heroes(?:/[a-z0-9-]+(?:/(?:hero|items|counters))?)?)',parsed.path)
@@ -3522,18 +3742,18 @@ class PredPages:
             raise FetchError('Pred.gg collection paused: '+self.public_stop+' The authorized API failed this run; no request was sent.')
         # Locks reserve a unique URL and start time. Futures prevent duplicate concurrent fetches.
         with self.lock:
-            future=self.memory.get(url)
-            if future is None: future=concurrent.futures.Future();self.memory[url]=future;owner=True
+            key=url if kind=='payloads' else (url,kind);future=self.memory.get(key)
+            if future is None: future=concurrent.futures.Future();self.memory[key]=future;owner=True
             else:owner=False
         if not owner:return future.result()
         try:
             if self.blocked.is_set():raise SourceBlocked('Pred.gg stopped after HTTP 403/429; no further requests')
-            path=self.root/(hashlib.sha256(url.encode()).hexdigest()+'.json');record=None
+            path=self.root/(hashlib.sha256((url if kind=='payloads' else url+'#'+kind).encode()).hexdigest()+'.json');record=None
             if not self.force and path.exists():
                 try:
                     saved=json.loads(path.read_text(encoding='utf-8'))
                     age=(now_utc()-dt.datetime.fromisoformat(saved['fetched_at'].replace('Z','+00:00'))).total_seconds()
-                    if saved.get('schema')==1 and saved.get('url')==url and 0<=age<ttl:record=dict(saved,cache_hit=True)
+                    if saved.get('schema')==1 and saved.get('url')==url and saved.get('kind','payloads')==kind and 0<=age<ttl:record=dict(saved,cache_hit=True)
                 except (ValueError,KeyError,TypeError):pass
             if record is None:
                 with self.lock:
@@ -3545,6 +3765,11 @@ class PredPages:
                 except FetchError as e:
                     if re.search(r'HTTP 401\b',str(e)):self.stop_access(e)
                     raise
+                if kind=='table':
+                    record={'schema':1,'kind':'table','url':url,'fetched_at':iso(now_utc()),'seconds':secs,'table':pred_page_table(raw),'cache_hit':False}
+                    atomic_write(path,json.dumps(record,ensure_ascii=False,separators=(',',':')))
+                    with self.lock:self.records.append({k:v for k,v in record.items() if k!='table'})
+                    future.set_result(record);return record
                 try:ps=pred_payloads(raw)
                 except ValueError as e:
                     if re.search(r'response returned (401|403|429)',str(e)):
@@ -3560,7 +3785,7 @@ class PredPages:
                 assets=sorted(set(re.findall(r'https://pred\.gg/assets/[a-zA-Z0-9_./-]+\.(?:webp|png)',raw)))
                 record={'schema':1,'url':url,'fetched_at':iso(now_utc()),'seconds':secs,'payloads':payloads,'links':links,'assets':assets,'cache_hit':False}
                 atomic_write(path,json.dumps(record,ensure_ascii=False,separators=(',',':')))
-            with self.lock:self.records.append({k:v for k,v in record.items() if k not in ('payloads','assets','links')})
+            with self.lock:self.records.append({k:v for k,v in record.items() if k not in ('payloads','assets','links','table')})
             future.set_result(record);return record
         except Exception as exc:future.set_exception(exc);raise
 
@@ -4728,6 +4953,7 @@ def collect_bundle(settings, progress=lambda s: None, fixture_dir=None):
         pred_pages=PredPages(force=settings.get("force_history_refresh",False),fetch=api_fetch,
                              paused_reason=settings.get('pred_collection_paused_reason'))
         attach_scoped_statistics(bundle,progress,pages=pred_pages)
+        attach_pred_page_statistics(bundle,progress,pages=pred_pages)
         keep_previous_pred_roles(bundle,previous_pred)
         attach_pred_game_data(bundle,progress,pages=pred_pages,previous=previous_pred)
         note_pred_api_health(bundle,api_fetch)

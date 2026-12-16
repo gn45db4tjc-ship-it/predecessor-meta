@@ -301,9 +301,12 @@
       const c=bundle.scoped_statistics,live=bundle.official?.live?.version;
       const retainedAge=(now-Date.parse(bundle.sources?.pred_scoped?.fetched_at))/3600000;
       const recentRetained=c?.status==='retained'&&c.bracket===bundle.bracket?.segment&&retainedAge>=0&&retainedAge<=30;
-      const exact=bundle.official?.status==='verified'&&(['ok','partial'].includes(c?.status)||recentRetained)&&c.patch===live;
-      if(exact)return {source:'pred',label:'Pred.gg '+c.patch+(c.hotfixes?.length?' + Hotfix '+c.hotfixes.join(', '):'')+' · '+c.bracket_label+' Ranked',patch:c.patch,
-        fetched_at:bundle.sources?.pred_scoped?.fetched_at,note:(recentRetained?'Latest refresh unavailable. Using retained exact-patch observations collected within 30 hours, with their original dates. ':'')+'Observed exact-patch cohort. Missing roles stay unavailable; sources are not pooled.'};
+      // 16 Dec 2026: 'unconfirmed' is Pred.gg's page-table sample (predecessor_meta section 11c). Its rank cannot be
+      // confirmed by name, so it is labelled that way here and every check that needs status 'ok' stays off.
+      const unconfirmed=c?.status==='unconfirmed'&&c.bracket===bundle.bracket?.segment;
+      const exact=bundle.official?.status==='verified'&&(['ok','partial'].includes(c?.status)||recentRetained||unconfirmed)&&c.patch===live;
+      if(exact)return {source:'pred',unconfirmed,label:'Pred.gg '+(unconfirmed&&c.hotfixes?.length?'Hotfix '+c.hotfixes.join(', '):c.patch+(c.hotfixes?.length?' + Hotfix '+c.hotfixes.join(', '):''))+' · '+c.bracket_label+' Ranked'+(unconfirmed?' · rank unconfirmed':''),patch:c.patch,
+        fetched_at:bundle.sources?.pred_scoped?.fetched_at,note:unconfirmed?'Read from Pred.gg\'s statistics tables. The page states its rank filter only as IDs, which it cannot confirm by name, so the rank is unconfirmed and reviewed grades are withheld. Missing roles stay unavailable; sources are not pooled.':(recentRetained?'Latest refresh unavailable. Using retained exact-patch observations collected within 30 hours, with their original dates. ':'')+'Observed exact-patch cohort. Missing roles stay unavailable; sources are not pooled.'};
       const s=bundle.sources,compatible=bundle.official?.status==='verified'&&typeof bundle.patch==='string'&&
         (bundle.patch===live||String(live).startsWith(bundle.patch+'.'));
       const disc=statzDiscontinued(),after=statzDiscontinuedAfter();
@@ -324,7 +327,7 @@
     function statzGap() {const s=bundle?.sources?.statz_hero_pages;return s?.status!=='ok'&&statzPagesUsable(s)?{requested:s.coverage.requested,ok:s.coverage.ok,failed:s.coverage.failed}:null;}
     function sourceCurrency(source,now=Date.now()) {
       const at=Date.parse(source?.fetched_at),age=(now-at)/3600000;
-      if(!source||(!['ok','partial','retained','discontinued'].includes(source.status)&&!statzPagesUsable(source))||!Number.isFinite(at)||at>now+FUTURE_TOLERANCE_MS)return {state:'unavailable',fetched_at:source?.fetched_at||null,age_hours:null};
+      if(!source||(!['ok','partial','retained','discontinued','unconfirmed'].includes(source.status)&&!statzPagesUsable(source))||!Number.isFinite(at)||at>now+FUTURE_TOLERANCE_MS)return {state:'unavailable',fetched_at:source?.fetched_at||null,age_hours:null};
       const discStatz=statzDiscontinued()&&(source===bundle?.sources?.statz_hero_pages||source===bundle?.sources?.statz_tierlist);
       const state=discStatz||['retained','discontinued'].includes(source.status)?'retained':age<=EVIDENCE_HOURS.current?'current':age<=EVIDENCE_HOURS.aging?'aging':'stale';
       return {state,fetched_at:source.fetched_at,age_hours:Math.max(0,Math.round(age*100)/100)};
@@ -333,7 +336,7 @@
       const policy=basePerformancePolicy(now),key=policy.source==='pred'?'pred_scoped':policy.source==='statz'?'statz_hero_pages':null;
       const c=key?sourceCurrency(bundle.sources?.[key],now):{state:'unavailable',age_hours:null};
       const currency=policy.source==='pred'&&bundle?.scoped_statistics?.status==='retained'&&c.state!=='unavailable'?'retained':c.state;
-      return {...policy,currency,age_hours:c.age_hours,saved:!!policy.source&&!['current','aging'].includes(currency)};
+      return {...policy,unconfirmed:!!policy.unconfirmed,currency,age_hours:c.age_hours,saved:!!policy.source&&!['current','aging'].includes(currency)};
     }
     // 2.53.0: Pred.gg's largest win-rate moves for one role since the previous pull, for the phone's Meta screen. The
     // published digest is used when present; a full local bundle derives the same rows (both pulls 100+ games).
@@ -590,7 +593,8 @@
         const r=bundle.scoped_statistics.roles?.[pick.role]?.rows?.find(x=>x.slug===pick.slug);
         return r&&finite(r.winRate)&&r.winRate>=0&&r.winRate<=100&&Number.isInteger(r.matches)&&r.matches>0?{wr:r.winRate,played:r.matches,tier:null,url:r.url,source:'Pred.gg',patch:bundle.scoped_statistics.patch,fetched_at:r.fetched_at,interval95:r.interval95,
           // 2.53.1: a role kept from the previous collection (its page failed in this one) is retained, never fresh.
-          retained:bundle.scoped_statistics.status==='retained'||bundle.scoped_statistics.roles?.[pick.role]?.status==='retained'}:null;
+          retained:bundle.scoped_statistics.status==='retained'||bundle.scoped_statistics.roles?.[pick.role]?.status==='retained',
+          ...(bundle.scoped_statistics.status==='unconfirmed'?{rank_unconfirmed:true}:{})}:null;
       }
       if(selected!=='statz')return null;
       const r=heroes[pick.slug]?.roles?.[pick.role];return r?.status==='ok'&&finite(r.winRate)&&r.winRate>=0&&r.winRate<=100&&Number.isInteger(r.playedGames)&&r.playedGames>0?{wr:r.winRate,played:r.playedGames,tier:r.tier,url:r.url,source:'Statz',patch:bundle.patch,fetched_at:r.fetched_at||bundle.sources?.statz_hero_pages?.fetched_at,broad_dataset:true,retained:statzDiscontinued()||bundle.sources?.statz_hero_pages?.status==='retained'}:null;
@@ -624,7 +628,7 @@
           const [lo,hi]=own,b=baseline.wr,big=row.played>=CALCULATED_EXTREME_GAMES,tier=big&&lo>=b+CALCULATED_MARGIN?'S':lo>b?'A':big&&hi<=b-CALCULATED_MARGIN?'D':hi<b?'C':'B';
           result={...base,tier,status:'Calculated',played:row.played,wr:row.wr,interval95:[Math.round(lo*100)/100,Math.round(hi*100)/100],
             baseline:Math.round(b*100)/100,baseline_games:baseline.games,source:row.source,patch:row.patch,fetched_at:row.fetched_at,
-            saved:!!policy.saved,qualifier:policy.saved?'saved, not a current ranking':policy.source==='statz'?'broader dataset, not current-patch':null};
+            saved:!!policy.saved,qualifier:policy.saved?'saved, not a current ranking':policy.source==='statz'?'broader dataset, not current-patch':policy.unconfirmed?'rank unconfirmed':null};
         }
       }
       calculatedCache.set(key,result);return result;
@@ -641,7 +645,7 @@
       return {...row,active:active&&!moved,tier:active&&!moved?row.tier:null,reviewed_tier:row.tier,current,
         // A rechecked entry carries its own date; the full review's date stays available.
         patch:review.patch,bracket:review.bracket_label,reviewed_at:row.rechecked_at||review.reviewed_at,review_reviewed_at:review.reviewed_at,
-        status:!patchOK?'Patch or guidance needs review':!cohortOK?'Review covers a different cohort':current?.retained?'Retained sample; refresh required to reassess this tier':!sampleOK?'Current role evidence unavailable or below 100 games':moved?'Statistics moved since review':'Dated editorial judgment',
+        status:!patchOK?'Patch or guidance needs review':!cohortOK?'Review covers a different cohort':bundle.scoped_statistics?.status==='unconfirmed'?'Pred.gg rank unconfirmed; reviewed grade withheld':current?.retained?'Retained sample; refresh required to reassess this tier':!sampleOK?'Current role evidence unavailable or below 100 games':moved?'Statistics moved since review':'Dated editorial judgment',
         evidenceMoved:moved,limitedSample:!!current&&current.played<500,
         definition:review.tier_definitions?.[row.tier],method:review.method};
     }

@@ -366,7 +366,10 @@ def older_sources(previous, incoming):
         after = (incoming.get('sources') or {}).get(key) or {}
         status = str(before.get('status') or '')
         if not (status in ('ok', 'retained', 'discontinued') or status.startswith('partial')):
-            continue   # a published source that holds no data (failed, unavailable) has no date to protect
+            # A published source that holds no data (failed, unavailable) has no date to protect. Nor does a Pred.gg
+            # page-table sample whose rank filter is unconfirmed (16 Dec 2026): it is never retained, so protecting
+            # its date would refuse every later collection whose Pred.gg read failed, fresh Statz included.
+            continue
         try:
             if before.get('fetched_at') and (not after.get('fetched_at') or utc_time(after['fetched_at']) < utc_time(before['fetched_at'])):
                 older.append(key)
