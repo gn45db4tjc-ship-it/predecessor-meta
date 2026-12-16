@@ -403,7 +403,7 @@
     "tests/offline_commit_order.test.cjs": "8a43d8e6789fb07dfbdf59bdc3f25887e8b7c23ec897d645c10de5ee75ca26b3",
     "tests/test_static_official_year.py": "2d182feface93cfe3d344d376e76020668cde586ccf3085456e9786a17c60331",
     "tests/test_static_omeda_items.py": "637b167aa88de9367da616801875da9e32b16751aaad5f5f4fb01e70e6341e21",
-    "tests/test_static_pred_access_scope.py": "2d5283aa8f43d3d14d834bf0d14a496dd8740b200409ffabe03ca8778d2a9b1e",
+    "tests/test_static_pred_access_scope.py": "9d298aeb786f55f7a19821df23a9f0119402a2684bf563c0c4e5f3dd6a488f5a",
     "tests/test_static_receipt_rejection.py": "6973b48fb74662c4f7f6448843767b79a13440f66ff67919906653ebed2bcfa9",
     "tests/test_static_state_recovery.py": "2340505eea9f7dbcee5acade507d4af45ebafa8b1b8e3b39ce44b8e238de0a64",
     "tests/test_static_watchdog_audit.py": "3cc64d8fd39c2759df2aa195acfc07329bdf4dead20974115b4bbff70e3bffa2"

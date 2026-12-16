@@ -104,6 +104,28 @@ class PerTransportStop(unittest.TestCase):
         pages = m.PredPages(cache_dir=self.dir, fetch=lambda url: PAGE, sleep=lambda s: None)
         self.assertIn('Public access stopped', pages.paused_reason)
 
+    def test_a_table_reading_obeys_the_same_stop(self):
+        # Muse review of #241 at cff98a7: PR #259 added kind='table' to PredPages.get. A table reading under a saved
+        # public stop must send no request, with no API, and with the API failed; with a healthy API it goes there.
+        calls = []
+        def public(url):
+            calls.append(url)
+            return PAGE
+        url = 'https://pred.gg/heroes?ranks=GOLD'
+        with self.assertRaisesRegex(m.FetchError, 'paused'):
+            m.PredPages(cache_dir=self.dir, fetch=public, sleep=lambda s: None).get(url, kind='table')
+        self.assertEqual(calls, [], 'no API: no request')
+        fetch, calls = self.api(['PredApiError'])
+        with self.assertRaisesRegex(m.FetchError, 'paused'):
+            m.PredPages(cache_dir=self.dir, fetch=fetch, sleep=lambda s: None).get(url, kind='table')
+        self.assertEqual(calls, [], 'API failed: no request')
+        fetch, calls = self.api()
+        try:
+            m.PredPages(cache_dir=self.dir, fetch=fetch, sleep=lambda s: None).get(url, kind='table')
+        except ValueError:
+            pass   # the stub page has no table; the request itself went to the API
+        self.assertEqual(calls, [url], 'healthy API: one request, to the API')
+
 
 
 class ApiFailureNamedInStatus(unittest.TestCase):
