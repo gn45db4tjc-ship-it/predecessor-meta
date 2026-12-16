@@ -3280,41 +3280,58 @@ class _PredPageParser(HTMLParser):
         elif self.span_text is not None: self.span_text.append(data)
 
 
+class PredPageError(ValueError):
+    """A page-table check failed. Its message is a fixed reason plus only values the reader validated (a hero slug, a
+    version number, a rank name), never page text, so it may be published in the bundle's errors."""
+
+
+def pred_page_failure(error):
+    """What the bundle publishes for a page-table failure: the reader's own fixed reason, or for any other exception
+    its type, the HTTP status it carries and a fixed reason. Page and server text stay in the local log only (Muse,
+    PR #241 round 12, on the reader of PR #259)."""
+    if isinstance(error, PredPageError): return str(error)
+    status = getattr(error, 'code', None)
+    status = ': HTTP %d' % status if isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599 else ''
+    reason = ('Pred.gg refused or limited access; no further requests were sent' if isinstance(error, SourceBlocked) else
+              'the page could not be fetched' if isinstance(error, FetchError) else 'the page could not be read')
+    return type(error).__name__ + status + ': ' + reason + ' (details in the collection log)'
+
+
 def pred_page_table(html):
     """The /heroes table and the filter its controls state: {'version_id', 'version', 'modes', 'ranks', 'role', 'rows'}.
     Each row: {'slug', 'name', 'winRate', 'banRate', 'pickRate', 'matches'}. Anything unexpected raises ValueError."""
-    if not isinstance(html, str) or len(html) > 8 * 1024 * 1024: raise ValueError('Pred.gg page: missing or oversized page')
+    if not isinstance(html, str) or len(html) > 8 * 1024 * 1024: raise PredPageError('Pred.gg page: missing or oversized page')
     p = _PredPageParser(); p.feed(html); p.close()
-    if p.tables != 1: raise ValueError('Pred.gg page: no statistics table found')
-    if p.headers != PRED_PAGE_HEADERS: raise ValueError('Pred.gg page: table headers changed: ' + repr(p.headers[:10]))
+    if p.tables != 1: raise PredPageError('Pred.gg page: no statistics table found')
+    if p.headers != PRED_PAGE_HEADERS: log('Pred.gg page: table headers changed: ' + repr(p.headers[:10])); raise PredPageError('Pred.gg page: table headers changed')
     versions = [s for s in p.spans if s.startswith('Current Version')]
-    if len(versions) != 1: raise ValueError('Pred.gg page: current version label missing or repeated')
+    if len(versions) != 1: raise PredPageError('Pred.gg page: current version label missing or repeated')
     m = re.fullmatch(r'Current Version \((\d+\.\d+(?:\.\d+)?)\)', versions[0])
-    if not m: raise ValueError('Pred.gg page: unreadable version label ' + repr(versions[0]))
+    if not m: log('Pred.gg page: unreadable version label ' + repr(versions[0])); raise PredPageError('Pred.gg page: unreadable version label')
     # Unnamed hidden inputs, in page order: version id, game mode(s), rank IDs (empty when no rank filter applies) and
     # the minimum-matches filter, which must be empty ("No minimum matches") so no hero is left out of the table.
     unnamed = [v for n, v in p.inputs if not n]
     roles = [v for n, v in p.inputs if n == 'role']
-    if len(unnamed) != 4 or len(roles) != 1: raise ValueError('Pred.gg page: filter controls changed')
+    if len(unnamed) != 4 or len(roles) != 1: raise PredPageError('Pred.gg page: filter controls changed')
     version_id, mode_value, rank_value, minimum = unnamed
-    if minimum: raise ValueError('Pred.gg page: a minimum-matches filter is applied')
+    if minimum: raise PredPageError('Pred.gg page: a minimum-matches filter is applied')
     if not re.fullmatch(r'\d+', version_id) or not re.fullmatch(r'[A-Z_]+(?:,[A-Z_]+)*', mode_value) or not re.fullmatch(r'(?:\d+(?:,\d+)*)?', rank_value):
-        raise ValueError('Pred.gg page: unreadable filter controls')
+        raise PredPageError('Pred.gg page: unreadable filter controls')
     rows = []; seen = set()
     for r in p.rows:
         c = r['cells']
-        if len(c) != len(PRED_PAGE_HEADERS): raise ValueError('Pred.gg page: row has %d cells' % len(c))
+        if len(c) != len(PRED_PAGE_HEADERS): raise PredPageError('Pred.gg page: row has %d cells' % len(c))
         hm = re.fullmatch(r'/heroes/([a-z0-9]+(?:-[a-z0-9]+)*)', r['href'] or '')
-        if not hm or not r['label'] or c[0] != r['label']: raise ValueError('Pred.gg page: hero link or name changed')
-        if hm.group(1) in seen: raise ValueError('Pred.gg page: duplicate hero ' + hm.group(1))
+        if not hm or not r['label'] or c[0] != r['label']: raise PredPageError('Pred.gg page: hero link or name changed')
+        if hm.group(1) in seen: raise PredPageError('Pred.gg page: duplicate hero ' + hm.group(1))
         seen.add(hm.group(1))
         # A hero with no games in the filter is listed with "NaN%" as its win rate.
-        if not re.fullmatch(r'\d{1,9}', c[6]): raise ValueError('Pred.gg page: unreadable games for ' + hm.group(1))
+        if not re.fullmatch(r'\d{1,9}', c[6]): raise PredPageError('Pred.gg page: unreadable games for ' + hm.group(1))
         no_games = c[6] == '0' and c[1] == 'NaN%'
         rates = [PRED_PAGE_PCT.fullmatch(x) for x in c[2 if no_games else 1:4]]
-        if not all(rates): raise ValueError('Pred.gg page: unreadable rates for ' + hm.group(1))
+        if not all(rates): raise PredPageError('Pred.gg page: unreadable rates for ' + hm.group(1))
         values = [float(x.group(1)) for x in rates]
-        if not all(0 <= v <= 100 for v in values): raise ValueError('Pred.gg page: rate out of range for ' + hm.group(1))
+        if not all(0 <= v <= 100 for v in values): raise PredPageError('Pred.gg page: rate out of range for ' + hm.group(1))
         wr, ban, pick = ([None] + values) if no_games else values
         rows.append({'slug': hm.group(1), 'name': r['label'], 'winRate': wr, 'banRate': ban, 'pickRate': pick, 'matches': int(c[6])})
     return {'version_id': version_id, 'version': m.group(1), 'modes': mode_value.split(','),
@@ -3338,16 +3355,16 @@ def pred_page_rows(table, role, heroes, url, when):
     by_slug = {norm_key(s): s for s in heroes}; rows = []; seen = set()
     for t in table['rows']:
         slug = by_slug.get(norm_key(t['slug']))
-        if not slug or norm_key(t['name']) != norm_key(heroes[slug].get('display_name')): raise ValueError('Pred.gg hero join failed: ' + t['slug'])
+        if not slug or norm_key(t['name']) != norm_key(heroes[slug].get('display_name')): raise PredPageError('Pred.gg hero join failed: ' + t['slug'])
         seen.add(slug); n = t['matches']
         if n == 0: continue
         w = round(t['winRate'] * n / 100)
-        if abs(100 * w / n - t['winRate']) > 0.005 + 1e-9: raise ValueError('Pred.gg page: win rate does not fit the games for ' + slug)
+        if abs(100 * w / n - t['winRate']) > 0.005 + 1e-9: raise PredPageError('Pred.gg page: win rate does not fit the games for ' + slug)
         rows.append({'slug': slug, 'role': role, 'winRate': 100 * w / n, 'shownWinRate': t['winRate'], 'matches': n, 'wonGames': w,
                      'banGames': None, 'interval95': wilson(w, n), 'tier': None, 'pickRate': t['pickRate'], 'banRate': t['banRate'],
                      'source': 'Pred.gg', 'source_hero_id': None, 'url': url, 'fetched_at': when, 'filter': None, 'rank_confirmed': False,
                      'rate_method': 'Pred.gg page table: win rate shown to two decimals; wins = rate × games, rounded (exact for these game counts).'})
-    if seen != set(heroes): raise ValueError('Pred.gg roster coverage mismatch: ' + ', '.join(sorted(set(heroes) - seen)))
+    if seen != set(heroes): raise PredPageError('Pred.gg roster coverage mismatch: ' + ', '.join(sorted(set(heroes) - seen)))
     return rows
 
 
@@ -3364,11 +3381,13 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
                           'ranked mode, rank IDs and role in its filter controls; the rank IDs are the ones Pred.gg\'s catalog gave for this '
                           'rank on ' + PRED_PAGE_RANKS['confirmed_at'] + ', which the page cannot confirm by name, so the rank is unconfirmed. '
                           'Reviewed grades are withheld. Kits, items and builds are not read from these pages.')}
-    def fail(label, e): errors.append({'source': 'Pred.gg page table ' + label, 'severity': 'error', 'detail': str(e)})
+    def fail(label, e):
+        log('Pred.gg page table ' + label + ': ' + type(e).__name__ + ': ' + str(e))   # the full text stays in the local log
+        errors.append({'source': 'Pred.gg page table ' + label, 'severity': 'error', 'detail': pred_page_failure(e)})
     try:
         official = bundle.get('official') or {}
-        if official.get('status') != 'verified': raise ValueError('Official live patch is unverified; current-patch statistics withheld')
-        if bracket not in PRED_PAGE_RANKS['brackets']: raise ValueError('No Pred.gg rank IDs are known for ' + str(bracket) + '+; no other rank is substituted')
+        if official.get('status') != 'verified': raise PredPageError('Official live patch is unverified; current-patch statistics withheld')
+        if bracket not in PRED_PAGE_RANKS['brackets']: raise PredPageError('No Pred.gg rank IDs are known for ' + str(bracket) + '+; no other rank is substituted')
         live = official['live']['version']; hotfixes = live_hotfix_versions(official)
         expected_ranks = PRED_PAGE_RANKS['brackets'][bracket]
         for role in [None] + list(ROLES):
@@ -3377,13 +3396,13 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
             try:
                 rec = pages.get(url, ttl=0, kind='table'); table = rec['table']; when = rec['fetched_at']
                 if table['version'] != live and table['version'] not in hotfixes:
-                    raise ValueError('Pred.gg shows version ' + table['version'] + ', not the verified live patch ' + live + '; no older or neighbouring patch is relabelled')
+                    raise PredPageError('Pred.gg shows version ' + table['version'] + ', not the verified live patch ' + live + '; no older or neighbouring patch is relabelled')
                 if table['modes'] != ['RANKED'] or sorted(table['ranks'], key=int) != sorted(expected_ranks, key=int) or table['role'] != (role.upper() if role else None):
-                    raise ValueError('Pred.gg page states a different mode, rank or role filter than requested')
-                if not table['rows']: raise ValueError('Pred.gg page table is empty for this rank filter; its rank IDs may be out of date')
+                    raise PredPageError('Pred.gg page states a different mode, rank or role filter than requested')
+                if not table['rows']: raise PredPageError('Pred.gg page table is empty for this rank filter; its rank IDs may be out of date')
                 rows = pred_page_rows(table, role, bundle['heroes'], url, when)
                 if out.get('version_id') not in (None, table['version_id']) or out.get('shown_version') not in (None, table['version']):
-                    raise ValueError('Pred.gg pages state different versions within one collection')
+                    raise PredPageError('Pred.gg pages state different versions within one collection')
                 out['version_id'] = table['version_id']; out['shown_version'] = table['version']
                 records.append({'url': url, 'fetched_at': when, 'secs': rec.get('seconds'), 'status': 'ok', 'role': role})
                 if role:
@@ -3393,7 +3412,7 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
             except SourceBlocked as e:
                 fail(label, e); break
             except Exception as e:
-                if role: out['roles'][role] = {'status': 'failed', 'url': url, 'error': str(e)}
+                if role: out['roles'][role] = {'status': 'failed', 'url': url, 'error': pred_page_failure(e)}
                 fail(label, e)
         if out['rows']:
             v = out['shown_version']

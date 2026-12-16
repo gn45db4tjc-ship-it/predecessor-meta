@@ -137,6 +137,34 @@ class AttachTests(unittest.TestCase):
         self.assertEqual(out['status'], 'failed'); pages.get.assert_not_called()
         self.assertTrue(any('No Pred.gg rank IDs are known for master+' in e['detail'] for e in b['errors']))
 
+    def test_page_and_server_text_never_reaches_the_bundle(self):
+        # Muse, PR #241 round 12: page text in an error message reached the published bundle's errors.
+        marker = 'SECRET-PAGE-TEXT'
+        html = page('gold-carry')
+        for bad in (html.replace('>Matches<', '>' + marker + '<', 1), html.replace('Current Version (1.18.2)', 'Current Version (' + marker + ')', 1)):
+            with self.assertRaises(pm.PredPageError) as caught:
+                pm.pred_page_table(bad)
+            self.assertNotIn(marker, str(caught.exception))
+        def raising(role):
+            if role is None: return pm.FetchError('HTTPError: HTTP Error 503: ' + marker + ' (for https://pred.gg/heroes)')
+            if role == 'carry': return KeyError(marker)
+            if role == 'jungle':
+                e = OSError(marker); e.code = 502; return e
+            return table(role, copy.deepcopy(ROWS))
+        b = failed_bundle()
+        out = pm.attach_pred_page_statistics(b, pages=pages_for(raising))
+        self.assertEqual(out['status'], 'unconfirmed')
+        self.assertNotIn(marker, repr(b))
+        details = {e['source']: e['detail'] for e in b['errors']}
+        self.assertEqual(details['Pred.gg page table all roles'], 'FetchError: the page could not be fetched (details in the collection log)')
+        self.assertEqual(details['Pred.gg page table carry'], 'KeyError: the page could not be read (details in the collection log)')
+        self.assertEqual(details['Pred.gg page table jungle'], 'OSError: HTTP 502: the page could not be read (details in the collection log)')
+        self.assertEqual(out['roles']['carry']['error'], details['Pred.gg page table carry'])
+        # The reader's own reasons, with only validated values, are still published as written.
+        b = failed_bundle()
+        pm.attach_pred_page_statistics(b, pages=pages_for(lambda role: table(role, copy.deepcopy(ROWS), version='1.18.2')))
+        self.assertTrue(any(e['detail'].startswith('Pred.gg shows version 1.18.2, not the verified live patch 1.19') for e in b['errors']))
+
     def test_page_cache_is_separate_and_api_routes_stay_closed(self):
         import tempfile
         with tempfile.TemporaryDirectory() as root:
