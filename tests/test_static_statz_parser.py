@@ -310,6 +310,25 @@ class StatzParserTests(unittest.TestCase):
         self.assertEqual(parsed_master_hero["bracket_label"], "Master+")
         self.assertEqual(parsed_master_hero["laneStats"]["ranked"], "Master")
 
+    def test_gold_option_without_bracket_segment_is_the_default_gold_bracket(self):
+        # Live statz.gg, 16 Dec 2026: the Gold+ option links to /predecessor/hero-tier-list with no segment, which
+        # stopped every tier-list read ("unexpected option link"). No segment is statz.gg's default bracket, Gold+.
+        gold_html = (STATZ_FIXTURES / "tierlist-gold.html").read_text(encoding="utf-8")
+        old = "<a href=/predecessor/hero-tier-list/gold>Gold+</a>"
+        self.assertIn(old, gold_html)
+        bare = gold_html.replace(old, "<a href=/predecessor/hero-tier-list>Gold+</a>", 1)
+        parsed = pm.statz_parse_tierlist(bare, "gold")
+        self.assertEqual(parsed["bracket_label"], "Gold+")
+        self.assertIn("gold", [seg for seg, _ in parsed["bracket_options"]])
+        self.assertEqual(len(parsed["rows"]), len(pm.statz_parse_tierlist(gold_html, "gold")["rows"]))
+        # Both spellings at once are still a duplicate option, and a bare link never stands in for another bracket.
+        both = gold_html.replace(old, old + "</div><div class=\"rank-option\"><a href=/predecessor/hero-tier-list>Gold+</a>", 1)
+        with self.assertRaisesRegex(pm.StatzParseError, "duplicate bracket option"):
+            pm.statz_parse_tierlist(both, "gold")
+        with self.assertRaises(pm.StatzParseError):
+            pm.statz_parse_tierlist(bare.replace("<span>Gold+</span>", "<span>Silver+</span>", 1), "gold")
+        self.assertIsNone(pm.STATZ_TIERLIST_OPT_HREF_RX.fullmatch("/predecessor/hero-tier-listgold"))
+
     def test_legacy_pre_118_paragon_layout_and_quoted_attribute_variants_parse(self):
         legacy_options = (
             ("bronze", "Bronze+"),

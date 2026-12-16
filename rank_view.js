@@ -59,7 +59,7 @@ if (APP_CONFIG.mode === 'static' || APP_CONFIG.mode === 'export') {
     return head('Meta · '+label, label+' meta', esc(label)+' tiers are calculated from its own role samples. Sort by tier, win rate or games, then open a hero for partners, builds and counters.') +
       metaToolbarHTML(counts) +
       (disc ? note(esc(disc) + ' ' + paragonPredMetaNote(), true) : '') +
-      (c.status !== 'ok' ? note('Current-patch source '+esc(c.status || 'not collected')+'. Available rows retain their own sample; no other rank is substituted.',true) : '') +
+      (c.status === 'unconfirmed' && typeof unconfirmedRankText === 'function' ? note(unconfirmedRankText(c), true) : c.status !== 'ok' ? note('Current-patch source '+esc(c.status || 'not collected')+'. Available rows retain their own sample; no other rank is substituted.',true) : '') +
       `<div class="meta-layout"><div>${table}</div>${aside}</div>`;
   };
   buildsPageView = function() { return rankEvidenceNote() + rankOriginal.buildsPageView(); };
