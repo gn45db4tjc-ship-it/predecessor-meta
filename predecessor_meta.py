@@ -260,6 +260,8 @@ def http_get(url, timeout=REQUEST_TIMEOUT, retries=0):
 #     statz.gg #rankDropdownOptions offers bronze/silver/gold/platinum/diamond/master and no longer lists paragon;
 #     /predecessor/hero-tier-list/paragon returns HTTP 200 with #rankDropdownToggle "Paragon+" and an empty <tbody>.
 #     Unlisted brackets must fail loudly and are never mapped to a neighbouring bracket.
+#   * Verified 2026-12-16 (Patch 1.19 week): the Gold+ option links to /predecessor/hero-tier-list with no segment
+#     (the other options keep theirs). An option link without a segment is the default bracket, gold.
 #   * Image names: hero portraits are harvested from the tier list; perk and item icons follow
 #     display_name.replace(' ', '-') + '.webp' (verified on every harvested example).
 
@@ -270,6 +272,7 @@ class StatzParseError(Exception):
 STATZ_MAX_HTML_CHARS = 8 * 1024 * 1024
 STATZ_MAX_STRICT_DEPTH = 256
 STATZ_MAX_DROPDOWN_OPTIONS = 64
+STATZ_DEFAULT_BRACKET = "gold"
 PATCH_RX = re.compile(r"Patch\s+(\d+\.\d+(?:\.\d+)?)")
 STATZ_WS_RX = re.compile(r"\s+")
 EXPECTED_TIERLIST_HEADERS = ["rank", "role", "hero", "tier", "win rate", "pick rate", "matches"]
@@ -288,11 +291,11 @@ STATZ_QUOTED_ATTR_RX = re.compile(r"'[^']*'|\"[^\"]*\"")
 STATZ_SCRIPT_VAR_TERM_RX = re.compile(r"\s*;[ \t\f\v]*(?:\r?\n|</script>|$)", re.I)
 STATZ_SCRIPT_SEMI_RX = re.compile(r";[ \t\f\v]*(?:\r?\n|</script>|$)", re.I)
 STATZ_TIERLIST_OPT_HREF_RX = re.compile(
-    r"^(?:https?://statz\.gg)?/predecessor/hero-tier-list/([a-z0-9-]+)/?$",
+    r"^(?:https?://statz\.gg)?/predecessor/hero-tier-list(?:/([a-z0-9-]+))?/?$",
     re.I,
 )
 STATZ_HERO_OPT_HREF_RX = re.compile(
-    r"^(?:https?://statz\.gg)?/predecessor/heroes/[a-z0-9-]+/build/[a-z]+/([a-z0-9-]+)/?$",
+    r"^(?:https?://statz\.gg)?/predecessor/heroes/[a-z0-9-]+/build/[a-z]+(?:/([a-z0-9-]+))?/?$",
     re.I,
 )
 STATZ_BUILD_HREF_RX = re.compile(
@@ -605,7 +608,8 @@ class _StatzDropdownParser(HTMLParser):
                     raise StatzParseError("%s: unexpected option link %r inside rankDropdownOptions"
                                           % (self.context, href))
                 self.in_option_a = True
-                self._opt_seg = m.group(1).lower()
+                # No segment is statz.gg's default bracket (Gold+); since Dec 2026 its Gold+ option links there.
+                self._opt_seg = (m.group(1) or STATZ_DEFAULT_BRACKET).lower()
                 self._opt_parts = []
                 marker = "option_a"
             elif tag not in ("div", "span", "ul", "li", "img"):
