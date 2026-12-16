@@ -1,0 +1,3030 @@
+{
+ "schema": 1,
+ "title": "Scheduled recheck, 29 Nov 2026 21:34 UTC (weekly pass 2026-W48)",
+ "reviewed_at": "2026-11-29T21:40:00+00:00",
+ "reviewer": "Claude, scheduled recheck runner (Predecessor Meta rechecks, cloud routine)",
+ "scope": "The weekly backstop for 2026-W48 (weekly:2026-W48), against the live bundles published 2026-11-29T20:46:47+00:00 (publish run 46308211854, tool 2.59.0; collection 2026-11-29 about 14:41-14:44 CST, cloud host). The live queue also held 91 plan-mechanics items and patch-change:15140aded67576 (live patch 1.18.2, guidance reviewed for 1.18). Pred.gg failed on all seven ranks in that collection ('Pred.gg: no structured page responses found'), with no retained sample or definitions, so item, ability and loadout text is the omeda.city fallback and no rank has a Pred.gg sample. Every one of the 94 reviewed plans is inactive on every rank and was checked: 91 report changed mechanics that cannot be compared with fallback text, Akeron Support and Wukong Offlane stay parked by the owner's 1.18 decisions, and Argus Support waits only on the 1.18.2 review. All 87 reviewed Gold+ grades are withheld ('Patch or guidance needs review'); with no Pred.gg sample there is nothing to recheck them against, so none was rechecked or changed. The 91 plan-mechanics items and the patch-change item stay queued. Not a full review and not a 1.18.2 build pass.",
+ "standard": "docs/RECHECK-RUNNER.md: weekly backstop checks every withheld grade and inactive plan; a plan's preconditions are updated only from current live mechanics text, otherwise unresolved.",
+ "evidence": {
+  "manifest_published_at": "2026-11-29T20:46:47+00:00",
+  "publish_run": "46308211854",
+  "tool_version": "2.59.0",
+  "collection": "2026-11-29T14:42:20-06:00 (Gold+ bundle generated_at); Pred.gg scoped statistics and game data failed on all seven ranks ('no structured page responses found'), nothing retained",
+  "statistics": "No Pred.gg sample on any rank. Statz hero pages current (Gold+ 71 of 71 pages).",
+  "official": "Patch_Notes_1.18.2 (76fea1ff79f4...) fetched 2026-11-29T14:41:55-06:00 and PatchNotes_1.18 (722a344d3130...) fetched 2026-11-29T14:41:56-06:00; patch_check verifies 1.18.2 (checked 2026-11-29T20:46:47+00:00). The 1.18.2 article holds 289 official change rows.",
+  "bundles": "qa/live-bundles via tests/fetch_live_bundles.py (sha256-checked), seven ranks"
+ },
+ "notes": [
+  "Same situation as the deferred runs of 27 and 28 Nov: the 1.18.2 build pass needs current Pred.gg definitions (and the owner's go, since the build pass patch is pinned in docs/AI-CONTEXT.md and tests). This pass only logs the week so the weekly backstop clears."
+ ],
+ "entries": [
+  {
+   "kind": "plan",
+   "slug": "adele",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:adele/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Earthshaker, Item Elafrost, Item Fire Blossom, Item Fist Of Razuul, Item Unbroken Will, Loadout Knell; other ranks also: Item Saphir's Mantle, Loadout Frequency, Loadout Resonant Repair), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "adele",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:adele/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Raiment of Renewal, Item Tainted Charm, Item Vanguardian, Loadout Regenerative Tissue; other ranks also: Item Dawnstar, Item Dynamo, Item Xenia, Loadout Cannibalism, Loadout Krix), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "akeron",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:akeron/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Elafrost, Item Fist Of Razuul, Item Raiment of Renewal, Item Unbroken Will, Loadout Regenerative Tissue; other ranks also: Item Flux Matrix, Item Saphir's Mantle, Loadout Krix, Loadout Predator), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "akeron",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:akeron/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Fire Blossom, Item Fist Of Razuul, Item Unbroken Will, Loadout Nihil; other ranks also: Item Flux Matrix, Item Saphir's Mantle, Loadout Mana Siphon), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "akeron",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop. Inactive on all seven ranks: parked since the 1.18 build pass by the owner's decision of 28 Oct (docs/PATCH-DAY-1.18.md), and the guidance now needs review for 1.18.2. The engine also reports changed mechanics (Item Dynamo, Item Enra's Blessing, Item Flux Matrix, Item Galaxy Greaves, Loadout Cannibalism, Loadout Krix, Loadout Regenerative Tissue), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Experimental role; kept out of automatic suggestions. No Pred.gg sample in this collection, so role strength was not re-reviewed. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "argus",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:argus/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Azure Core, Item Caustica, Item Entropy; other ranks also: Item Spellbreaker, Item Wraith Leggings, Loadout Lich, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "argus",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:argus/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: none; other ranks also: Item Dynamo, Item Galaxy Greaves, Item Spellbreaker, Item Tainted Scepter, Item Timewarp, Loadout Flawless, Loadout Immaculate, Loadout Lotus), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "aurora",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:aurora/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Elafrost, Item Gaia Greaves, Item Spectral Schematics, Item Winter's Fury, Item World Breaker, Loadout Regenerative Tissue; other ranks also: Item Flux Matrix, Item Magnify, Loadout Krix, Loadout Predator), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 10 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "aurora",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:aurora/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Elafrost, Item Tempest, Item World Breaker; other ranks also: Item Flux Matrix, Item Frostguard, Item Magnify, Loadout Feeding Frenzy, Loadout Krix), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "aurora",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:aurora/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Gaia Greaves, Item Tainted Charm, Item Unbroken Will, Item Vanguardian, Loadout Regenerative Tissue; other ranks also: Item Dynamo, Item Flux Matrix, Loadout Cannibalism, Loadout Krix), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "bayle",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:bayle/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Berserker's Axe, Item Legacy, Item Salvation, Loadout Knell; other ranks also: Item Augmentation, Loadout Betrayer's Reqiuem, Loadout Frequency, Loadout Resonant Repair), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "bayle",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:bayle/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Berserker's Axe, Item Legacy, Item Salvation, Loadout Knell; other ranks also: Item Augmentation, Loadout Betrayer's Reqiuem, Loadout Frequency, Loadout Resonant Repair), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "boris",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:boris/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Rapture, Item Salvation, Item Sky Splitter, Loadout Apex Hunter; other ranks also: Item Draconum, Loadout Weald), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "countess",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:countess/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Tempest, Item World Breaker, Loadout Sanguine Slash; other ranks also: Item Spellbreaker, Item Spirit Of Amir, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "countess",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:countess/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Combustion, Item Noxia, Item Tempest, Loadout Sanguine Slash; other ranks also: Item Wraith Leggings, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "countess",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:countess/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Noxia, Item Tempest, Loadout Sanguine Slash; other ranks also: Item Orb Of Growth, Item Overseer, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "crunch",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:crunch/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Mutilator, Item Salvation, Loadout Combo Crunch; other ranks also: Item Augmentation), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "crunch",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:crunch/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Mutilator, Item Salvation, Loadout Combo Crunch; other ranks also: Item Augmentation), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "dekker",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:dekker/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Crescelia, Item Vanguardian; other ranks also: Item Dynamo, Item Spellbreaker, Item Tainted Scepter, Item Timewarp, Loadout Flawless, Loadout Immaculate, Loadout Lotus), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "drongo",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:drongo/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability E, Item Legacy, Item Lightning Hawk, Item Terminus, Loadout Bring The Boom; other ranks also: Item Vanquisher, Loadout Taproot, Loadout Weald), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "eden",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:eden/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability Passive, Ability Q, Ability RMB, Item Solaris, Item Terminus; other ranks also: Item Mesmer, Item Nuclear Rounds, Item Vanquisher, Loadout Immaculate, Loadout Lotus), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 10 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "feng-mao",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:feng-mao/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Malady, Item Omen; other ranks also: Item Envy, Item Nightfall, Loadout Imperial Duelist), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "feng-mao",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:feng-mao/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Malady, Item Salvation; other ranks also: Item Augmentation, Item Envy, Loadout Imperial Duelist), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "gadget",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:gadget/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Azure Core, Item Caustica, Item Entropy; other ranks also: Item Overseer, Item Spellbreaker, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "gadget",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:gadget/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Entropy, Item Megacosm; other ranks also: Item Soulbinder, Item Spellbreaker, Item Tranquility, Loadout Lich, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "gideon",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:gideon/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Azure Core, Item Caustica, Item Combustion, Item Soulbearer, Item Truesilver Bracelet, Loadout Event Horizon, Loadout Phylactery; other ranks also: Item Wraith Leggings, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "greystone",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:greystone/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Judgement, Item Overlord, Loadout Close Cut, Loadout Savage Strikes; other ranks also: Item Augmentation, Item Giant's Ring), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "greystone",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:greystone/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Judgement, Item Overlord, Loadout Close Cut, Loadout Regenerative Tissue; other ranks also: Item Augmentation, Item Giant's Ring, Loadout Cannibalism, Loadout Krix), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "grim-exe",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:grim-exe/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability LMB, Item Caustica, Item Lightning Hawk, Item Terminus, Loadout Demonic Bargain, Loadout Psychosis, Loadout Satariel, Loadout System Restore; other ranks also: Item Mesmer), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "grim-exe",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:grim-exe/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability LMB, Item Caustica, Item Storm Breaker, Item Terminus, Loadout System Restore; other ranks also: Item Mesmer, Loadout Weald), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "grux",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:grux/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Mutilator, Item Salvation, Item Sky Splitter, Loadout Lust For Blood), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "grux",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:grux/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Mutilator, Item Salvation, Item Sky Splitter, Loadout Lust For Blood), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "howitzer",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:howitzer/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Combustion, Item Noxia, Loadout Combat Thrusters; other ranks also: Item Spellbreaker, Item Wraith Leggings, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "iggy-scorch",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:iggy-scorch/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Entropy, Item Megacosm, Item World Breaker; other ranks also: Item Orb Of Growth, Loadout Turret Maniac, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "iggy-scorch",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:iggy-scorch/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Entropy, Item Megacosm; other ranks also: Item Orb Of Growth, Loadout Turret Maniac, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "ikra",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:ikra/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Megacosm, Item Prophecy, Item World Breaker, Loadout Cascade; other ranks also: Item Spellbreaker, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "kaelen",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:kaelen/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Forticus, Item Tainted Guard, Item Unbroken Will; other ranks also: Item Saphir's Mantle, Loadout Frost Snap, Loadout Neverending Chase), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "kallari",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:kallari/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability LMB, Item Malady, Loadout Deadly Finesse; other ranks also: Item Envy, Item Mesmer, Item Spear Of Desolation, Item Vanquisher), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "khaimera",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:khaimera/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability Passive, Item Overlord, Item Salvation, Loadout Jungle Invasion, Loadout Savage Strikes; other ranks also: Item Draconum), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "khaimera",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:khaimera/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability Passive, Item Overlord, Item Salvation, Loadout Lane Lurker, Loadout Savage Strikes; other ranks also: Item Draconum), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "kira",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:kira/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Solaris, Item Terminus, Loadout Bringer Of Mercy; other ranks also: Item Mesmer, Loadout Weald), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "kwang",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:kwang/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Oathkeeper, Item Tempest, Item Unbroken Will, Item World Breaker, Loadout Nihil, Loadout Slayer of the Heavens; other ranks also: Item Flux Matrix, Item Spirit Of Amir, Loadout Growing Threat), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 10 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "kwang",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:kwang/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Oathkeeper, Item Tempest, Item Unbroken Will, Item World Breaker, Loadout Nihil, Loadout Slayer of the Heavens; other ranks also: Item Flux Matrix, Item Magnify, Loadout Growing Threat), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 10 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "legion",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:legion/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Malady, Loadout Savage Strikes, Loadout Scorched Earth; other ranks also: Item Spear Of Desolation), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "legion",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:legion/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Infernum, Item Malady, Loadout Scorched Earth; other ranks also: Item Spear Of Desolation, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "lt-belica",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:lt-belica/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Combustion, Item Noxia, Loadout Combat Veteran; other ranks also: Item Spellbreaker, Item Wraith Leggings, Loadout Immaculate, Loadout Lotus), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "lt-belica",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:lt-belica/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Crescelia, Loadout Combat Veteran; other ranks also: Item Dynamo, Item Spellbreaker, Item Tainted Scepter, Item Timewarp, Loadout Flawless, Loadout Immaculate, Loadout Lotus), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "maco",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:maco/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability Q, Item Crescelia, Item Vanguardian, Loadout Shatterbloom; other ranks also: Item Everbloom, Item Timewarp, Item Tranquility, Item Windcaller), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "morigesh",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:morigesh/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Combustion, Item Megacosm, Item Soulbearer; other ranks also: Item Spellbreaker, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "mourn",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:mourn/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Astral Catalyst, Item Hexbound Bracers, Item Unbroken Will, Loadout Knell; other ranks also: Item Devotion, Item Dynamo, Loadout Frequency, Loadout Resonant Repair), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "murdock",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:murdock/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Lightning Hawk, Item Storm Breaker, Item Terminus, Loadout Justice's Reach; other ranks also: Item Mesmer), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "muriel",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:muriel/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability RMB, Item Marshal, Item Vanguardian; other ranks also: Item Devotion, Item Everbloom, Item Tranquility, Item Windcaller, Loadout Revelation), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "narbash",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:narbash/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Truesilver Bracelet; other ranks also: Item Devotion, Item Dynamo, Item Everbloom, Item Tranquility, Item Windcaller, Loadout Omnipresent), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "neon",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:neon/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Combustion; other ranks also: Item Amulet Of Chaos, Item Spellbreaker, Item Wraith Leggings, Loadout RAM, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "phase",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:phase/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability RMB, Item Marshal, Loadout Psychic Support; other ranks also: Item Devotion, Item Enra's Blessing, Item Galaxy Greaves, Item Tranquility, Item Windcaller), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "rampage",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:rampage/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Cursed Scroll, Item Overlord, Item Rapture, Loadout Regenerative Tissue, Loadout Rock & Awe; other ranks also: Item Giant's Ring, Item Saphir's Mantle, Loadout Krix, Loadout Predator), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "rampage",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:rampage/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Elafrost, Item Overlord, Item Tainted Guard, Loadout Regenerative Tissue, Loadout Rock & Awe; other ranks also: Item Giant's Ring, Item Saphir's Mantle, Loadout Cannibalism, Loadout Krix), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "renna",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:renna/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Entropy, Loadout Netherward; other ranks also: Item Overseer, Item Spellbreaker, Item Wraith Leggings, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "revenant",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:revenant/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Pacifier, Item Terminus; other ranks also: Item Mesmer, Item Vanquisher), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "riktor",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:riktor/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Fire Blossom, Item Raiment of Renewal, Item Unbroken Will, Loadout Regenerative Tissue; other ranks also: Item Dynamo, Item Flux Matrix, Item Saphir's Mantle, Loadout Krix, Loadout Predator), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "riktor",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:riktor/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Fire Blossom, Item Unbroken Will, Loadout Regenerative Tissue; other ranks also: Item Dynamo, Item Flux Matrix, Item Saphir's Mantle, Loadout Cannibalism, Loadout Krix), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "riktor",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:riktor/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Unbroken Will, Loadout Regenerative Tissue; other ranks also: Item Dynamo, Item Flux Matrix, Item Frosted Lure, Item Giant's Ring, Item Xenia, Loadout Cannibalism, Loadout Krix), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "scarlett",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:scarlett/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability R, Item Legacy, Item Mutilator, Item Salvation, Loadout Knell, Loadout Scarlet Dawn; other ranks also: Item Augmentation, Loadout Frequency, Loadout Resonant Repair), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "scarlett",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:scarlett/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability R, Item Earthshaker, Item Judgement, Item Legacy, Item Salvation, Loadout Volcaic Slam; other ranks also: Item Nightfall, Loadout Lich, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "serath",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:serath/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Salvation, Item Sky Splitter, Item Storm Breaker, Loadout Crushing Descent; other ranks also: Item Draconum, Item Eviscerator, Loadout Weald), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "serath",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:serath/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Salvation, Item Sky Splitter, Item Storm Breaker, Loadout Crushing Descent, Loadout Savage Strikes; other ranks also: Item Draconum, Item Eviscerator), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "sevarog",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:sevarog/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Fire Blossom, Item Fist Of Razuul, Item Raiment of Renewal, Item Unbroken Will, Loadout Regenerative Tissue; other ranks also: Item Flux Matrix, Item Saphir's Mantle, Loadout Krix, Loadout Predator), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "sevarog",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:sevarog/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Fire Blossom, Item Fist Of Razuul, Item Gaia Greaves, Item Tainted Guard, Loadout Regenerative Tissue; other ranks also: Item Saphir's Mantle, Loadout Cannibalism, Loadout Krix), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "shinbi",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:shinbi/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Oathkeeper, Item Tempest; other ranks also: Item Magnify, Item Spellbreaker, Item Spirit Of Amir, Loadout Aion, Loadout Allegro, Loadout Arcane Resonance, Loadout Philosopher), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 10 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "shinbi",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:shinbi/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Oathkeeper, Item Tempest, Item World Breaker; other ranks also: Item Magnify, Item Orb Of Growth, Item Spellbreaker, Loadout Aion, Loadout Allegro, Loadout Arcane Resonance, Loadout Philosopher), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 11 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "skylar",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:skylar/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Terminus, Loadout Broken Wings, Loadout Demonic Bargain, Loadout Satariel; other ranks also: Item Vanquisher, Loadout Assault MK-II), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "sparrow",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:sparrow/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Sky Splitter, Item Storm Breaker, Item Terminus, Loadout Sun Shards; other ranks also: Item Mesmer, Loadout Weald), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "steel",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:steel/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Fire Blossom, Item Unbroken Will, Loadout Regenerative Tissue; other ranks also: Item Dynamo, Item Flux Matrix, Item Giant's Ring, Item Saphir's Mantle, Loadout Krix, Loadout Predator), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "steel",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:steel/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Fire Blossom, Item Fist Of Razuul, Item Tainted Guard, Item Unbroken Will, Loadout Regenerative Tissue; other ranks also: Item Flux Matrix, Item Saphir's Mantle, Loadout Cannibalism, Loadout Krix), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "steel",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:steel/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Gaia Greaves, Item Vanguardian, Loadout Regenerative Tissue; other ranks also: Item Dynamo, Item Flux Matrix, Item Giant's Ring, Item Xenia, Loadout Cannibalism, Loadout Krix), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "terra",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:terra/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability RMB, Item Elafrost, Item Fire Blossom, Item Unbroken Will, Loadout Cold Hearted, Loadout Iron Resolve; other ranks also: Item Dynamo, Item Giant's Ring, Item Razorback), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "terra",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:terra/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Ability RMB, Item Elafrost, Item Fire Blossom, Item Tainted Guard, Item Unbroken Will, Loadout Cold Hearted, Loadout Iron Resolve; other ranks also: Item Flux Matrix, Item Giant's Ring, Item Razorback), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 10 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "the-fey",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:the-fey/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Combustion, Item Megacosm; other ranks also: Item Spellbreaker, Item Wraith Leggings, Loadout Aion), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "the-fey",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:the-fey/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Crescelia, Loadout Natural Infusion; other ranks also: Item Enra's Blessing, Item Galaxy Greaves, Item Timewarp, Loadout Flawless, Loadout Immaculate, Loadout Lotus), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "twinblast",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:twinblast/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Solaris, Item Tainted Rounds, Item Terminus; other ranks also: Item Mesmer, Item Vanquisher), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "valmont",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:valmont/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Azure Core, Item Caustica, Item Megacosm, Item Soulbearer, Loadout Phylactery; other ranks also: Item Overseer, Loadout Sanguine Banquet, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "wraith",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:wraith/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Mindrazor; other ranks also: Item Envy, Item Mesmer, Item Vanquisher), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "wraith",
+   "role": "midlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:wraith/midlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Infernum, Item Pacifier, Loadout Demonic Bargain, Loadout Rite, Loadout Satariel, Loadout Sniper's Bounty; other ranks also: Item Mesmer, Item Nightfall, Item Vanquisher), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 9 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "wraith",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:wraith/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Crescelia; other ranks also: Item Enra's Blessing, Item Galaxy Greaves, Item Timewarp, Loadout Flawless, Loadout Immaculate, Loadout Lotus), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "wukong",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:wukong/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Mindrazor, Item Salvation, Loadout Masterful Mimicry; other ranks also: Item Augmentation), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "wukong",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop. Inactive on all seven ranks: parked since the 1.18 build pass by the owner's decision of 28 Oct (docs/PATCH-DAY-1.18.md), and the guidance now needs review for 1.18.2. The engine also reports changed mechanics (Item Augmentation, Item Legacy, Item Mindrazor, Item Mutilator, Item Salvation, Loadout Masterful Mimicry), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Experimental role; kept out of automatic suggestions. No Pred.gg sample in this collection, so role strength was not re-reviewed. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 6 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "yin",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:yin/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Equinox, Item Onixian Quiver, Item Sky Splitter, Item Storm Breaker, Loadout Storm of Salvation; other ranks also: Loadout Taproot, Loadout Weald), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "yin",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:yin/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Equinox, Item Onixian Quiver, Item Sky Splitter, Item Storm Breaker, Loadout Storm of Salvation; other ranks also: Loadout Taproot, Loadout Weald), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "yurei",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:yurei/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Mutilator, Item Salvation, Loadout Knell, Loadout Soul Weaver; other ranks also: Item Augmentation, Loadout Frequency, Loadout Resonant Repair), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "zarus",
+   "role": "jungle",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:zarus/jungle). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Berserker's Axe, Item Judgement, Item Legacy, Item Salvation; other ranks also: Item Augmentation, Loadout Flow State, Loadout Immaculate, Loadout Lotus), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "zarus",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:zarus/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Legacy, Item Mutilator, Item Salvation; other ranks also: Item Augmentation, Loadout Flow State), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 5 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "zinx",
+   "role": "carry",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:zinx/carry). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Prophecy, Item Spectra, Loadout Barkskin, Loadout Terminal Treatment; other ranks also: Item Magnify, Item Orion, Item Spellbreaker, Item Typhoon, Loadout Weald), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 10 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "zinx",
+   "role": "offlane",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:zinx/offlane). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Caustica, Item Prophecy, Item Tempest, Item World Breaker, Loadout Disc Of Demise; other ranks also: Item Magnify, Item Spellbreaker, Loadout Vesh), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 8 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  },
+  {
+   "kind": "plan",
+   "slug": "zinx",
+   "role": "support",
+   "queue_id": "weekly:2026-W48",
+   "verdict": "unresolved",
+   "reason": "Weekly backstop (also queued as plan-mechanics:zinx/support). Inactive on all seven ranks. The engine reports changed supporting mechanics (Gold+: Item Marshal, Loadout Heal Matrix; other ranks also: Item Devotion, Item Everbloom, Item Lunaria, Item Tranquility, Item Windcaller), but every rank's item, ability and loadout text in the 29 Nov collection is the omeda.city fallback: Pred.gg game data failed on all seven ranks ('Pred.gg: no structured page responses found', nothing retained, loadout catalog empty), and omeda.city stopped updating before 1.17. The live patch is 1.18.2 and the plan was reviewed for 1.18. Rewriting its preconditions to the fallback text would be wrong, and the official 1.18.2 notes list changes, not the full current text the preconditions compare. The plan stays inactive; nothing changes.",
+   "limitation": "Mechanics cannot be compared until Pred.gg definitions are collected again. 1.18.2 official changes were not reviewed against this plan. No in-game test.",
+   "mechanics_checked": [
+    "Plan source preconditions (abilities, items, perks, loadouts) against every live bundle through engine buildReview: 7 changed on at least one rank"
+   ],
+   "text_changed": [],
+   "reviewed_at": "2026-11-29T21:40:00+00:00",
+   "sources": [
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+     "fetched_at": "2026-11-29T14:41:55-06:00"
+    },
+    {
+     "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+     "fetched_at": "2026-11-29T14:41:56-06:00"
+    },
+    {
+     "url": "https://omeda.city/items.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    },
+    {
+     "url": "https://omeda.city/heroes.json",
+     "fetched_at": "2026-11-29T14:41:58-06:00"
+    }
+   ]
+  }
+ ]
+}
