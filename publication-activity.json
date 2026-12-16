@@ -1,14 +1,14 @@
 {
-  "last_full_attempt_at": "2026-12-16T09:03:32+00:00",
+  "last_full_attempt_at": "2026-12-16T12:04:50+00:00",
   "maintenance_day": "2026-12-16",
-  "patch_check_status": "failed",
+  "patch_check_status": "verified",
   "brackets": {
     "gold": "failed",
     "bronze": "failed",
     "silver": "failed",
     "platinum": "failed",
     "diamond": "failed",
-    "paragon": "failed",
+    "paragon": "partial",
     "master": "failed"
   }
 }
