@@ -125,6 +125,7 @@ def patch_summary(official):
         'checked_at': official.get('checked_at'),
         'version': live.get('version'), 'url': live.get('url', base.OFFICIAL_INDEX),
         'signature': live_signature(official), 'error': official.get('error'),
+        'comparison': official.get('comparison'),
         'announcements': [{k: a.get(k) for k in ('version', 'release_date', 'url', 'title')}
                           for a in official.get('articles', []) if a.get('status') == 'announced'],
     }

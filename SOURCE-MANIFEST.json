@@ -177,7 +177,7 @@
     "patch_support.py": "b1575a9a1d9793125c7f3d10a95faae3f8d55bd3d252e3bbf16a5c8b72150676",
     "pred_api.py": "238cd4193841f8e2203523723f82b4732fb0d803b88abb21a9d254bedc9e0816",
     "pred_api_queries.json": "d51514f3167e1be2faf57d3e7412a4df5f21df0eb03a7f2f4794aebce788f43a",
-    "predecessor_meta.py": "f580a073427702297eba4d96992866d25ed1001f6aad6289f4aae73d698ac573",
+    "predecessor_meta.py": "133a37cacfcd3f8435b78abff93e20217398cef0119bfbeba50acd41b9996cf5",
     "projection.py": "d15579f676d26e5c171a077fc975ec1a281771623351ad39d0c4c19992ecbae4",
     "projection_client.js": "b6954734ae53ddf5d242d8f5155dd5f2c8a292b291ccf5b208bc9b22ebad2426",
     "public-seed-gold.json.gz": "281f22d572cb6b7f4071b368b1b64e5c605cd577907a0ea65d76442add6840b8",
@@ -190,7 +190,7 @@
     "shared_server.py": "1fff1e172f74d5764ed1ee9671fba59ec4c1eb7b4f87b0959eaf532602a339f7",
     "skill_guide.js": "d5b9d7c9d5cbb2d0bd5e41b2c9c9d73116caf9f0ef1e82cb58c211a4dc6c1312",
     "static_client.js": "02cb80eb3245af2ffe311238e865bc0123c8a9c461393d13eb93e02b5439fa61",
-    "static_publish.py": "069ae4915f2958b100d7ba9e49307caf843f25b73611af87d5dfc3e16c2f37a2",
+    "static_publish.py": "2f1f9455dd4fb398148d1d045fa3f06a7ed6c2bd7a13cd8c5cf57abde98fe680",
     "strategy-reviews/2026-09-22-build-review.json": "e30549901d0d97c6b0adaab8ef718a5c585fb9281f17fca6207a105bb274e391",
     "strategy-reviews/2026-09-22-patch-release/ledger.json": "6223759c15cc3d393a32b75f28e16af76dbf3ec190b47ff162a8b8d294ff1872",
     "strategy-reviews/2026-09-22-trial/PATCH-COVERAGE.md": "2b6d6638e79f8e29209c29d651edd5537401356647ac9baa05b930c3eb0a49cb",
@@ -292,7 +292,7 @@
     "tests/test_static_local_updater.py": "12bd0f36601b486da7b4c9abadf1c91933ba4b354de93932d09e7dc9ed95d313",
     "tests/test_static_muriel_sentinel.py": "e17fe3541e20d74525f90a668b7f0be7364e870e479ca9f551bdf74606de9e79",
     "tests/test_static_official_hotfix.py": "e4bbb9034ed89be65034749c6923a143b53e29a63676428819e416a1a918a5b8",
-    "tests/test_static_official_preceding.py": "4282b9a759721a82d55f3b24202950c8f5e2527e0e1b2ce71ef6eb4ab0afabfd",
+    "tests/test_static_official_preceding.py": "4ee12d7fbf15636cb7b4f4e6c2c217d6a0d82099941217b8f381a2f344945696",
     "tests/test_static_omeda_join_note.py": "c909f9fa57c5630a72c488611c2ce151f7a1422da2d93dd4d0968d147ce91739",
     "tests/test_static_optional_pred.py": "e21613680b5d2638ce52ef93714960c31b093f0f9f8a2f0689426ed56c0b4b0a",
     "tests/test_static_partial_pred_roles.py": "0cc2223530a655b2b9b801ada68282fd49b5d6dd0d7cd52bc0f09942ac1733f7",
@@ -400,6 +400,9 @@
     "tests/pred_page_tables.test.cjs": "02322d638c6f686f6f43b09a7947f9f4532b63ead90c5b29199b9681082ad663",
     "tests/fixtures/pred-pages/heroes-gold-all.html": "b2396e0aec9a0dfcefe08979be780de26c58c9115b087a3a5938ac80021f3823",
     "tests/fixtures/pred-pages/heroes-gold-carry.html": "eb56a99ab6880c8271867ff3aba9af044dd93475f9c88e64f64bb3e98fb86209",
-    "tests/fixtures/pred-pages/heroes-para-carry.html": "60a3edf26c94edbcca1b30e25a5c16505c87c23d417a75151d2a20fe34c2144e"
+    "tests/fixtures/pred-pages/heroes-para-carry.html": "60a3edf26c94edbcca1b30e25a5c16505c87c23d417a75151d2a20fe34c2144e",
+    "docs/PATCH-COMPARISON.md": "5dc603c85f35f64737d1e62bcfa523072d3641b0faf956eaa7d7b1e0cadeea0c",
+    "tests/fixtures/official-comparison-offline.json": "edd912da6c90d5c08bd25cfade573144ba4e3a3184fe7c4ec472a0fab38eb1d2",
+    "tests/test_static_patch_comparison.py": "7cb3530fdef7b067511c86e31f86a79988a5db70e3260cf74fdc79349f6de152"
   }
 }
