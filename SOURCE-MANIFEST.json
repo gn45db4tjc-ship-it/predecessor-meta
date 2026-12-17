@@ -400,8 +400,8 @@
     "tests/fixtures/pred-pages/heroes-gold-all.html": "b2396e0aec9a0dfcefe08979be780de26c58c9115b087a3a5938ac80021f3823",
     "tests/fixtures/pred-pages/heroes-gold-carry.html": "eb56a99ab6880c8271867ff3aba9af044dd93475f9c88e64f64bb3e98fb86209",
     "tests/fixtures/pred-pages/heroes-para-carry.html": "60a3edf26c94edbcca1b30e25a5c16505c87c23d417a75151d2a20fe34c2144e",
-    "owner_alerts.py": "3b97c83c340fcce1ff5f5a11d52c03c6edf23253aaeb7c03370331b0d279f94f",
-    "tests/test_static_owner_alerts.py": "c6c5835462d0fdbd27721702aa3ff85e2957268925746e8332d68801b8cf054f",
-    "docs/OWNER-EMAIL-PREVIEW.md": "8effc1421319493053174c43aaae96a512625eaf08e4fa62fbe93955276ff1fd"
+    "owner_alerts.py": "e7432e5dd76a7cf5ffd41e6f1168314587578740453ba197911d53f962950255",
+    "tests/test_static_owner_alerts.py": "f19d1237df4b911073ef56e5c7c89608ae5e9409059a28dc42071751e1c3bc11",
+    "docs/OWNER-EMAIL-PREVIEW.md": "c7b1ac08bb20ee53f3d4ea3f7db02c9739a1e1ae0350b628648208d689743127"
   }
 }
