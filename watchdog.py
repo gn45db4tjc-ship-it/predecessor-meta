@@ -285,7 +285,7 @@ def refresh_decision(manifest, problems, state, now):
     collector = manifest.get('local_collector') or {}
     checked = utc(collector.get('checked_at'))
     grace = dt.timedelta(hours=CONFIG.get('local_collector_daily_grace_hours', 5))
-    if (collector.get('status') == 'connected' and checked
+    if (collector.get('status') == 'connected' and collector.get('build_status') == 'matches-source' and checked
             and dt.timedelta(0) <= now - checked <= dt.timedelta(hours=CONFIG.get('local_collector_recent_hours', 4))
             and now - daily_boundary(now) < grace):
         return {'dispatch': False, 'reason': "Waiting for the Windows collector's daily run until "

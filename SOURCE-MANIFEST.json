@@ -319,13 +319,13 @@
     "tests/test_static_stage_packet.py": "135e2ae2dc51aeac170e5d3845112e9d6f67e6dc926ed7a9a49d5d847fc6921a",
     "tests/test_static_strategy_review.py": "a8e4f4339e2ce827297e3cb37b1f9b9189fc0dd1516cf425dffdf5b488e659e0",
     "tests/test_static_visor_look.py": "f0736a04a2fbd534d1ad7b8cb9bdc25182939f43be35b9e2794ad850e605a57c",
-    "tests/test_static_watchdog.py": "cc1d6032d14f0a4f9d89b3d3c6baa6b981fc5838160f19b0b4bc8a742a6f26fd",
+    "tests/test_static_watchdog.py": "56d7c574f7d24d441cac63e4a45f28da6709a6296e900e4b13e612367791258b",
     "tests/verification_guard.test.cjs": "bf449da15c3725ec7cc52f6cd0811f533f82c9dd3f9a907e3c9d0ce7066f68f2",
     "tests/visor_look.test.cjs": "59dba6843ef53089125317e474084f2c5be9bfa998c607194333713e34ab3b28",
     "ui.html": "8bd863321678462c0e9e549365da9f543e149a4b527dc8bd997d27e0f892a28e",
     "ui.js": "44c381e2b5b8c815904b4a981ae05d6298987f4c551f27e0285500f16dfcb189",
     "visor_look.js": "9f4bb6bfe9829c12cf4fec21729c4ba18bde6cd9be4d34b9aa206c9efc90f1a9",
-    "watchdog.py": "1243e2e986e44baed51b3195201d04636cbcf9ba5174c02ac217a272b0cca0ae",
+    "watchdog.py": "410084174cc5f2e7b811668ef021eea1c99ae403772deb172c29083f191cc3fe",
     "docs/rechecks/2026-10-17-1247-ledger.json": "838b8f5daa7e155c997301ef1b39104d05fc08cf34dfa967db0bb3ae17819a22",
     "docs/rechecks/2026-10-17-1247.md": "b168f59e4898f2c1db5c6658af7bdf1ffac87b04dd015dda1d6699a0dde8ca2e",
     "docs/STRATEGY-REVIEW-1.17.2.md": "206bef7d9befb8d3428b821a389dd47d6b5ceb8a556c526e7bfdc2585207339a",
@@ -400,9 +400,9 @@
     "tests/fixtures/pred-pages/heroes-gold-all.html": "b2396e0aec9a0dfcefe08979be780de26c58c9115b087a3a5938ac80021f3823",
     "tests/fixtures/pred-pages/heroes-gold-carry.html": "eb56a99ab6880c8271867ff3aba9af044dd93475f9c88e64f64bb3e98fb86209",
     "tests/fixtures/pred-pages/heroes-para-carry.html": "60a3edf26c94edbcca1b30e25a5c16505c87c23d417a75151d2a20fe34c2144e",
-    "collector_build.py": "889289ede3795b352fe2b21463f7ab06b92ed80bbb7f9d0d38efa36b7b4f3fcf",
+    "collector_build.py": "62dfbebeb959317831776dd0b94287b5179e50b70de07bd189b68a631de64f38",
     "docs/COLLECTOR-BUILD.md": "2d1a12b7895e2374dae2b176d67f56a59cbd34e7ecdffb8f5a781fb637e72be3",
     "tests/browser_collector_build.cjs": "a4d1a703a90418dbe597baddfec0b6067fe31c81e391d17f4f706136ea6a70aa",
-    "tests/test_static_collector_build.py": "8ce40c4f5743bf839a6e07673a5142ca9bfc7b4dda155550b57cfdae79569cae"
+    "tests/test_static_collector_build.py": "86a1a46c4df3444ae4c932b2bccf4d711bd7517122367f54ecccc21b038e7785"
   }
 }

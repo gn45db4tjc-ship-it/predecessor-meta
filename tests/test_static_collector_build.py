@@ -27,6 +27,25 @@ class CollectorBuild(unittest.TestCase):
             self.assertNotEqual(build.identity('2.59.0', root), first)
             self.assertEqual(set(first), {'schema', 'tool_version', 'source_sha256'})
 
+    def reader_digests(self, before, after):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name in build.FILES:
+                (root / name).write_bytes(b'synthetic source')
+            reader = root / 'predecessor_meta.py'
+            reader.write_bytes(before)
+            first = build.identity('2.59.0', root)['source_sha256']
+            reader.write_bytes(after)
+            return first, build.identity('2.59.0', root)['source_sha256']
+
+    def test_reader_digest_ignores_checkout_line_endings(self):
+        crlf, lf = self.reader_digests(b'def read():\r\n    return 1\r\n', b'def read():\n    return 1\n')
+        self.assertEqual(crlf, lf)
+
+    def test_reader_digest_changes_for_a_content_edit(self):
+        before, after = self.reader_digests(b'def read():\n    return 1\n', b'def read():\n    return 2\n')
+        self.assertNotEqual(before, after)
+
     def test_legacy_unknown_malformed_not_trusted_and_current_not_success(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp); state = root / 'local'; feed = root / 'feed'

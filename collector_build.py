@@ -9,9 +9,12 @@ FILES = ('collector_build.py', 'local_updater.py', 'predecessor_meta.py', 'stati
 
 
 def identity(tool_version, root=ROOT):
-    """Fingerprint the exact named source files, including reader fixes within one app version."""
+    """Fingerprint named source files consistently across LF and CRLF checkouts."""
+    rows = {}
     try:
-        rows = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in FILES}
+        for name in FILES:
+            source = (root / name).read_bytes().replace(b'\r\n', b'\n')
+            rows[name] = hashlib.sha256(source).hexdigest()
     except OSError:
         return None
     digest = hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
