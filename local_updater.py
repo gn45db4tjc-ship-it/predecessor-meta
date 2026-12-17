@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import static_publish as publication
+import collector_build
 from shared_server import DataDirectoryLock
 
 ROOT = Path(__file__).resolve().parent
@@ -47,6 +48,7 @@ def export_feed(state_folder, out):
     state = publication.read_json(Path(state_folder)/'publication.json', {})
     report = publication.publication_report(state)
     receipt = {'schema': 1, 'checked_at': state.get('patch_check', {}).get('checked_at'),
+               'build': collector_build.identity(publication.base.VERSION),
                'last_full_attempt_at': state.get('last_full_attempt_at'),
                'last_full_seconds': state.get('last_full_seconds'),
                'attempts': report['cohorts'], 'bundles': {}}

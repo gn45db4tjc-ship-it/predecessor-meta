@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import predecessor_meta as base
+import collector_build
 import projection
 from shared_server import public_bundle
 
@@ -75,6 +76,10 @@ def waits_for_local_collector(state, now):
     if os.environ.get('GITHUB_ACTIONS') != 'true':
         return False
     collector = state.get('local_collector') or {}
+    if not isinstance(collector, dict):
+        return False
+    if collector_build.report(collector.get('build'), collector_build.identity(base.VERSION))['build_status'] != 'matches-source':
+        return False  # a heartbeat from an unknown/different reader cannot delay eligible cloud collection
     try:
         checked = utc_time(collector['checked_at'])
     except (KeyError, TypeError, ValueError):
@@ -647,6 +652,9 @@ def render_site(folder, out, state):
                 'run_attempt': os.environ.get('GITHUB_RUN_ATTEMPT'),
                 'required_retry': state.get('required_retry', {})}
     manifest['local_collector'] = state.get('local_collector')
+    if isinstance(manifest['local_collector'], dict):
+        manifest['local_collector'] = dict(manifest['local_collector'], **collector_build.report(
+            manifest['local_collector'].get('build'), collector_build.identity(base.VERSION)))
     manifest['collection_host'] = 'cloud' if not CONFIG.get('cloud_collection_paused_reason') else 'windows'
     manifest['source_pauses'] = {'pred': CONFIG['pred_collection_paused_reason']} if CONFIG.get('pred_collection_paused_reason') else {}
     # With an application token or credentials the collector reads Pred.gg's authorized API first (base.pred_source_fetch).

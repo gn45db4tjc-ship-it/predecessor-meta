@@ -1,0 +1,41 @@
+"""Public source-build identity only; never inspect machine state or credentials."""
+import hashlib
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+FILES = ('collector_build.py', 'local_updater.py', 'predecessor_meta.py', 'static_publish.py', 'patch_support.py')
+
+
+def identity(tool_version, root=ROOT):
+    """Fingerprint the exact named source files, including reader fixes within one app version."""
+    try:
+        rows = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in FILES}
+    except OSError:
+        return None
+    digest = hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    return {'schema': 1, 'tool_version': tool_version, 'source_sha256': digest}
+
+
+def validated(value):
+    if not isinstance(value, dict) or set(value) != {'schema', 'tool_version', 'source_sha256'}:
+        return None
+    if (value['schema'] != 1 or not isinstance(value['tool_version'], str)
+            or not re.fullmatch(r'[0-9A-Za-z._-]{1,40}', value['tool_version'])
+            or not isinstance(value['source_sha256'], str)
+            or not re.fullmatch(r'[0-9a-f]{64}', value['source_sha256'])):
+        return None
+    return dict(value)
+
+
+def report(value, expected):
+    build = validated(value)
+    status = 'unknown' if build is None or expected is None else ('matches-source' if build == expected else 'different-source')
+    detail = {'unknown': 'build unknown; source-reader fixes unverified',
+              'matches-source': 'matches current source-reader build',
+              'different-source': 'differs from current source; source-reader fixes unverified'}[status]
+    text = 'Windows collector: ' + detail
+    if build:
+        text += ' (app %s, source %s)' % (build['tool_version'], build['source_sha256'][:12])
+    return {'build': build, 'build_status': status, 'build_summary': text + '. Check-in is not a successful full collection.'}

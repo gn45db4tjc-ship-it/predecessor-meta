@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import static_publish as p
+import collector_build
 
 
 def readable_time(stamp):
@@ -190,7 +191,9 @@ def import_feed(feed, state_folder):
     if newer_clock and (imported or accepted):
         state['last_full_attempt_at']=incoming_at
         state['last_full_seconds']=receipt.get('last_full_seconds')
-    state['local_collector']={'checked_at':receipt['checked_at'],'status':'connected','results':results}
+    state['local_collector']={'checked_at':receipt['checked_at'],'status':'connected','results':results,
+                              'last_full_attempt_at': receipt.get('last_full_attempt_at') if readable_time(receipt.get('last_full_attempt_at')) else None,
+                              **collector_build.report(receipt.get('build'), collector_build.identity(p.base.VERSION))}
     p.write_json(state_folder/'publication.json',state)
     return state['local_collector']
 
