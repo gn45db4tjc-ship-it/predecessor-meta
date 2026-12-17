@@ -185,7 +185,7 @@
     "rank_view.js": "e710ac70dec2e0b5ca8eeb936168b32a2e64ca7d768aaa60f2b6314c38f5946e",
     "recommendation_view.js": "e91043d234099c260802a1c35e76bc0e963a85cc030d7f73a5b5c0cdc7b7a559",
     "review_gate.py": "249514f03de92b9528886c74553113ee1ef389dcd47539e73d9b03aa512190cb",
-    "review_queue.cjs": "b7404f4d870fa2147a0f979f1a1f619881140a46ec011aa3e17da1886e5bb585",
+    "review_queue.cjs": "4b791e5229ee4166fd9c9ebd64a4f602be3a65639cdd8a0a1b5b55784f960e0d",
     "reviewed_guidance.json": "818768f075c618e725a2fecf1f9cd35b78167d715a8a22dfcbc9377c849a6ab1",
     "shared_server.py": "1fff1e172f74d5764ed1ee9671fba59ec4c1eb7b4f87b0959eaf532602a339f7",
     "skill_guide.js": "d5b9d7c9d5cbb2d0bd5e41b2c9c9d73116caf9f0ef1e82cb58c211a4dc6c1312",
@@ -399,6 +399,10 @@
     "tests/pred_page_tables.test.cjs": "02322d638c6f686f6f43b09a7947f9f4532b63ead90c5b29199b9681082ad663",
     "tests/fixtures/pred-pages/heroes-gold-all.html": "b2396e0aec9a0dfcefe08979be780de26c58c9115b087a3a5938ac80021f3823",
     "tests/fixtures/pred-pages/heroes-gold-carry.html": "eb56a99ab6880c8271867ff3aba9af044dd93475f9c88e64f64bb3e98fb86209",
-    "tests/fixtures/pred-pages/heroes-para-carry.html": "60a3edf26c94edbcca1b30e25a5c16505c87c23d417a75151d2a20fe34c2144e"
+    "tests/fixtures/pred-pages/heroes-para-carry.html": "60a3edf26c94edbcca1b30e25a5c16505c87c23d417a75151d2a20fe34c2144e",
+    "docs/HELD-RECHECK-PREPARATION.md": "a8805d94d4cd2f71970c2abab3754d3779f6ed065ba8710aac19a009c190475b",
+    "recheck_preparation.cjs": "c5923cdd2f0592a4d9bffc30ec76f3a053bb8f889aab1e31424699f599de151a",
+    "tests/fixtures/held-rechecks-offline.json": "775e20ff415657082ad9225352e1a19bec837ab7e3be3da55f9cd8d690a65d13",
+    "tests/held_rechecks.test.cjs": "26f307fe8b741569cca755e3ddc1eddc9f2335f42ca0d921eeb891509e3eb739"
   }
 }
