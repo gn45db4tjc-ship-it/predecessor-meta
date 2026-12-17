@@ -2496,7 +2496,7 @@ def fetch_official(force_history=False):
         raise ValueError('Official patch discovery failed: '+index_record.get('error','no index links')+'; Steam: '+publisher.get('error','no linked official articles'))
     articles = []
     # Keep announcements separate while checking the current and preceding article.
-    kept=[]
+    kept=[];missing_comparison=None
     for v in sorted(candidates, key=patch_tuple, reverse=True)[:4]:
         time.sleep(1)
         current=next((a for a in articles if a['status']=='live'),None)
@@ -2507,8 +2507,15 @@ def fetch_official(force_history=False):
         except Exception as e:
             # 12 Oct 2026: one HTTP 404 on the older 1.16.4 article failed the whole check after 1.17 was confirmed
             # live. An older article is only the comparison, so its last verified copy is kept, dated as fetched.
-            a=previous_official_article(candidates[v],v) if current and patch_tuple(v)<patch_tuple(current['version']) else None
-            if a is None:raise
+            older=bool(current and patch_tuple(v)<patch_tuple(current['version']))
+            a=previous_official_article(candidates[v],v) if older else None
+            if a is None:
+                if not older:raise
+                # Current release evidence is independent. Do not substitute a still
+                # older article, invent history, or relax the current-article checks.
+                missing_comparison={'status':'unavailable','version':v,'url':candidates[v],
+                    'reason':'Older article could not be read and no verified saved copy is available.'}
+                break
             a['kept_from_previous']=True;a['retrieval_error']=str(e)[:300]
             kept.append({'version':v,'url':candidates[v],'fetched_at':a['fetched_at'],'error':a['retrieval_error']})
         if a['version']!=v:raise ValueError('Official article version disagrees with its harvested link: '+candidates[v])
@@ -2561,7 +2568,10 @@ def fetch_official(force_history=False):
             history['errors'].append({'source':'Official definition history: '+source['version'],'severity':'error','detail':str(e),'url':url})
             if isinstance(e,SourceBlocked): break
     history['status']='failed' if history['errors'] else 'verified'
-    return {'status': 'verified', 'live': live, 'articles': articles, 'index_url': OFFICIAL_INDEX,
+    preceding=next((a for a in articles if a['status']=='live' and patch_tuple(a['version'])<patch_tuple(live['version'])),None)
+    comparison=missing_comparison or ({'status':'available','version':preceding['version'],'url':preceding['url'],
+                                      'fetched_at':preceding['fetched_at']} if preceding else {'status':'not-requested'})
+    return {'status': 'verified', 'live': live, 'articles': articles, 'comparison':comparison, 'index_url': OFFICIAL_INDEX,
             'index_check':index_record,'publisher_news':publisher,
             'verification_path':'Steam publisher links and full official articles' if any(a['discovered_from']=='Steam publisher announcement' for a in articles) else 'Official index and full articles',
             'checked_at': iso(now_utc()), 'definition_history':history,'kept_articles':kept,
@@ -2796,7 +2806,8 @@ def enrich_bundle(bundle, official=None):
     live = bundle['official'].get('live', {})
     reviewed = packet.get('patch')
     exact_articles = packet.get('article_fingerprints', {})
-    article_changed = any(exact_articles.get(a['version']) != a['fingerprint'] for a in bundle['official'].get('articles', []) if a.get('status')!='announced')
+    checked_articles={a['version']:a['fingerprint'] for a in bundle['official'].get('articles',[]) if a.get('status')!='announced'}
+    article_changed = checked_articles != exact_articles
     current = bool(reviewed and live.get('version') == reviewed and bundle['official'].get('status') == 'verified' and not article_changed)
     bundle['guidance'].update({'patch': reviewed, 'reviewed_at': packet.get('reviewed_at'), 'status': 'reviewed for current patch' if current else 'needs review',
                                 'note': 'Written guidance is editorial judgment, not a statistical ranking. A data refresh does not author new strategic advice.'})
@@ -2809,6 +2820,12 @@ def enrich_bundle(bundle, official=None):
     for kept in bundle['official'].get('kept_articles') or []:
         bundle['errors'].append({'source':'Official patch notes (older article)','severity':'warning','url':kept['url'],
             'detail':'The older v'+kept['version']+' article could not be loaded ('+kept['error']+'). Its last verified copy, fetched '+kept['fetched_at']+', is kept for comparison. The current patch article was checked live.'})
+    bundle['errors']=[e for e in bundle.get('errors',[]) if e.get('source')!='Official patch comparison']
+    comparison=bundle['official'].get('comparison') or {}
+    if comparison.get('status')=='unavailable':
+        bundle['errors'].append({'source':'Official patch comparison','severity':'warning','url':comparison['url'],
+            'detail':'The current patch article was checked live. The older v'+comparison['version']+
+                     ' comparison is unavailable; its changes and dependent review claims are withheld.'})
     if publisher.get('status')=='failed':
         bundle.setdefault('errors',[]).append({'source':'Steam publisher announcements','severity':'warning',
             'detail':'The additional publisher hotfix check is unavailable: '+publisher.get('error','unknown error')+'. The official website remains the patch source.'})
