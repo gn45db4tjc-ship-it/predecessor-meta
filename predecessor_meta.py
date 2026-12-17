@@ -288,7 +288,9 @@ STATZ_DROPDOWN_DISALLOWED_TAGS = frozenset({
 STATZ_TABLE_TAGS = frozenset({"table", "thead", "tbody", "tfoot", "tr", "th", "td"})
 STATZ_RAW_TABLE_TAG_RX = re.compile(r"<(?:\s*/)?\s*(?:table|thead|tbody|tfoot|tr|td|th)\b", re.I)
 STATZ_QUOTED_ATTR_RX = re.compile(r"'[^']*'|\"[^\"]*\"")
-STATZ_SCRIPT_VAR_TERM_RX = re.compile(r"\s*;[ \t\f\v]*(?:\r?\n|</script>|$)", re.I)
+# 16 Dec 2026: statz.gg now writes `var heroes = [...] || [];` (an empty fallback for pages that set no list). The value
+# before the fallback is the data; only an empty literal fallback is accepted, so no other expression passes as data.
+STATZ_SCRIPT_VAR_TERM_RX = re.compile(r"\s*(?:\|\|\s*(?:\[\s*\]|\{\s*\})\s*)?;[ \t\f\v]*(?:\r?\n|</script>|$)", re.I)
 STATZ_SCRIPT_SEMI_RX = re.compile(r";[ \t\f\v]*(?:\r?\n|</script>|$)", re.I)
 STATZ_TIERLIST_OPT_HREF_RX = re.compile(
     r"^(?:https?://statz\.gg)?/predecessor/hero-tier-list(?:/([a-z0-9-]+))?/?$",
@@ -2518,7 +2520,11 @@ def fetch_official(force_history=False):
     if live is None: raise ValueError('Official patches found, but no released patch could be confirmed; inspect release wording')
     previous=previously_verified_patch()
     if previous and patch_tuple(live['version'])<patch_tuple(previous):
-        raise ValueError('Official discovery regressed from previously verified '+previous+' to '+live['version']+'. A stale index or unverified rollback must be resolved before claiming a current patch.')
+        # 16 Dec 2026 09:03 UTC: the official index failed in the cloud and Steam links only reach 1.18, so this read as a
+        # regression with no hint why. Name an index failure when there was one; the refusal itself is unchanged.
+        why=(' The official patch index could not be read ('+str(index_record.get('error'))[:200]+'), so only Steam-linked articles were checked.'
+             if index_record.get('status')!='ok' else '')
+        raise ValueError('Official discovery regressed from previously verified '+previous+' to '+live['version']+'. A stale index or unverified rollback must be resolved before claiming a current patch.'+why)
     announced={a['version'] for a in articles if a['status']=='announced'}
     # A hotfix published inside the live official article, on the same patch line and with a release date that has
     # passed, is the official full notes for the publisher's announcement of that hotfix (1.17.1 in the 1.17 article).
