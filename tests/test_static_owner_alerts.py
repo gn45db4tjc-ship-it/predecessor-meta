@@ -69,12 +69,13 @@ class OwnerEmail(unittest.TestCase):
         snapshot['manifest']['published_at'] = iso(0)
         partial = self.run_entry(snapshot, first['proposed_state'])
         self.assertIn('data needs attention', partial['email_preview']['subject'])
+        body = partial['email_preview']['body']
         self.assertIn('does not establish a site outage', body)
         self.assertIn('does not establish source recovery', body)
 
     def test_clear_only_on_complete_healthy_evidence_and_remind_once_per_day(self):
         first = self.run_entry(self.snapshot())
-        snapshot = {'manifest': manifest(), 'coverage_complete': False}
+        snapshot = {'manifest': manifest(), 'coverage_complete': False, 'observer_problems': []}
         self.assertIsNone(self.run_entry(snapshot, first['proposed_state'])['email_preview'])
         snapshot['coverage_complete'] = True
         clear = self.run_entry(snapshot, first['proposed_state'])
@@ -89,7 +90,7 @@ class OwnerEmail(unittest.TestCase):
         # Publication, check-ins and statistics stay fresh while Pred.gg ages from NOW.
         m = manifest(age=-hours, collector_age=-hours, published_at=iso(-hours),
                      pred_age=0, source_pauses={'pred': 'held on 1.18.2'})
-        return {'manifest': m, 'coverage_complete': True}
+        return {'manifest': m, 'coverage_complete': True, 'observer_problems': []}
 
     def test_hold_alone_gets_one_notice_and_one_reminder_only_after_seven_days(self):
         mail, state = FakeMail(), {}
@@ -166,6 +167,116 @@ class OwnerEmail(unittest.TestCase):
         body = self.run_entry(snapshot)['email_preview']['body']
         self.assertIn('No run.\nTry again tomorrow.\n', body)
         self.assertNotIn('\r', body)
+
+    def test_omitted_observer_cannot_clear_a_problem_but_an_explicit_empty_list_can(self):
+        snapshot = {'manifest': manifest(), 'coverage_complete': True,
+                    'observer_problems': [{'id': 'missing-run', 'summary': 'Run missing.'}]}
+        first = self.run_entry(snapshot)
+        del snapshot['observer_problems']
+        unknown = self.run_entry(snapshot, first['proposed_state'])
+        self.assertIsNone(unknown['email_preview'])
+        self.assertIn('missing-run', unknown['proposed_state']['active'])
+        snapshot['observer_problems'] = []
+        clear = self.run_entry(snapshot, unknown['proposed_state'])
+        self.assertIn('cleared', clear['email_preview']['subject'])
+
+    def test_overdue_queue_needs_a_review_index_to_confirm_recovery(self):
+        snapshot = {'manifest': manifest(), 'coverage_complete': True, 'observer_problems': [],
+                    'review_index': {'rechecks': [{'id': 'gold', 'first_queued_at': iso(30)}]}}
+        first, state = owner_alerts.plan(snapshot, {}, NOW)
+        self.assertIn('queue-overdue', first['body'])
+        del snapshot['review_index']
+        for missing in ({}, {'review_index': {}}, {'review_index': {'rechecks': ['bad']}}):
+            with self.subTest(missing=missing):
+                unknown, retained = owner_alerts.plan(snapshot | missing, state, NOW)
+                self.assertIsNone(unknown)
+                self.assertIn('queue-overdue', retained['active'])
+        snapshot['review_index'] = {'rechecks': []}
+        clear, _ = owner_alerts.plan(snapshot, state, NOW)
+        self.assertIn('cleared', clear['subject'])
+
+    def test_same_id_preserves_both_diagnoses_and_collapses_duplicate_rows(self):
+        snapshot = {'manifest': manifest(age=25), 'coverage_complete': True, 'observer_problems': []}
+        _, prior = owner_alerts.plan(snapshot, {}, NOW)
+        row = {'id': 'stats-age', 'summary': 'Outside check found a delay.',
+               'next_attempt': 'Check the run again.'}
+        snapshot['observer_problems'] = [row, dict(row)]
+        for previous in ({}, prior):
+            with self.subTest(previous=previous):
+                notice, state = owner_alerts.plan(snapshot, previous, NOW)
+                self.assertIsNotNone(notice)
+                for text in ('Statistics older than 24 hours', 'Next scheduled attempt:',
+                             'Outside check found a delay.', 'Check the run again.'):
+                    self.assertEqual(notice['body'].count(text), 1)
+                self.assertIsNone(owner_alerts.plan(snapshot, state, NOW)[0])
+
+    def test_invalid_manifest_or_hold_records_preserve_problems_and_report_incomplete_coverage(self):
+        previous = {'active': ['missing-run'], 'notified_at': NOW.isoformat()}
+        for field, bad in (('cohorts', ['bad']), ('cohorts', {'gold': 'bad'}),
+                           ('required_retry', 'bad'), ('required_retry', []),
+                           ('source_pauses', ['bad']), ('source_pauses', None),
+                           ('holds', 'bad'), ('holds', {'pred': ['bad']}), ('holds', [])):
+            with self.subTest(field=field, bad=bad):
+                snapshot = self.hold_snapshot(0)
+                snapshot['observer_problems'] = [{'id': 'new', 'summary': 'New alert.'}]
+                prior = dict(previous)
+                if field == 'holds':
+                    prior['holds'] = bad
+                else:
+                    snapshot['manifest'][field] = bad
+                notice, state = owner_alerts.plan(snapshot, prior, NOW)
+                self.assertIn('Coverage incomplete', notice['body'])
+                self.assertIn('New alert.', notice['body'])
+                self.assertIn('missing-run', state['active'])
+                self.assertNotIn('cleared', notice['subject'])
+
+    def test_non_pred_hold_silences_only_its_age_until_one_reminder_after_a_week(self):
+        state = {}
+        for hours, expected in ((0, True), (24, False), (168, False), (169, True), (360, False)):
+            m = manifest(age=30, pred_age=-hours, collector_age=-hours, published_at=iso(-hours),
+                         source_pauses={'statz': 'owner hold'})
+            snapshot = {'manifest': m, 'coverage_complete': True, 'observer_problems': []}
+            notice, state = owner_alerts.plan(snapshot, state, NOW + dt.timedelta(hours=hours))
+            with self.subTest(hours=hours):
+                self.assertEqual(notice is not None, expected)
+                if notice:
+                    self.assertIn('Intentional source hold: statz', notice['body'])
+                    self.assertNotIn('stats-age', notice['body'])
+        m['source_pauses'] = {}
+        resumed, _ = owner_alerts.plan(snapshot, state, NOW + dt.timedelta(hours=360))
+        self.assertIsNotNone(resumed)
+        self.assertIn('stats-age', resumed['body'])
+
+    def test_custom_hold_keeps_unrelated_watchdog_reminders_and_survives_incomplete_check(self):
+        state = {}
+        for hours in (0, 12, 24):
+            m = manifest(age=-hours, pred_age=30, collector_age=-hours, published_at=iso(-hours),
+                         source_pauses={'omeda': 'maintenance'})
+            snapshot = {'manifest': m, 'coverage_complete': True,
+                        'observer_problems': [{'id': 'omeda-age', 'summary': 'Old mechanics.'}]}
+            if hours == 12:
+                del snapshot['observer_problems']
+                m['source_pauses'] = {}
+            notice, state = owner_alerts.plan(snapshot, state, NOW + dt.timedelta(hours=hours))
+            with self.subTest(hours=hours):
+                if hours == 12:
+                    self.assertIsNone(notice)
+                else:
+                    self.assertIsNotNone(notice)
+                    self.assertIn('pred-age', notice['body'])
+                    self.assertNotIn('omeda-age', notice['body'])
+                    self.assertEqual('Intentional source hold: omeda' in notice['body'], hours == 0)
+
+    def test_inspect_link_action_requires_printed_evidence(self):
+        for references, expected in (([], False), ([REPO + '/issues/1\nextra'], False),
+                                     ([REPO + '/actions/runs/1/attempts/2?check=3'], True)):
+            with self.subTest(references=references):
+                snapshot = self.hold_snapshot(0)
+                snapshot['references'] = references
+                body = self.run_entry(snapshot)['email_preview']['body']
+                self.assertEqual('Evidence: ' in body, expected)
+                self.assertEqual('inspect the linked' in body, expected)
+                self.assertIn('preserve source holds', body)
 
     def test_24_hour_threshold_and_no_real_recipient(self):
         self.assertIsNone(self.run_entry({'manifest': manifest(age=24, pred_age=24),

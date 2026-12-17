@@ -14,11 +14,42 @@ EVIDENCE = re.compile(
 )
 
 
+def _records(value):
+    """Keep usable records and flag malformed containers, including empty lists."""
+    if not isinstance(value, dict):
+        return {}, False
+    records = {key: row for key, row in value.items() if isinstance(row, dict)}
+    return records, len(records) == len(value)
+
+
+def _checked_manifest(manifest):
+    """Validate shared inputs before both the watchdog and the email read them."""
+    if not isinstance(manifest, dict):
+        return {}, False
+    m = manifest.copy()
+    m['cohorts'], valid = _records(m.get('cohorts'))
+    for field in ('required_retry', 'source_pauses'):
+        if field in m and not isinstance(m[field], dict):
+            m[field] = {}
+            valid = False
+    return m, valid
+
+
+def _review_index(index):
+    """The watchdog uses rechecks or, for older indexes, the latest packet."""
+    if not isinstance(index, dict):
+        return None
+    rows = index.get('rechecks', index.get('packets'))
+    if isinstance(rows, list) and all(isinstance(row, dict) for row in rows):
+        return index
+    return None
+
+
 def _observer_problems(rows):
     """Keep valid observations, but never infer recovery from malformed evidence."""
     if not isinstance(rows, list):
-        return {}, False
-    problems, complete = {}, True
+        return [], False
+    problems, complete = [], True
     for row in rows:
         pid = row.get('id') if isinstance(row, dict) else None
         if not isinstance(pid, str) or not re.fullmatch(r'\S+', pid):
@@ -29,9 +60,33 @@ def _observer_problems(rows):
             complete = False
             continue
         attempt = row.get('next_attempt')
-        problems[pid] = {'summary': ' '.join(summary.split()),
-                         'next_attempt': ' '.join(attempt.split()) if isinstance(attempt, str) else None}
+        problems.append({'id': pid, 'summary': ' '.join(summary.split()),
+                         'next_attempt': ' '.join(attempt.split()) if isinstance(attempt, str) else None})
     return problems, complete
+
+
+def _held_age_ids(holds):
+    """Match source-age observations and the watchdog's names for published cohorts."""
+    ids = {source + '-age' for source in holds}
+    if holds.keys() & {'statz', 'statz_hero_pages', 'core_statistics'}:
+        ids.add('stats-age')
+    if 'pred_scoped' in holds:
+        ids.add('pred-age')
+    return ids
+
+
+def _diagnoses(problems, held):
+    """One incident per ID, with every distinct diagnosis in input order."""
+    current = {}
+    for problem in problems:
+        pid = problem['id']
+        if pid in held:
+            continue
+        detail = (problem['summary'], problem.get('next_attempt') or 'Next attempt unknown.')
+        entries = current.setdefault(pid, [])
+        if detail not in entries:
+            entries.append(detail)
+    return current
 
 
 def _plan_holds(pauses, previous, now, complete):
@@ -64,32 +119,42 @@ def plan(snapshot, previous, now):
     A quiet complete check can retire a hold without a notice.
     """
     manifest = snapshot.get('manifest')
-    m = manifest if isinstance(manifest, dict) else {}
-    state = dict(previous or {})
-    current = {p['id']: p for p in check(manifest, snapshot.get('review_index'), now)}
-    observed, valid = _observer_problems(snapshot.get('observer_problems', []))
-    current.update(observed)
-    complete = snapshot.get('coverage_complete') is True and isinstance(manifest, dict) and valid
+    m, manifest_valid = _checked_manifest(manifest)
+    state_valid = previous is None or isinstance(previous, dict)
+    state = dict(previous or {}) if state_valid else {}
+    saved, holds_valid = _records(state.get('holds', {}))
+    old = set(state.get('active') or [])
+    # Only an explicit empty list says the observer checked and found no problems.
+    observed, observer_valid = _observer_problems(snapshot.get('observer_problems'))
+    review = _review_index(snapshot.get('review_index'))
+    queue_checked = 'queue-overdue' not in old or review is not None
+    complete = (snapshot.get('coverage_complete') is True and manifest_valid and state_valid
+                and observer_valid and holds_valid and queue_checked)
 
-    pauses = m.get('source_pauses') or {}
-    holds, hold_lines = _plan_holds(pauses, state.get('holds', {}), now, complete)
+    holds, hold_lines = _plan_holds(m.get('source_pauses', {}), saved, now, complete)
     if holds or 'holds' in state:
         state['holds'] = holds
 
-    old = set(state.get('active') or [])
-    # A held Pred.gg cohort ages by design. Other watchdog failures remain actionable.
-    if 'pred' in pauses:
-        current.pop('pred-age', None)
-        old.discard('pred-age')
+    problems = check(m if isinstance(manifest, dict) else None, review, now)
+    held = _held_age_ids(holds)
+    current = _diagnoses(problems + observed, held)
+    old -= held
     active = set(current) | (old if not complete else set())
+    # A second diagnosis may arrive after the first notice. Tracking only the IDs
+    # avoids fresh notices when the age in a summary changes.
+    old_multiple = set(state.get('multiple') or []) - held
+    multiple = {pid for pid, entries in current.items() if len(entries) > 1}
+    if not complete:
+        multiple |= old_multiple
     last = utc(state.get('notified_at'))
     due = bool(active) and (last is None or now - last >= dt.timedelta(hours=24))
-    report_problems = active != old or due
+    report_problems = active != old or multiple != old_multiple or due
     if not report_problems and not hold_lines:
         return None, state
 
     lines = ['Private owner email preview; delivery is disabled.']
     state['active'] = sorted(active)
+    state['multiple'] = sorted(multiple)
     if report_problems:
         state['notified_at'] = now.isoformat()
         if active:
@@ -97,8 +162,8 @@ def plan(snapshot, previous, now):
         else:
             lines.append('The previously reported problems cleared in a complete check.')
         for pid in sorted(current):
-            p = current[pid]
-            lines += [p['summary'], p.get('next_attempt') or 'Next attempt unknown.']
+            for summary, attempt in current[pid]:
+                lines.extend((summary, attempt))
     if not complete:
         lines.append('Coverage incomplete; recovery is unverified.')
     lines.extend(hold_lines)
@@ -111,11 +176,13 @@ def plan(snapshot, previous, now):
     if retry.get('pending'):
         lines.append('Temporary retry pending at %s; this is not source recovery.' % when_text(retry.get('next_at')))
     lines.append('A data delay does not establish a site outage; a green run does not establish source recovery.')
-    for ref in snapshot.get('references') or []:
-        # Only explicit public GitHub run/issue references, never arbitrary URLs or raw errors.
-        if isinstance(ref, str) and EVIDENCE.fullmatch(ref):
-            lines.append('Evidence: ' + ref)
-    lines.append('Owner action: inspect the linked failing run or issue; preserve source holds and access stops.')
+    evidence = [ref for ref in snapshot.get('references') or []
+                if isinstance(ref, str) and EVIDENCE.fullmatch(ref)]
+    lines.extend('Evidence: ' + ref for ref in evidence)
+    if evidence:
+        lines.append('Owner action: inspect the linked failing run or issue and preserve source holds and access stops.')
+    else:
+        lines.append('Owner action: preserve source holds and access stops.')
     if report_problems and active:
         subject = 'data needs attention'
         lines.append('No notice per retry; unchanged problems outside intentional holds get a reminder after 24 hours.')

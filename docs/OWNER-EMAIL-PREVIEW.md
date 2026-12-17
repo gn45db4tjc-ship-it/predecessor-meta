@@ -15,8 +15,9 @@ unchanged. Optional holds, pending retries and missing runs remain distinct.
 The proposed private owner path formats one email to Will, with no Slack or chat
 fallback. Unchanged problems get a reminder every 24 hours. Each intentional
 source hold gets one notice when first observed and one reminder only if it
-continues for more than seven days. While Pred.gg is on hold, the age of its
-cohort follows the hold rule. Other problems keep their own reminder schedule.
+continues for more than seven days. A hold covers the matching source age
+(`<source>-age`), including `stats-age` for Statz and `pred-age` for Pred.gg.
+Unrelated problems keep their daily reminder schedule.
 
 A complete check retires holds that have ended. A green workflow alone cannot
 establish source recovery. Replay the proposed state even after a quiet check
@@ -35,8 +36,13 @@ python -B -m unittest discover -s tests -p 'test_static_owner_alerts.py'
 Snapshot fields: `manifest`, `review_index`, `coverage_complete` (explicit boolean),
 `observer_problems` (existing observer's id/summary/next_attempt), `references`
 (GitHub Actions run or issue links for this repository, without whitespace).
-The preview keeps each observer field on one line. It skips malformed records
-and treats coverage as incomplete so they cannot trigger a false recovery.
+Supply `observer_problems: []` when a completed observer check found no problems.
+Omitting the field or supplying malformed records leaves coverage incomplete.
+An overdue review queue needs a review index to confirm recovery.
+
+The preview keeps observer fields on one line. If the watchdog and observer
+share an ID, each distinct diagnosis appears once. The email asks the owner
+to inspect a link only when it includes an accepted reference.
 Replay the proposed state with `--state`. Tests use a fake mail adapter only.
 The CLI accepts reserved `@example.invalid` recipients and has no mail transport,
 credentials, network access, schedule or activation option. Live integration and
