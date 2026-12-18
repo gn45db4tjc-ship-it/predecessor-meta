@@ -96,6 +96,11 @@ class Checks(unittest.TestCase):
         m = manifest(); m['local_collector'] = {}
         self.assertEqual(ids(watchdog.check(m, {'packets': []}, NOW)), ['collector-quiet'])
 
+    def test_non_dict_collector_is_reported_as_quiet(self):
+        problems = watchdog.check(manifest(local_collector=['connected']), {'packets': []}, NOW)
+        self.assertEqual(ids(problems), ['collector-quiet'])
+        self.assertFalse(problems[0]['refresh'])
+
     def test_failed_attempt_missing_rank_patch_check_and_quiet_publication(self):
         m = manifest(published_at=iso(4))
         m['cohorts']['silver']['last_attempt'] = {'status': 'failed', 'at': iso(1), 'errors': ['Statz timed out']}
@@ -196,12 +201,29 @@ class Refresh(unittest.TestCase):
         decision = watchdog.refresh_decision(m, problems, self.seen(problems), NOW)
         self.assertFalse(decision['dispatch']); self.assertIn('scheduled', decision['reason'])
 
-    def test_a_recent_windows_collector_is_awaited_in_its_daily_window(self):
+    def test_a_recent_matching_collector_is_awaited_in_its_daily_window(self):
         # 18:41 UTC is 1 h 18 min after the 17:23 boundary: the cloud's own run waits for the collector for 5 h.
         m = manifest(age=30, pred_age=30, collector_age=2)
+        m['local_collector']['build_status'] = 'matches-source'
         problems = watchdog.check(m, {'packets': []}, NOW)
         decision = watchdog.refresh_decision(m, problems, self.seen(problems), NOW)
         self.assertFalse(decision['dispatch']); self.assertIn('Windows collector', decision['reason'])
+
+    def test_unmatched_builds_do_not_delay_refresh_in_the_daily_window(self):
+        for status in ('unknown', 'different-source', None):
+            with self.subTest(build_status=status):
+                m = manifest(age=30, pred_age=30, collector_age=2)
+                if status is not None:
+                    m['local_collector']['build_status'] = status
+                problems = watchdog.check(m, {'packets': []}, NOW)
+                decision = watchdog.refresh_decision(m, problems, self.seen(problems), NOW)
+                self.assertTrue(decision['dispatch'], decision)
+
+    def test_non_dict_collector_does_not_delay_refresh(self):
+        m, problems = self.stale()
+        m['local_collector'] = ['connected']
+        decision = watchdog.refresh_decision(m, problems, self.seen(problems), NOW)
+        self.assertTrue(decision['dispatch'], decision)
 
     def test_cooldown_and_daily_limit(self):
         m, problems = self.stale()

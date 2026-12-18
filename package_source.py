@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent
 FILES = ['predecessor_meta.py','engine.js','ui.js','ui.html','reviewed_guidance.json','shared_server.py',
          'static_publish.py','static_client.js','rank_view.js','publication_activity.py','free_hosting.json',
          'README.md','VERIFICATION.md','.gitignore','package_source.py','local_updater.py','import_local_feed.py',
+         'collector_build.py','pred_api.py','pred_api_queries.json',
          'Install Windows Updater.ps1','BROWSER-VERIFICATION.json','CHANGE-REPORT.md','INSTALL-AND-ROLLBACK.md',
          'RELEASE-VERIFICATION.md','RELEASE-2.21.1.md','RELEASE-2.21.2.md','RELEASE-2.21.3.md','RELEASE-2.21.4.md','RELEASE-2.21.5.md','RELEASE-2.21.6.md']
 FILES += ['RELEASE-2.21.7.md','STRATEGY-REVIEW-2026-09-14.json','STRATEGY-REVIEW-VERIFICATION.json']

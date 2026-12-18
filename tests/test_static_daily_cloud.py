@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import static_publish as p
+import collector_build
 import local_updater as updater
 from import_local_feed import import_feed
 from test_static_publish import bundle, official, NOW
@@ -108,7 +109,8 @@ class DailyCloudTests(unittest.TestCase):
     def waiting_state(self,now,checked_hours_ago=1):
         return {'last_full_attempt_at':(now-dt.timedelta(hours=23)).isoformat(),
                 'last_attempted_signature':p.live_signature(official()),
-                'local_collector':{'checked_at':(now-dt.timedelta(hours=checked_hours_ago)).isoformat(),'status':'connected','results':{}}}
+                'local_collector':{'checked_at':(now-dt.timedelta(hours=checked_hours_ago)).isoformat(),'status':'connected','results':{},
+                                   'build':collector_build.identity(p.base.VERSION)}}
 
     def test_cloud_daily_run_waits_for_a_connected_windows_collector(self):
         boundary=p.daily_boundary(NOW)+dt.timedelta(days=1)
