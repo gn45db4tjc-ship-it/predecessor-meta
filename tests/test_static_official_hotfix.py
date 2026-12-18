@@ -111,3 +111,33 @@ class HotfixChanges(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RegressionNamesTheIndex(unittest.TestCase):
+    """16 Dec 2026 09:03 UTC: the official index failed in the cloud and Steam's links reach only an older patch, so the
+    check refused a "regression" with no hint why. The refusal stays; the error now names the index failure."""
+    def run_check(self, index_ok):
+        publisher = {'status': 'ok', 'entries': [{'id': '1', 'title': 'Update 1.17: Bloodtide - LIVE NOW!', 'version': '1.17',
+                     'url': 'https://store.steampowered.com/news/1', 'published_at': '2026-09-22T10:00:00+00:00', 'status': 'published',
+                     'text': 'live', 'official_links': [URL], 'source_contents': 'live', 'fingerprint': '0' * 64}]}
+        index = '<a href="/en-US/news/patch-notes/Patch_Notes_1.17">1.17</a>'
+        def get(url, **kw):
+            if url == m.OFFICIAL_INDEX:
+                if not index_ok: raise m.FetchError('HTTP 503 Service Unavailable')
+                return index, 200, 0.01
+            return article(), 200, 0.01
+        with patch.object(m, 'now_utc', return_value=NOW), patch.object(m, 'http_get', side_effect=get), \
+             patch.object(m, 'fetch_publisher_news', return_value=publisher), \
+             patch.object(m, 'previously_verified_patch', return_value='1.18'), \
+             patch.object(m, 'guidance_packet_path', return_value=Path('no-such-guidance.json')), patch.object(m.time, 'sleep'):
+            return m.fetch_official()
+
+    def test_an_index_failure_is_named_in_the_refusal(self):
+        with self.assertRaisesRegex(ValueError, r'regressed from previously verified 1\.18 to 1\.17\..*index could not be read \(HTTP 503'):
+            self.run_check(index_ok=False)
+
+    def test_a_regression_with_a_working_index_says_nothing_about_it(self):
+        with self.assertRaises(ValueError) as caught:
+            self.run_check(index_ok=True)
+        self.assertIn('regressed from previously verified 1.18 to 1.17', str(caught.exception))
+        self.assertNotIn('index could not be read', str(caught.exception))

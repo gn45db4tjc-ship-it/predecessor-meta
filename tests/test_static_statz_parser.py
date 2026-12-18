@@ -329,6 +329,23 @@ class StatzParserTests(unittest.TestCase):
             pm.statz_parse_tierlist(bare.replace("<span>Gold+</span>", "<span>Silver+</span>", 1), "gold")
         self.assertIsNone(pm.STATZ_TIERLIST_OPT_HREF_RX.fullmatch("/predecessor/hero-tier-listgold"))
 
+    def test_script_variable_with_an_empty_fallback_parses(self):
+        # Live statz.gg, 16 Dec 2026: hero pages declare `var heroes = [...] || [];`, which stopped every hero page
+        # ("missing or empty heroes descriptions/roster"). The value before an empty literal fallback is the data.
+        hero_html = (STATZ_FIXTURES / "hero-kaelen-jungle-gold.html").read_text(encoding="utf-8")
+        start = hero_html.index("var heroes = ") + len("var heroes = ")
+        _, end = json.JSONDecoder().raw_decode(hero_html, start)
+        self.assertEqual(hero_html[end], ";")
+        for fallback in (" || []", "||[]", " || {}"):
+            changed = hero_html[:end] + fallback + hero_html[end:]
+            parsed = pm.statz_parse_hero_page(changed, "kaelen", "jungle", "gold")
+            self.assertEqual(len(parsed["heroes"]), len(pm.statz_parse_hero_page(hero_html, "kaelen", "jungle", "gold")["heroes"]))
+        self.assertEqual(pm.statz_script_var('var heroes = [{"name":"a"}] || [];\n', "heroes"), (True, [{"name": "a"}]))
+        self.assertEqual(pm.statz_script_var('var laneStats = null || {};\n', "laneStats"), (True, None))
+        # Any other expression after the value is not data.
+        for tail in (" || other", " || [1]", " + 1", " ||"):
+            self.assertEqual(pm.statz_script_var('var heroes = [{"name":"a"}]' + tail + ';\n', "heroes"), (False, None), tail)
+
     def test_legacy_pre_118_paragon_layout_and_quoted_attribute_variants_parse(self):
         legacy_options = (
             ("bronze", "Bronze+"),

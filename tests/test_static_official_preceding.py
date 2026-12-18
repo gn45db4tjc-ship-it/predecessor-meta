@@ -5,8 +5,9 @@ On 12 Oct 2026 at 08:03 UTC the Windows collector's patch check failed with "HTT
 confirmed live; 1.16.4 is fetched only as the comparison article, yet its one failed request failed the whole check,
 so 1.17 could not be confirmed. The cloud's check four minutes later loaded the same page. The older article now keeps
 its last verified copy with its original fetch date. The current article is never kept, a copy whose text no longer
-matches its fingerprint is never used, an access answer still stops the check, and without a saved copy it fails as
-before.
+matches its fingerprint is never used, and an access answer still stops the check.
+PRED-M18 keeps independent current verification when no valid saved
+comparison exists, with that comparison explicitly unavailable.
 """
 import datetime as dt
 import json
@@ -81,9 +82,11 @@ class OlderArticle(unittest.TestCase):
         self.assertEqual(rows[0]['severity'], 'warning')
         self.assertIn('v1.16.4', rows[0]['detail']); self.assertIn('2026-10-11T20:03:06+00:00', rows[0]['detail'])
 
-    def test_without_a_saved_copy_the_check_still_fails(self):
-        with self.assertRaisesRegex(m.FetchError, 'HTTP 404 for .*1.16.4'):
-            self.fetch(failing={URLS['1.16.4']})
+    def test_without_a_saved_copy_only_comparison_is_unavailable(self):
+        o = self.fetch(failing={URLS['1.16.4']})
+        self.assertEqual((o['status'], o['live']['version']), ('verified', '1.17'))
+        self.assertEqual(o['comparison']['status'], 'unavailable')
+        self.assertNotIn('1.16.4', [a['version'] for a in o['articles']])
 
     def test_the_current_article_is_never_kept(self):
         self.save(self.earlier())
@@ -94,15 +97,17 @@ class OlderArticle(unittest.TestCase):
         before = self.earlier()
         next(a for a in before['articles'] if a['version'] == '1.16.4')['blocks'].append(['p', 'edited'])
         self.save(before)
-        with self.assertRaisesRegex(m.FetchError, 'HTTP 404'):
-            self.fetch(failing={URLS['1.16.4']})
+        o = self.fetch(failing={URLS['1.16.4']})
+        self.assertEqual(o['comparison']['status'], 'unavailable')
+        self.assertEqual(o['kept_articles'], [])
 
     def test_a_copy_of_another_url_is_not_used(self):
         before = self.earlier()
         next(a for a in before['articles'] if a['version'] == '1.16.4')['url'] = BASE + 'Patch_Notes_1.16.4_old'
         self.save(before)
-        with self.assertRaisesRegex(m.FetchError, 'HTTP 404'):
-            self.fetch(failing={URLS['1.16.4']})
+        o = self.fetch(failing={URLS['1.16.4']})
+        self.assertEqual(o['comparison']['status'], 'unavailable')
+        self.assertEqual(o['kept_articles'], [])
 
     def test_an_access_answer_still_stops_the_check(self):
         self.save(self.earlier())
