@@ -10,6 +10,8 @@ import re
 from pathlib import Path
 
 PATH = Path(__file__).with_name('patch-1.17.json')
+# 18 Dec 2026: a later patch's new hero and items, copied as written from the official notes (official-additions.json).
+ADDITIONS_PATH = Path(__file__).with_name('official-additions.json')
 PROTECTED = {'winRate', 'pickRate', 'banRate', 'playedGames', 'wonGames', 'hero_wide', 'roles', 'source_stats'}
 
 
@@ -26,6 +28,54 @@ def current(bundle, data):
             and all(any(a.get('version') == v and a.get('fingerprint') == h for a in articles) for v, h in expected.items()))
 
 
+def patch_tuple(version):
+    version = str(version or '')
+    return tuple(map(int, version.split('.'))) if re.fullmatch(r'\d+(?:\.\d+)*', version) else None
+
+
+def load_additions():
+    return json.loads(ADDITIONS_PATH.read_text(encoding='utf8')) if ADDITIONS_PATH.exists() else {'additions': []}
+
+
+def norm(name):
+    return re.sub(r'[^a-z0-9]', '', str(name or '').lower())
+
+
+def add_official_additions(bundle, additions=None):
+    """A new patch's hero, augments and items from the official notes, while no collected source lists them (18 Dec 2026).
+
+    Added only on a verified live patch at least the entry's patch, and never over a hero, perk or item a source already
+    supplied, so Statz or Pred.gg replace them as soon as they list them. Statistics, tiers and builds are never added."""
+    official = bundle.get('official', {})
+    live = patch_tuple(official.get('live', {}).get('version'))
+    if official.get('status') != 'verified' or not live:
+        return []
+    added = []
+    for entry in (additions or load_additions()).get('additions', []):
+        floor = patch_tuple(entry.get('patch'))
+        if not floor or live < floor:
+            continue
+        heroes = bundle.setdefault('heroes', {})
+        names = {norm(h.get('display_name') or s) for s, h in heroes.items()}
+        for slug, hero in entry.get('heroes', {}).items():
+            if slug not in heroes and norm(hero.get('display_name')) not in names:
+                heroes[slug] = copy.deepcopy(hero)
+                added.append(('hero', slug))
+        perks = bundle.setdefault('perks', {})
+        names = {norm(v.get('display_name') or v.get('name') or k) for k, v in perks.items()}
+        for key, perk in entry.get('perks', {}).items():
+            if key not in perks and norm(perk.get('display_name')) not in names:
+                perks[key] = copy.deepcopy(perk)
+                added.append(('perk', key))
+        items = bundle.setdefault('items', {})
+        names = {norm(v.get('name') or k) for k, v in items.items()}
+        for key, item in entry.get('items', {}).items():
+            if key not in items and norm(item.get('name')) not in names:
+                items[key] = copy.deepcopy(item)
+                added.append(('item', key))
+    return added
+
+
 def prepare(bundle, data=None):
     """Retain a dated official identity when statistical sources lack the new hero."""
     data = data or load()
@@ -39,6 +89,7 @@ def prepare(bundle, data=None):
         bundle['heroes'][slug]['patch_context'] = copy.deepcopy(data['hero_context'][slug])
     for key, entry in data['perks'].items():
         bundle.setdefault('perks', {}).setdefault(key, copy.deepcopy(entry))
+    add_official_additions(bundle)
 
 
 def apply(bundle, packet, validate, clean, capabilities):
