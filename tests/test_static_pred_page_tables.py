@@ -105,6 +105,25 @@ class AttachTests(unittest.TestCase):
         # Never history: a page-table sample is not 'ok' and states no filter echo.
         with self.assertRaises(ValueError): pm.scoped_snapshot(b)
 
+    def test_a_new_hero_not_on_the_roster_is_left_out_and_named(self):
+        # Faith launched in 1.19 before Statz listed her. Pred.gg listing her must not fail every role.
+        faith = {'slug': 'faith', 'name': 'Faith', 'winRate': 48.5, 'banRate': 3.0, 'pickRate': 9.0, 'matches': 200}
+        b = failed_bundle()
+        out = pm.attach_pred_page_statistics(b, pages=pages_for(lambda role: table(role, copy.deepcopy(ROWS) + [dict(faith)])))
+        self.assertEqual(out['status'], 'unconfirmed')
+        self.assertEqual(out['not_on_roster'], {'faith': 'Faith'})
+        self.assertNotIn('faith', {r['slug'] for r in out['rows']}); self.assertNotIn('faith', out['hero_wide'])
+        self.assertEqual({r['slug'] for r in out['rows']}, {'kaelen'})
+        warn = [e for e in b['errors'] if e['source'] == 'Pred.gg page table']
+        self.assertEqual(len(warn), 1); self.assertEqual(warn[0]['severity'], 'warning'); self.assertIn('Faith', warn[0]['detail'])
+        self.assertFalse(any(e['severity'] == 'error' and e['source'].startswith('Pred.gg page table') for e in b['errors']))
+        # A malformed row is still a failed page, and a known hero with a different name still fails the join.
+        for bad in ({**faith, 'slug': 'Faith!'}, {**faith, 'name': ' '}, {**ROWS[0], 'name': 'Someone'}):
+            with self.subTest(bad=bad):
+                b = failed_bundle()
+                out = pm.attach_pred_page_statistics(b, pages=pages_for(lambda role: table(role, [copy.deepcopy(ROWS[1]), dict(bad)] + ([] if bad['slug'] == 'kaelen' else [copy.deepcopy(ROWS[0])]))))
+                self.assertEqual(out['status'], 'failed'); self.assertNotIn('not_on_roster', out)
+
     def test_a_different_patch_rank_or_role_is_never_relabelled(self):
         for label, make in {
             'older patch': lambda role: table(role, copy.deepcopy(ROWS), version='1.18.2'),

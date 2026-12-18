@@ -3197,7 +3197,25 @@ def pred_stats_url(cohort,role=None):
     return PRED_BASE+'/heroes?'+urllib.parse.urlencode(params)
 
 
-def pred_parse_stats(payloads,cohort,role,heroes,url,when):
+def pred_new_hero(slug, name, unknown):
+    """A hero Pred.gg lists that this rank's roster (Statz, Omeda) does not have yet, such as a hero new this patch.
+    Recorded in `unknown` (slug -> name) and left out, so one new hero does not fail every other hero's rows. Only a
+    well-formed slug and name count; anything else still fails the join."""
+    if not isinstance(slug, str) or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', slug) or not isinstance(name, str) or not name.strip():
+        return False
+    unknown[slug] = name.strip()
+    return True
+
+
+def pred_new_heroes_warning(unknown, source):
+    """One warning naming the Pred.gg heroes left out because the rank's roster does not list them yet."""
+    names = ', '.join(sorted(set(unknown.values())))
+    return {'source': source, 'severity': 'warning',
+            'detail': 'Pred.gg lists ' + names + ', not yet on this rank\'s hero list (Statz and Omeda do not list them yet). '
+                      'Their Pred.gg rows are left out until a roster source lists them; every other hero is read as usual.'}
+
+
+def pred_parse_stats(payloads,cohort,role,heroes,url,when,unknown=None):
     data=next((d['heroes'] for d in payloads if isinstance(d.get('heroes'),list) and any('currentBalanceStatistic' in h for h in d['heroes'])),None)
     if not data: raise ValueError('Pred.gg: zero hero statistic rows')
     # Pred.gg and the older Omeda endpoint use different integer IDs. Join their
@@ -3206,6 +3224,7 @@ def pred_parse_stats(payloads,cohort,role,heroes,url,when):
     seen=set();rows=[]
     for h in data:
         slug=by_slug.get(norm_key(h.get('slug')))
+        if not slug and unknown is not None and pred_new_hero(h.get('slug'),h.get('data',{}).get('displayName'),unknown): continue
         if not slug or norm_key(h.get('data',{}).get('displayName'))!=norm_key(heroes[slug].get('display_name')): raise ValueError('Pred.gg hero join failed: '+str(h.get('slug')))
         if slug in seen: raise ValueError('Pred.gg duplicate hero '+slug)
         seen.add(slug)
@@ -3384,11 +3403,12 @@ def pred_page_needed(bundle):
     return scoped.get('status') == 'failed' and any('no structured page responses' in str(e.get('detail')) for e in scoped.get('errors') or [])
 
 
-def pred_page_rows(table, role, heroes, url, when):
+def pred_page_rows(table, role, heroes, url, when, unknown=None):
     """Join a page table to the roster, as pred_parse_stats does, and derive wins from the shown two-decimal rate."""
     by_slug = {norm_key(s): s for s in heroes}; rows = []; seen = set()
     for t in table['rows']:
         slug = by_slug.get(norm_key(t['slug']))
+        if not slug and unknown is not None and pred_new_hero(t['slug'], t['name'], unknown): continue
         if not slug or norm_key(t['name']) != norm_key(heroes[slug].get('display_name')): raise PredPageError('Pred.gg hero join failed: ' + t['slug'])
         seen.add(slug); n = t['matches']
         if n == 0: continue
@@ -3407,7 +3427,7 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
     'unconfirmed' (see section 11c); never written as 'ok', never pooled with Statz, never fills a failed role."""
     if not pred_page_needed(bundle): return None
     scoped = bundle['scoped_statistics']; bracket = (bundle.get('bracket') or {}).get('segment')
-    t = time.perf_counter(); records = []; errors = []
+    t = time.perf_counter(); records = []; errors = []; new_heroes = {}
     out = {'source': 'Pred.gg', 'method': 'page_table', 'status': 'failed', 'cohort_confirmed': False, 'roles': {}, 'hero_wide': {}, 'rows': [],
            'errors': errors, 'gameModes': ['RANKED'], 'rating': PRED_PAGE_RANKS['rating'], 'bracket': bracket,
            'bracket_label': (bracket or '').title() + '+', 'hotfixes': [],
@@ -3434,7 +3454,7 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
                 if table['modes'] != ['RANKED'] or sorted(table['ranks'], key=int) != sorted(expected_ranks, key=int) or table['role'] != (role.upper() if role else None):
                     raise PredPageError('Pred.gg page states a different mode, rank or role filter than requested')
                 if not table['rows']: raise PredPageError('Pred.gg page table is empty for this rank filter; its rank IDs may be out of date')
-                rows = pred_page_rows(table, role, bundle['heroes'], url, when)
+                rows = pred_page_rows(table, role, bundle['heroes'], url, when, unknown=new_heroes)
                 if out.get('version_id') not in (None, table['version_id']) or out.get('shown_version') not in (None, table['version']):
                     raise PredPageError('Pred.gg pages state different versions within one collection')
                 out['version_id'] = table['version_id']; out['shown_version'] = table['version']
@@ -3454,6 +3474,8 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
                        label='Pred.gg ' + v + ' (version ' + out['version_id'] + ') · ' + out['bracket_label'] + ' requested, rank unconfirmed')
             if v != live: out['scope_note'] += ' Pred.gg\'s current version is Hotfix ' + v + ' alone, not the whole ' + live + ' line.'
     except Exception as e: fail('collection', e)
+    if new_heroes:
+        out['not_on_roster'] = dict(sorted(new_heroes.items())); errors.append(pred_new_heroes_warning(new_heroes, 'Pred.gg page table'))
     out['records'] = records; out['seconds'] = round(time.perf_counter() - t, 2)
     # The embedded-data errors are replaced by this reader's own outcome; earlier sources keep theirs.
     replaced = {id(e) for e in scoped.get('errors') or []}
@@ -3472,7 +3494,7 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
 
 def attach_scoped_statistics(bundle,progress=lambda s:None,fetch=None,pages=None):
     """Fetch each public URL once, sequentially with spacing; any block stops this source."""
-    t=time.perf_counter();records=[];cache={};blocked=False
+    t=time.perf_counter();records=[];cache={};blocked=False;new_heroes={}
     def get(url):
         nonlocal blocked
         if blocked: raise FetchError('Pred.gg collection stopped after source block')
@@ -3498,7 +3520,7 @@ def attach_scoped_statistics(bundle,progress=lambda s:None,fetch=None,pages=None
             label=role or 'all roles';progress('Checking exact-patch ranked statistics: '+label+'…')
             url=pred_stats_url(cohort,role)
             try:
-                ps,when,secs=get(url);rows=pred_parse_stats(ps,cohort,role,bundle['heroes'],url,when)
+                ps,when,secs=get(url);rows=pred_parse_stats(ps,cohort,role,bundle['heroes'],url,when,unknown=new_heroes)
                 records.append({'url':url,'fetched_at':when,'secs':secs,'status':'ok','role':role})
                 if role:
                     scoped['roles'][role]={'status':'ok','url':url,'fetched_at':when,'rows':rows}
@@ -3511,6 +3533,7 @@ def attach_scoped_statistics(bundle,progress=lambda s:None,fetch=None,pages=None
         scoped['status']='partial' if scoped['errors'] else 'ok'
         if not scoped['rows']:scoped['status']='failed'
     except Exception as e:scoped['errors'].append({'source':'Pred.gg current-patch statistics','severity':'error','detail':str(e)})
+    if new_heroes:scoped['not_on_roster']=dict(sorted(new_heroes.items()));bundle.setdefault('errors',[]).append(pred_new_heroes_warning(new_heroes,'Pred.gg current-patch statistics'))
     scoped['records']=records;scoped['seconds']=round(time.perf_counter()-t,2)
     bundle.setdefault('errors',[]).extend(scoped['errors'])
     bundle.setdefault('sources',{})['pred_scoped']={'url':PRED_BASE+'/heroes','status':scoped['status'],'fetched_at':records[-1]['fetched_at'] if records else None,'secs':scoped['seconds']}
@@ -3832,6 +3855,8 @@ def pred_role_data(record,hero,cohort,role,kind,heroes):
             rows=[]
             for r in table['results']:
                 opponent=r.get('matchupHero') or {};slug=join.get(norm_key(opponent.get('slug')));n=r.get('matchesPlayed');wr=r.get('winrate');lr=r.get('loserate')
+                # An opponent not yet on the roster (a new hero) is left out of the table, not a failed page.
+                if not slug and pred_new_hero(opponent.get('slug'),(opponent.get('data') or {}).get('displayName'),{}):continue
                 if not slug or norm_key((opponent.get('data') or {}).get('displayName'))!=norm_key(heroes[slug]['display_name']):raise ValueError('Pred.gg opponent join failed')
                 if type(n)is not int or n<0 or type(wr)not in (int,float) or not math.isfinite(wr) or not 0<=wr<=1 or type(lr)not in(int,float) or abs(wr+lr-1)>1e-5:raise ValueError('Pred.gg invalid matchup rate/sample')
                 rows.append({'slug':slug,'played':n,'wr':wr*100 if n else None,'enemy_role':None})
@@ -3847,15 +3872,18 @@ def attach_pred_game_data(bundle,progress=lambda s:None,pages=None,force=False,p
          'cache_policy':'Definitions: selected patch, rechecked after 24 hours. Role observations: 30 minutes. Refresh Data bypasses both. Original fetch times are retained.'}
     bundle['pred_game_data']=out
     def error(label,e):out['errors'].append({'source':'Pred.gg '+label,'severity':'error','detail':str(e)})
+    new_heroes={}
     try:
         if bundle.get('official',{}).get('status')!='verified':raise ValueError('Official live patch unverified; Pred.gg game-data update withheld')
         boot=pages.get(PRED_BASE+'/heroes',ttl=0);cat=pred_catalog(boot['payloads']);cohort=pred_cohort(cat,bundle['official']['live']['version'],bundle['bracket']['segment'],live_hotfix_versions(bundle['official']));out['cohort']=cohort
         roster={};by_slug={norm_key(s):s for s in bundle['heroes']}
         for h in cat['heroes']:
             s=by_slug.get(norm_key(h.get('slug')))
+            if not s and pred_new_hero(h.get('slug'),(h.get('data') or {}).get('displayName'),new_heroes):continue
             if not s or norm_key(h['data']['displayName'])!=norm_key(bundle['heroes'][s]['display_name']):raise ValueError('Pred.gg catalog hero join failed')
             roster[s]=h
         if set(roster)!=set(bundle['heroes']):raise ValueError('Pred.gg roster coverage mismatch')
+        if new_heroes:out['not_on_roster']=dict(sorted(new_heroes.items()))
         # Every route starts from a link harvested from a public page, never a display-name slug.
         roots={urllib.parse.urlparse(u).path:u for u in boot['links']}
         query=urllib.parse.urlencode({'versions':','.join(cohort['versions']),'gameMode':'RANKED','ranks':','.join(cohort['ranks'])})
@@ -3925,7 +3953,9 @@ def attach_pred_game_data(bundle,progress=lambda s:None,pages=None,force=False,p
     # Distinguish catalog size from observed role-item table coverage.
     out['coverage']['catalog_items']=len(out['items'])
     out['coverage']['kept_from_previous']=sorted(k for k,v in [*out['heroes'].items(),*((f,out.get(f) or {}) for f in ('items_catalog','eternals_catalog'))] if isinstance(v,dict) and v.get('kept_from_previous'))
-    bundle.setdefault('errors',[]).extend(out['errors']);bundle.setdefault('sources',{})['pred_game_data']={'status':out['status'],'url':PRED_BASE,'secs':out['seconds'],'fetched_at':max((r['fetched_at'] for r in out['records']),default=None)}
+    bundle.setdefault('errors',[]).extend(out['errors'])
+    if new_heroes:bundle['errors'].append(pred_new_heroes_warning(new_heroes,'Pred.gg game data'))
+    bundle.setdefault('sources',{})['pred_game_data']={'status':out['status'],'url':PRED_BASE,'secs':out['seconds'],'fetched_at':max((r['fetched_at'] for r in out['records']),default=None)}
     return out
 
 
