@@ -291,12 +291,30 @@ if (APP_CONFIG.mode === 'static') {
       return {saved, worker};
     } catch { return null; }
   }
+  // True when `incoming` was published before the saved copy's publication (both dated); equal or undated is not older.
+  const olderPublication = (incoming, saved) => { const a = Date.parse(incoming?.published_at), b = Date.parse(saved?.published_at); return Number.isFinite(a) && Number.isFinite(b) && a < b; };
+  // Whether the site serves exactly this publication now (asked fresh, past every cache): the time it was seen serving
+  // it (the server's Date, else this device's clock), or 0 when it does not or cannot be read. A rollback withdraws
+  // only publications dated before that time (Codex verify of PR #241, VERIFY-4 h): a release published after the
+  // check was never withdrawn by the site, even if a paused tab only acts on its check later.
+  async function liveServes(manifestURL, manifest) {
+    try {
+      const response = await fetch(manifestURL + (manifestURL.includes('?') ? '&' : '?') + 'commit=' + Date.now(), {cache: 'no-store', credentials: 'same-origin'});
+      if (!response.ok || response.headers.get('X-Predecessor-Cache') === 'offline') return 0;
+      if ((await response.json())?.published_at !== manifest.published_at) return 0;
+      const served = Date.parse(response.headers.get('Date') || '');
+      return Number.isFinite(served) ? served : Date.now();
+    } catch { return 0; }
+  }
+  // Without Web Locks, this tab's own commits still run one at a time (other tabs are handled inside commitNow).
+  let commitChain = Promise.resolve();
+  function serialCommit(run) { const next = commitChain.then(run, run); commitChain = next.catch(() => {}); return next; }
   async function commitPublication(manifest, bracket, entry, loaded) {
     if (!globalThis.caches || connectionLost) return;
     // One commit at a time across every open tab, so no tab writes a manifest from an outdated view of what is saved.
     const commit = () => commitNow(manifest, bracket, entry, loaded);
     try {
-      const saved = await (navigator.locks?.request ? navigator.locks.request('predecessor-offline-commit', commit) : commit());
+      const saved = await (navigator.locks?.request ? navigator.locks.request('predecessor-offline-commit', () => commitNow(manifest, bracket, entry, loaded, true)) : serialCommit(commit));
       if (saved === 'superseded') return;   // a newer check of this rank saves it
       if (saved) { site.offlineProblem = null; if (loaded && site.loadedBytes === loaded) site.loadedBytes = null; }
       else site.offlineProblem = 'This rank is not saved for offline use yet. Reload latest data while online to save it.';
@@ -305,20 +323,89 @@ if (APP_CONFIG.mode === 'static') {
         : 'The offline copy could not be saved. The app still works online.';
     }
   }
-  async function commitNow(manifest, bracket, entry, loaded) {
+  // Each saved bundle and evidence file names the publication it was saved for, so a tab only removes files that
+  // belong to its own or an older publication, never a newer one another tab saved at the same moment.
+  const PUBLISHED_HEADER = 'X-Predecessor-Published';
+  const stamped = manifest => ({'Content-Type': 'application/json', [PUBLISHED_HEADER]: String(manifest?.published_at || '')});
+  async function savedForNewer(data, url, manifest) {
+    try { return olderPublication(manifest, {published_at: (await data.match(url))?.headers.get(PUBLISHED_HEADER)}); } catch { return true; }
+  }
+  // Every commit also saves its manifest under its own name (saved-manifests/<published_at>.json), written once and
+  // never overwritten, and whoever reads the saved manifest takes the newest of the main copy and these. So two tabs
+  // writing at the same moment without Web Locks can only ever leave the newer publication standing, whatever order
+  // their writes land in (Muse review of PR #241): the older tab's main write is repaired by the next read, and the
+  // worker does the same before it serves the manifest offline (sw.js adoptNewestCopy). A verified rollback removes
+  // the copies of the publications it withdrew, and its own copy outranks them while any are left (standsOver).
+  const MANIFEST_COPIES = 'saved-manifests/';
+  // A cache-only address, never fetched from the site, so it is built here rather than by siteURL (which accepts
+  // only published paths). The name holds letters, digits and dashes only.
+  // A rollback's copy carries its mark in its name, so a later unmarked save of the same publication is written
+  // beside it, never over it (Codex verify of PR #241, VERIFY-4 h: a delayed unmarked write hid the mark).
+  const copyName = value => String(value || 'undated').replace(/[^0-9A-Za-z]/g, '-');
+  const copyURL = manifest => new URL(MANIFEST_COPIES + copyName(manifest?.published_at)
+    + (manifest?.saved_rollback?.withdrawn ? '--withdrew-' + copyName(manifest.saved_rollback.withdrawn) : '') + '.json', baseURL).href;
+  const isCopy = url => new URL(url).pathname.includes('/' + MANIFEST_COPIES);
+  // Which saved manifest stands: the later publication, except that a saved rollback stands over every publication
+  // it withdrew (saved_rollback.withdrawn and anything between), so a rollback whose copy is written stands even
+  // while its tab has not yet written main (Muse review of PR #241). Of two saves of the same publication, the one
+  // that withdrew more stands, so an unmarked save never hides a rollback's mark. sw.js adoptNewestCopy uses the
+  // same order.
+  const withdrew = (a, b) => { const w = Date.parse(a?.saved_rollback?.withdrawn), p = Date.parse(b?.published_at); return Number.isFinite(w) && Number.isFinite(p) && olderPublication(a, b) && p <= w; };
+  const mark = value => { const w = Date.parse(value?.saved_rollback?.withdrawn); return Number.isFinite(w) ? w : -Infinity; };
+  const standsOver = (a, b) => !!a && (!b || (a.published_at === b.published_at ? mark(a) > mark(b)
+    : (withdrew(a, b) || (!withdrew(b, a) && olderPublication(b, a)))));
+  // `locked` is true when Web Locks serialize every tab's commit. Without them, the Cache API has no compare-and-
+  // delete, so a commit never removes a saved bundle or evidence file, not even its own (a paused stale tab removed a
+  // rollback's copy and bundle that were written after it looked: Codex verify of PR #241, VERIFY-4 h; a newer tab
+  // can list the same checksum-named file: Muse review at 307c8db). It removes only manifest copies: its own when it
+  // does not stand, and on a verified rollback those of the publications it withdrew. Which saved manifest stands is
+  // decided by standsOver whatever is left.
+  async function commitNow(manifest, bracket, entry, loaded, locked = false) {
     const overtaken = () => S.bracket === bracket && !!site.loadedEntry && site.loadedEntry !== entry
       && (site.loadedEntry.sha256 !== entry.sha256 || site.loadedEntry.projection?.core?.sha256 !== entry.projection?.core?.sha256);
     if (overtaken()) return 'superseded';
     const data = await caches.open(DATA_CACHE), manifestURL = siteURL(APP_CONFIG.manifest);
     if (overtaken()) return 'superseded';
+    const readJSON = async url => { try { return (await (await data.match(url))?.json()) ?? null; } catch { return null; } };
+    const copies = async () => (await data.keys()).map(key => key.url).filter(isCopy);
+    // The newest saved publication: the main copy, or a newer one another tab saved under its own name.
+    const savedManifest = async () => {
+      let newest = await readJSON(manifestURL);
+      for (const url of await copies()) { const copy = await readJSON(url); if (standsOver(copy, newest)) newest = copy; }
+      return newest;
+    };
+    const previous = await savedManifest();
     // The bytes are stored at the address they were loaded from (the core, or the full bundle); the address
     // contains the checksum, so a copy already saved there holds these exact bytes.
     const target = loaded?.bytes && publicationBytes(entry, loaded.url) ? siteURL(loaded.url) : null;
-    if (target && !(await data.match(target))) await data.put(target, new Response(loaded.bytes, {headers: {'Content-Type': 'application/json'}}));
+    // When a newer saved publication stands, its manifest is left as it is. If it describes exactly the bundle this
+    // tab verified (a rank unchanged between the two publications), those bytes are still saved, so the rank opens
+    // offline; otherwise this tab's bytes are not this rank's newest and nothing is saved.
+    const describedBy = newer => new Set([newer?.cohorts?.[bracket]].filter(Boolean).flatMap(v => [v.url && siteURL(v.url), v.projection?.core?.url && siteURL(v.projection.core.url)]).filter(Boolean));
+    const keepUnderNewer = async newer => {
+      if (!target || !describedBy(newer).has(target)) return 'superseded';
+      if (!(await data.match(target))) await data.put(target, new Response(loaded.bytes, {headers: stamped(newer)}));
+      return true;
+    };
+    // PRED-M11 (audit #239 F16): another tab may have saved a newer publication while this one waited for the lock.
+    // An older one never overwrites it, unless the site itself now serves this older publication (a verified rollback).
+    // A saved rollback names the newest publication it withdrew (saved_rollback.withdrawn), so a tab still holding
+    // that withdrawn publication, or one between, must also find it served before it replaces the rollback (Muse
+    // review of PR #241). A publication newer than everything withdrawn is a new release and saves as usual.
+    const withdrawnBy = saved => saved?.saved_rollback?.withdrawn;
+    const mustBeServed = saved => olderPublication(manifest, saved) || (!!withdrawnBy(saved) && saved.published_at !== manifest.published_at
+      && !olderPublication({published_at: withdrawnBy(saved)}, manifest));
+    let rollback = false, servedAt = 0;
+    const served = async () => { const at = await liveServes(manifestURL, manifest); if (at) servedAt = Math.max(servedAt, at); return at; };
+    if (mustBeServed(previous)) {
+      if (!(await served())) return keepUnderNewer(previous);
+      rollback = true;
+    }
+    let wroteTarget = false;
+    if (target && !(await data.match(target))) { await data.put(target, new Response(loaded.bytes, {headers: stamped(manifest)})); wroteTarget = true; }
     const saved = new Set((await data.keys()).map(key => key.url));
     const bundleURL = [target, entry.projection?.core?.url && siteURL(entry.projection.core.url), siteURL(entry.url)].find(url => url && saved.has(url));
     if (!bundleURL) return false;   // nothing verified is saved for this bracket, so there is nothing to describe
-    let previous = null; try { previous = await (await data.match(manifestURL))?.json(); } catch { previous = null; }
     const has = value => value?.status === 'available' && /^[a-f0-9]{64}$/.test(value.sha256 || '') && typeof value.url === 'string' && (saved.has(savedURL(value)) || saved.has(siteURL(value.url)));
     const cohorts = {};
     for (const [key, value] of Object.entries(manifest.cohorts)) {
@@ -338,11 +425,76 @@ if (APP_CONFIG.mode === 'static') {
       } catch { cohorts[key] = value; }
     }
     if (overtaken()) return 'superseded';
-    await data.put(manifestURL, new Response(JSON.stringify({...manifest, cohorts}), {headers: {'Content-Type': 'application/json'}}));
-    for (const url of saved) if (savedBracket(url) === bracket && url !== bundleURL) await data.delete(url);
+    // Read the newest saved publication again just before writing: another tab may have saved since.
+    const latest = await savedManifest();
+    if (mustBeServed(latest)) {
+      if (!(await served())) {
+        if (locked && wroteTarget && !describedBy(latest).has(target)) await data.delete(target);
+        return keepUnderNewer(latest);
+      }
+      rollback = true;
+    }
+    // What this commit withdraws: on a rollback, the newest saved publication it replaces (and any withdrawn before);
+    // a re-save of the same rollback keeps the mark; any other commit drops it.
+    let withdrawn = null;
+    const later = value => { if (value && (!withdrawn || Date.parse(value) > Date.parse(withdrawn)) && olderPublication(manifest, {published_at: value})
+      && (!rollback || Date.parse(value) <= servedAt)) withdrawn = value; };
+    if (rollback) { later(latest?.published_at); later(withdrawnBy(latest)); for (const url of await copies()) later((await readJSON(url))?.published_at); }
+    else if (latest?.published_at === manifest.published_at) later(withdrawnBy(latest));
+    const own = {...manifest, cohorts, ...(withdrawn ? {saved_rollback: {withdrawn}} : {})};
+    const body = JSON.stringify(own), ownCopy = copyURL(own);
+    // Within what this commit's live check withdrew: newer than this publication, and no later than the newest it withdrew.
+    const withdrawnHere = value => !!withdrawn && olderPublication(manifest, {published_at: value}) && Date.parse(value) <= Date.parse(withdrawn);
+    const write = async () => {
+      if (target && !(await data.match(target))) { await data.put(target, new Response(loaded.bytes, {headers: stamped(manifest)})); wroteTarget = true; }
+      // A served publication removes the copies it replaces: the ones it withdrew (a rollback), or a rollback that had
+      // withdrawn this publication and is itself withdrawn now (a re-release).
+      if (rollback) for (const url of await copies()) { const copy = await readJSON(url); if (withdrawnHere(copy?.published_at) || withdrew(copy, manifest)) await data.delete(url); }
+      await data.put(ownCopy, new Response(body, {headers: {'Content-Type': 'application/json'}}));
+      await data.put(manifestURL, new Response(body, {headers: {'Content-Type': 'application/json'}}));
+    };
+    await write();
+    for (let tries = 0; tries < 3; tries++) {
+      // Only another commit removes this tab's copy: a verified rollback, or a newer publication's prune. If that
+      // happened between this tab's copy and main writes (Muse review of PR #241), the main copy now holds this
+      // publication over theirs: unless the site serves this one, main goes back to the newest remaining copy.
+      if (await readJSON(ownCopy)) break;
+      if (await served()) { await write(); continue; }
+      let standing = null;
+      for (const url of await copies()) { const copy = await readJSON(url); if (standsOver(copy, standing)) standing = copy; }
+      if (standing) await data.put(manifestURL, new Response(JSON.stringify(standing), {headers: {'Content-Type': 'application/json'}}));
+      break;
+    }
+    const final = await savedManifest();
+    // The main copy always holds the newest saved publication, whichever tab wrote last.
+    if (final && (await readJSON(manifestURL))?.published_at !== final.published_at) await data.put(manifestURL, new Response(JSON.stringify(final), {headers: {'Content-Type': 'application/json'}}));
+    if (final?.published_at !== manifest.published_at) {
+      // Another tab's publication stands; leave its files alone and take back only this tab's own bundle and
+      // manifest copy, unless that publication describes the bundle too.
+      const kept = await keepUnderNewer(final);
+      if (locked && kept !== true && wroteTarget) await data.delete(target);
+      await data.delete(ownCopy);
+      return kept;
+    }
+    // This commit's own bundle was taken by another tab's cleanup while it saved: put it back (its bytes are verified).
+    if (target && !(await data.match(target))) await data.put(target, new Response(loaded.bytes, {headers: stamped(manifest)}));
+    if (locked) for (const url of await copies()) if (url !== ownCopy && olderPublication(await readJSON(url), manifest)) await data.delete(url);
+    // A file saved for a newer publication is kept, unless this commit is the rollback that withdrew that publication.
+    // Without Web Locks no saved bundle or evidence file is removed at all: another tab may be saving a newer
+    // publication that lists the same checksum-named file for a rank it did not load, and its manifest can land after
+    // any check made here (Muse review of PR #241 at 307c8db). Such files only take storage; which one is served is
+    // decided by the standing manifest, and the next commit under Web Locks removes them.
+    const keep = async url => {
+      if (!locked) return true;
+      let at; try { at = (await data.match(url))?.headers.get(PUBLISHED_HEADER); } catch { return true; }
+      if (!(await savedForNewer(data, url, manifest))) return false;
+      if (!withdrawn) return true;
+      return !withdrawnHere(at);
+    };
+    for (const url of saved) if (savedBracket(url) === bracket && url !== bundleURL && !(await keep(url))) await data.delete(url);
     // Evidence saved for an older publication of this rank is removed with it.
     const current = new Set([entry.projection?.guide, entry.projection?.catalog, entry.projection?.history, entry.projection?.shared, ...Object.values(entry.projection?.heroes || {})].filter(Boolean).map(p => siteURL(p.url)));
-    for (const url of saved) if (evidenceBracket(url) === bracket && !current.has(url)) await data.delete(url);
+    for (const url of saved) if (evidenceBracket(url) === bracket && !current.has(url) && !(await keep(url))) await data.delete(url);
     return true;
   }
   // ---- Evidence annexes (audit item 11). The core holds everything the engine and the main screens read; display-only
@@ -479,7 +631,7 @@ if (APP_CONFIG.mode === 'static') {
   };
   // Views that read display-only evidence are guarded in ui.js (annexGuard, annexHTML); dialogs refresh through detail().
   async function saveEvidence(url, bytes) {
-    try { if (globalThis.caches && !connectionLost) await (await caches.open(DATA_CACHE)).put(siteURL(url), new Response(bytes, {headers: {'Content-Type': 'application/json'}})); }
+    try { if (globalThis.caches && !connectionLost) await (await caches.open(DATA_CACHE)).put(siteURL(url), new Response(bytes, {headers: stamped(site.manifest)})); }
     catch { /* offline copies of evidence are optional; the view works online */ }
   }
   function displayedBundle(raw, entry) {
