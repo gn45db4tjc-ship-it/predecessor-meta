@@ -84,6 +84,18 @@ class HeroPagesThroughTheCollector(unittest.TestCase):
         self.assertTrue(out['tables']['counters']['cohort_verified'])
         self.assertEqual(len(out['tables']['laneCounters']['rows']), 3)
 
+    def test_an_opponent_not_on_the_roster_yet_is_left_out(self):
+        # A new hero (Faith, 1.19) can face a listed hero before Statz lists her; that row is left out, not a failed page.
+        rec = self.pages.get(hero_url('counters', 'midlane'), ttl=0)
+        hero = rec['payloads'][-1]['hero']
+        heroes = {'valmont': {'display_name': 'Valmont'}}
+        for k in ('counters', 'antiCounters', 'laneCounters'):
+            for r in hero[k]['results']: heroes[r['matchupHero']['slug']] = {'display_name': r['matchupHero']['data']['displayName']}
+        missing = hero['laneCounters']['results'][0]['matchupHero']['slug']
+        out = m.pred_role_data(rec, self.valmont, COHORT, 'midlane', 'counters', {k: v for k, v in heroes.items() if k != missing})
+        self.assertEqual(len(out['tables']['laneCounters']['rows']), 2)
+        self.assertNotIn(missing, {r['slug'] for t in out['tables'].values() for r in t['rows']})
+
     def test_a_different_cohort_echo_is_still_refused(self):
         rec = self.pages.get(hero_url('overview', 'midlane'), ttl=0)
         with self.assertRaisesRegex(ValueError, 'echoed a different'):
