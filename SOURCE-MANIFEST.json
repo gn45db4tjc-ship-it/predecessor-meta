@@ -185,7 +185,7 @@
     "rank_view.js": "e710ac70dec2e0b5ca8eeb936168b32a2e64ca7d768aaa60f2b6314c38f5946e",
     "recommendation_view.js": "e91043d234099c260802a1c35e76bc0e963a85cc030d7f73a5b5c0cdc7b7a559",
     "review_gate.py": "249514f03de92b9528886c74553113ee1ef389dcd47539e73d9b03aa512190cb",
-    "review_queue.cjs": "b7404f4d870fa2147a0f979f1a1f619881140a46ec011aa3e17da1886e5bb585",
+    "review_queue.cjs": "4b791e5229ee4166fd9c9ebd64a4f602be3a65639cdd8a0a1b5b55784f960e0d",
     "reviewed_guidance.json": "818768f075c618e725a2fecf1f9cd35b78167d715a8a22dfcbc9377c849a6ab1",
     "shared_server.py": "1fff1e172f74d5764ed1ee9671fba59ec4c1eb7b4f87b0959eaf532602a339f7",
     "skill_guide.js": "d5b9d7c9d5cbb2d0bd5e41b2c9c9d73116caf9f0ef1e82cb58c211a4dc6c1312",
@@ -405,6 +405,10 @@
     "tests/test_static_patch_comparison.py": "7cb3530fdef7b067511c86e31f86a79988a5db70e3260cf74fdc79349f6de152",
     "owner_alerts.py": "8c2161da5cb384fcb83de87842d0d49d91e31e613da94a3ec060b3d1415fc0ec",
     "tests/test_static_owner_alerts.py": "e05b7d432b41b32e69a4a5c4ad5834853eb486029e05c7bc3ce4a7534b7c9935",
-    "docs/OWNER-EMAIL-PREVIEW.md": "2006469d2f4dbeb9b25945110e471b21cfae30184563279e921c9159d88092da"
+    "docs/OWNER-EMAIL-PREVIEW.md": "2006469d2f4dbeb9b25945110e471b21cfae30184563279e921c9159d88092da",
+    "docs/HELD-RECHECK-PREPARATION.md": "a8805d94d4cd2f71970c2abab3754d3779f6ed065ba8710aac19a009c190475b",
+    "recheck_preparation.cjs": "c5923cdd2f0592a4d9bffc30ec76f3a053bb8f889aab1e31424699f599de151a",
+    "tests/fixtures/held-rechecks-offline.json": "775e20ff415657082ad9225352e1a19bec837ab7e3be3da55f9cd8d690a65d13",
+    "tests/held_rechecks.test.cjs": "26f307fe8b741569cca755e3ddc1eddc9f2335f42ca0d921eeb891509e3eb739"
   }
 }
