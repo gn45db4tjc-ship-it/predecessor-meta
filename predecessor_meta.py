@@ -3268,18 +3268,18 @@ class _PredPageParser(HTMLParser):
             self.span_text = []
         elif tag == 'table':
             self.tables += 1
-            if self.tables > 1: raise ValueError('Pred.gg page: more than one statistics table')
+            if self.tables > 1: raise PredPageError('Pred.gg page: more than one statistics table')
         elif self.tables == 1:
             if tag == 'thead': self.in_head = True
             elif tag == 'tbody': self.in_body = True
             elif tag == 'tr' and self.in_body:
-                if self.row is not None: raise ValueError('Pred.gg page: nested table row')
+                if self.row is not None: raise PredPageError('Pred.gg page: nested table row')
                 self.row = {'cells': [], 'href': None, 'label': None}
             elif tag in ('td', 'th'):
-                if self.cell is not None: raise ValueError('Pred.gg page: nested table cell')
+                if self.cell is not None: raise PredPageError('Pred.gg page: nested table cell')
                 self.cell = []
             elif tag == 'a' and self.row is not None and self.cell is not None and not self.row['cells']:
-                if self.row['href'] is not None: raise ValueError('Pred.gg page: two hero links in one row')
+                if self.row['href'] is not None: raise PredPageError('Pred.gg page: two hero links in one row')
                 self.row['href'] = a.get('href'); self.row['label'] = a.get('aria-label')
 
     def handle_endtag(self, tag):
@@ -3294,7 +3294,7 @@ class _PredPageParser(HTMLParser):
                 elif self.row is not None: self.row['cells'].append(text)
             elif tag == 'tr' and self.row is not None:
                 self.rows.append(self.row); self.row = None
-                if len(self.rows) > PRED_PAGE_MAX_ROWS: raise ValueError('Pred.gg page: too many table rows')
+                if len(self.rows) > PRED_PAGE_MAX_ROWS: raise PredPageError('Pred.gg page: too many table rows')
             elif tag == 'thead': self.in_head = False
             elif tag == 'tbody': self.in_body = False
 

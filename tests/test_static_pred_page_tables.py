@@ -137,6 +137,22 @@ class AttachTests(unittest.TestCase):
         self.assertEqual(out['status'], 'failed'); pages.get.assert_not_called()
         self.assertTrue(any('No Pred.gg rank IDs are known for master+' in e['detail'] for e in b['errors']))
 
+    def test_every_structural_reader_reason_is_published_as_written(self):
+        cases = {
+            '<table></table><table></table>': 'Pred.gg page: more than one statistics table',
+            '<table><tbody><tr><td><tr>': 'Pred.gg page: nested table row',
+            '<table><thead><th><td>': 'Pred.gg page: nested table cell',
+            '<table><tbody><tr><td><a href="/a"></a><a href="/b"></a>': 'Pred.gg page: two hero links in one row',
+        }
+        for html, reason in cases.items():
+            with self.assertRaises(pm.PredPageError) as caught:
+                pm.pred_page_table(html)
+            self.assertEqual(pm.pred_page_failure(caught.exception), reason, html)
+        many = '<table><tbody>' + '<tr><td>x</td></tr>' * (pm.PRED_PAGE_MAX_ROWS + 1) + '</tbody></table>'
+        with self.assertRaises(pm.PredPageError) as caught:
+            pm.pred_page_table(many)
+        self.assertEqual(pm.pred_page_failure(caught.exception), 'Pred.gg page: too many table rows')
+
     def test_page_and_server_text_never_reaches_the_bundle(self):
         # Muse, PR #241 round 12: page text in an error message reached the published bundle's errors.
         marker = 'SECRET-PAGE-TEXT'

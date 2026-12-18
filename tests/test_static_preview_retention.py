@@ -3,7 +3,7 @@
 The Windows collector renders into the same .local-publisher/preview folder every three hours and
 render_site never removed a checksum-named file, so about 39,000 superseded files (21 GB) piled up.
 render_site now removes a file the new manifest does not name once it is BUNDLE_KEEP_DAYS old. A
-named file, a recent one, a file with another name and a directory are never removed."""
+named file, a recent one, a file with another name, a symlink and a directory are never removed."""
 import copy, os, tempfile, time, unittest
 from pathlib import Path
 
@@ -80,6 +80,33 @@ class PreviewRetention(unittest.TestCase):
         manifest = s.render_site(empty, self.out, {'patch_check': s.patch_summary(official())})
         self.assertFalse(any(c['status'] == 'available' for c in manifest['cohorts'].values()))
         self.assertTrue(old.exists(), 'with nothing to publish the previous files stay')
+
+    def test_a_file_exactly_the_grace_period_old_stays_and_one_second_older_goes(self):
+        manifest = self.render()
+        now = s.base.now_utc()
+        edge = self.plant('gold-' + 'f' * 64 + '.json', 0)
+        past = self.plant('gold-' + '9' * 64 + '.json', 0)
+        cutoff = now.timestamp() - s.BUNDLE_KEEP_DAYS * DAY
+        os.utime(edge, (cutoff, cutoff))
+        os.utime(past, (cutoff - 1, cutoff - 1))
+        s.prune_bundles(self.out, manifest, now)
+        self.assertTrue(edge.exists(), 'a file exactly BUNDLE_KEEP_DAYS old is still inside the grace period')
+        self.assertFalse(past.exists())
+
+    def test_a_symlink_is_never_removed_even_with_an_old_checksum_name(self):
+        manifest = self.render()
+        target = Path(self.tmp.name) / 'outside.json'
+        target.write_bytes(b'{}')
+        link = self.out / 'bundles' / ('gold-' + '8' * 64 + '.json')
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest('symlinks are not available here')
+        stamp = time.time() - 30 * DAY
+        os.utime(target, (stamp, stamp))
+        s.prune_bundles(self.out, manifest)
+        self.assertTrue(link.is_symlink(), 'the link stays')
+        self.assertTrue(target.exists(), 'and so does what it points to')
 
     def test_the_name_pattern_matches_what_render_site_writes(self):
         manifest = self.render()
