@@ -48,6 +48,19 @@ class PageCompatibleResponses(unittest.TestCase):
         self.assertEqual(sent['variables'], {'versions': ['167', '168'], 'gameModes': ['RANKED'], 'ranks': ['29', '30', '31', '32'], 'roles': ['JUNGLE']})
         self.assertEqual(headers['Authorization'], 'Bearer t')
 
+    def test_a_hero_not_on_the_roster_yet_is_left_out_and_named(self):
+        # Faith (1.19): Pred.gg can list a new hero before Statz does. Without Valmont on the roster his row is left out,
+        # named, and every other hero is read; with no collector for it, an unknown hero still fails the join.
+        url = m.pred_stats_url(COHORT, 'jungle')
+        page, _, _ = pred_api.page_fetch(url, token='t', post=FakePost((200, STATS)))
+        roster = {k: v for k, v in HEROES.items() if k != 'valmont'}
+        unknown = {}
+        rows = m.pred_parse_stats(m.pred_payloads(page), COHORT, 'jungle', roster, url, '2026-09-26T12:00:00Z', unknown=unknown)
+        self.assertEqual(unknown, {'valmont': 'Valmont'})
+        self.assertEqual({r['slug'] for r in rows} - {'gideon'}, {'grux'})
+        with self.assertRaisesRegex(ValueError, 'hero join failed'):
+            m.pred_parse_stats(m.pred_payloads(page), COHORT, 'jungle', roster, url, '2026-09-26T12:00:00Z')
+
     def test_a_different_echoed_cohort_is_still_refused(self):
         other = dict(COHORT, versions=['168'])
         url = m.pred_stats_url(other, 'jungle')
