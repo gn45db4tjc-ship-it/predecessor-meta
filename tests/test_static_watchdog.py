@@ -96,6 +96,11 @@ class Checks(unittest.TestCase):
         m = manifest(); m['local_collector'] = {}
         self.assertEqual(ids(watchdog.check(m, {'packets': []}, NOW)), ['collector-quiet'])
 
+    def test_non_dict_collector_is_reported_as_quiet(self):
+        problems = watchdog.check(manifest(local_collector=['connected']), {'packets': []}, NOW)
+        self.assertEqual(ids(problems), ['collector-quiet'])
+        self.assertFalse(problems[0]['refresh'])
+
     def test_failed_attempt_missing_rank_patch_check_and_quiet_publication(self):
         m = manifest(published_at=iso(4))
         m['cohorts']['silver']['last_attempt'] = {'status': 'failed', 'at': iso(1), 'errors': ['Statz timed out']}
@@ -213,6 +218,12 @@ class Refresh(unittest.TestCase):
                 problems = watchdog.check(m, {'packets': []}, NOW)
                 decision = watchdog.refresh_decision(m, problems, self.seen(problems), NOW)
                 self.assertTrue(decision['dispatch'], decision)
+
+    def test_non_dict_collector_does_not_delay_refresh(self):
+        m, problems = self.stale()
+        m['local_collector'] = ['connected']
+        decision = watchdog.refresh_decision(m, problems, self.seen(problems), NOW)
+        self.assertTrue(decision['dispatch'], decision)
 
     def test_cooldown_and_daily_limit(self):
         m, problems = self.stale()

@@ -76,6 +76,11 @@ def label(rank, cohort=None):
     return (cohort or {}).get('label') or rank.capitalize() + '+'
 
 
+def local_collector(manifest):
+    collector = manifest.get('local_collector')
+    return collector if isinstance(collector, dict) else {}
+
+
 def daily_boundary(now):
     hour, minute = map(int, CONFIG['daily_utc'].split(':'))
     boundary = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
@@ -214,7 +219,7 @@ def check(manifest, review_index, now, release=None):
             ['publish.yml runs every hour; check its recent runs in Actions. Published ' + when_text(manifest.get('published_at')) + '.'],
             'Next attempt: the next hourly publication run (every hour at :23).', False))
 
-    collector = manifest.get('local_collector') or {}
+    collector = local_collector(manifest)
     age = hours_since(collector.get('checked_at'), now)
     if age is None or age > LIMITS['collector_quiet_hours']:
         problems.append(problem(
@@ -282,7 +287,7 @@ def refresh_decision(manifest, problems, state, now):
     scheduled = utc(manifest.get('next_expected_attempt_at'))
     if scheduled and dt.timedelta(0) <= scheduled - now <= dt.timedelta(hours=LIMITS['scheduled_within_hours']):
         return {'dispatch': False, 'reason': 'A scheduled attempt at ' + when_text(manifest['next_expected_attempt_at']) + ' is within the hour.'}
-    collector = manifest.get('local_collector') or {}
+    collector = local_collector(manifest)
     checked = utc(collector.get('checked_at'))
     grace = dt.timedelta(hours=CONFIG.get('local_collector_daily_grace_hours', 5))
     if (collector.get('status') == 'connected' and collector.get('build_status') == 'matches-source' and checked

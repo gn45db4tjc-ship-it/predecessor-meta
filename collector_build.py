@@ -5,7 +5,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-FILES = ('collector_build.py', 'local_updater.py', 'predecessor_meta.py', 'static_publish.py', 'patch_support.py')
+FILES = ('collector_build.py', 'local_updater.py', 'predecessor_meta.py', 'static_publish.py',
+         'patch_support.py', 'pred_api.py', 'pred_api_queries.json')
 
 
 def identity(tool_version, root=ROOT):
