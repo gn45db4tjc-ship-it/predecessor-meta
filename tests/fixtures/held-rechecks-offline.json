@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "coverage_complete": true,
+  "base_sha": "1111111111111111111111111111111111111111",
+  "reference_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+  "queue": [
+    {"id": "grade-moved:alpha/jungle", "kind": "grade-moved", "priority": 1, "reason": "Synthetic held first grade"},
+    {"id": "plan-mechanics:beta/support", "kind": "plan-mechanics", "priority": 2, "reason": "Synthetic independent evidence check"}
+  ],
+  "open_prs": [
+    {"number": 9001, "head_sha": "3333333333333333333333333333333333333333", "held": true, "decision": "DECISION NEEDED", "items": ["grade-moved:alpha/jungle"], "files": ["reviewed_guidance.json", "docs/rechecks/synthetic-ledger.json", "SOURCE-MANIFEST.json"], "auto_merge": false}
+  ],
+  "active_branches": []
+}
