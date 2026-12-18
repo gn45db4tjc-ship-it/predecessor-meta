@@ -87,10 +87,11 @@ def guidance_packet_path():
 
 
 def guidance_fingerprint():
-    """Names the reviewed packet and its same-patch supplement a bundle was enriched with (2.44.0). Publication
-    re-applies the review when it differs, so a merged review reaches the site at the next publication."""
+    """Names the reviewed packet and its same-patch supplement a bundle was enriched with (2.44.0), and since 18 Dec 2026
+    the official additions (a new hero and items). Publication re-applies the review when it differs, so a merged
+    review reaches the site at the next publication."""
     digest = hashlib.sha256()
-    for path in (guidance_packet_path(), patch_support.PATH):
+    for path in (guidance_packet_path(), patch_support.PATH, patch_support.ADDITIONS_PATH):
         try:
             digest.update(Path(path).read_bytes())
         except OSError:
@@ -1068,6 +1069,100 @@ def statz_harvest_image_names(html):
         for fn in set(rx.findall(html)):
             out[kind].add(htmllib.unescape(fn))
     return out
+
+
+STATZ_ITEMS_URL = STATZ_BASE + "/predecessor/items"
+STATZ_ITEM_ACTIVE_COLOUR = "223, 129, 28"   # the card's colour for an active effect's name; passive names use 251, 232, 167
+
+
+def statz_parse_items(html, minimum=100):
+    """Statz's public item collection (18 Dec 2026): one card per item with its slot type, rarity, price, stats and
+    effects. It lists every shop item, including ones no hero page shows (Stigmata, Infused Bracers). A name listed
+    twice with different contents is ambiguous and left out; an identical repeat is one item. Crests and trinkets
+    show no price."""
+    cards = re.split(r'<div class="item-collection-card"', html)[1:]
+    if not cards:
+        raise StatzParseError("items page: no item cards")
+    out, ambiguous = {}, set()
+    for card in cards:
+        head = re.match(r'\s*slot-type=["\']?([A-Za-z]+)["\']?\s+rarity=["\']([^"\']+)["\']', card)
+        name = re.search(r'item-collection-card--name">([^<]+)</h3>', card)
+        price = re.search(r'item-collection-card--price">[\s\S]*?<span>\s*(\d+)\s*</span>', card)
+        if not head or not name:
+            raise StatzParseError("items page: a card lacks its slot type, rarity or name")
+        display = htmllib.unescape(name.group(1)).strip()
+        image = re.search(r'item-collection-card--img"\s+src=["\']?/images/predecessor/item-images/([^"\'\s>]+)', card)
+        stats = {}
+        block = re.search(r'item-collection-card--stats">([\s\S]*?)</div>', card)
+        for value, label in re.findall(r'<p>\s*<span[^>]*>\s*\+?([-\d.]+%?)\s*</span>\s*<span>([^<]+)</span>\s*</p>', block.group(1) if block else ''):
+            stats[htmllib.unescape(label).strip()] = value
+        effects = []
+        for fx in card.split('<div class="item-collection-card--effect">')[1:]:
+            title = re.search(r'<span style="color: rgb\(([\d, ]+)\);[^"]*font-weight: 700;">([^<]*)</span>', fx)
+            condition = re.search(r'<Condition>([\s\S]*?)</Condition>', fx)
+            body = fx.split('</Condition>', 1)[-1] if condition else (fx.split('</span>', 1)[-1] if title else fx)
+            text = clean_text(re.sub(r'\s*•\s*', '\n• ', body)).strip()
+            if not text:
+                continue
+            effects.append({"name": htmllib.unescape(title.group(2)).strip() if title else "",
+                            "active": bool(title and title.group(1).replace(" ", "") == STATZ_ITEM_ACTIVE_COLOUR.replace(" ", "")),
+                            "cooldown": None, "condition": clean_text(condition.group(1)) if condition else "", "text": text})
+        entry = {"name": display, "slot_type": head.group(1), "rarity": head.group(2), "total_price": int(price.group(1)) if price else None,
+                 "stats": stats, "effects": effects, "image": htmllib.unescape(image.group(1)) if image else None}
+        key = norm_key(display)
+        if key in out and out[key] != entry:
+            ambiguous.add(key)
+        out.setdefault(key, entry)
+    for key in ambiguous:
+        out.pop(key, None)
+    if len(out) < minimum:
+        raise StatzParseError("items page: only %d usable item cards" % len(out))
+    return out, sorted(ambiguous)
+
+
+_STATZ_ITEMS_CACHE = {}
+
+
+def statz_fetch_items():
+    """The Statz item collection, read once per run (one page for every rank; the catalogue does not vary by rank)."""
+    cached = _STATZ_ITEMS_CACHE.get("items")
+    if cached and time.time() - cached[0] < 1800:
+        return copy.deepcopy(cached[1])
+    html, _, secs = http_get(STATZ_ITEMS_URL)
+    items, ambiguous = statz_parse_items(html)
+    result = {"items": items, "ambiguous": ambiguous, "fetched_at": iso(now_utc()), "secs": secs}
+    _STATZ_ITEMS_CACHE["items"] = (time.time(), result)
+    return copy.deepcopy(result)
+
+
+def attach_statz_items(bundle, result=None, error=None):
+    """Join the Statz item collection to the bundle (18 Dec 2026). Each item a hero page already supplied gains the
+    card's slot type and rarity (`statz_meta`), which omeda.city's frozen catalogue lacks for items added since 1.17;
+    an item no hero page used is added from its card. Hero-page item text is never replaced."""
+    source = {"url": STATZ_ITEMS_URL}
+    if error or not result:
+        bundle["sources"]["statz_items"] = dict(source, status="failed", fetched_at=iso(now_utc()), error=str(error or "unavailable"))
+        bundle.setdefault("errors", []).append({"source": "statz.gg items page", "severity": "warning",
+            "detail": "The Statz item collection was unavailable (%s). Items keep their hero-page and omeda.city details." % (error or "unavailable")})
+        return
+    present = {norm_key(v.get("name") or k): k for k, v in bundle.get("items", {}).items()}
+    added = []
+    for key, card in result["items"].items():
+        meta = {"slot_type": card["slot_type"], "rarity": card["rarity"], "total_price": card["total_price"]}
+        if key in present:
+            bundle["items"][present[key]]["statz_meta"] = meta
+            continue
+        slug = re.sub(r"[^a-z0-9]+", "-", card["name"].lower().replace("'", "")).strip("-")
+        if not slug or slug in bundle["items"]:
+            continue
+        bundle["items"][slug] = {"name": card["name"], "total_price": card["total_price"], "stats": dict(card["stats"]),
+                                 "effects": copy.deepcopy(card["effects"]), "image": card["image"], "statz_meta": meta,
+                                 "source": "statz.gg items page"}
+        if card["image"]:
+            bundle.setdefault("image_index", {}).setdefault("items", {}).setdefault(key, card["image"])
+        added.append(card["name"])
+    bundle["sources"]["statz_items"] = dict(source, status="ok", fetched_at=result["fetched_at"], secs=result["secs"],
+                                            count=len(result["items"]), added=sorted(added), ambiguous=result["ambiguous"])
 
 
 def statz_pull_hero_pages(targets, bracket, concurrency, offline_dir=None):
@@ -2704,9 +2799,12 @@ def normalize_item_catalog(bundle):
                 elif isinstance(value,str):stats[title]=value
             if title in stats:stats.pop(snake,None)
         meta=catalog.get(norm_key(it.get('name') or key),{})
-        it['item_meta']={k:meta.get(k) for k in ('slot_type','rarity','build_paths','requirements')}
-        it['completed_item']=bool(meta.get('slot_type')=='Passive' and meta.get('rarity')=='Epic')
-        it['metadata_source']='https://omeda.city/items.json' if meta else None
+        # 18 Dec 2026: an item omeda.city's frozen catalogue lacks (added since 1.17) takes its slot type and rarity from
+        # the Statz item collection; omeda.city still supplies build paths where it has the item.
+        statz=it.get('statz_meta') if not meta else None
+        it['item_meta']={k:(meta or statz or {}).get(k) for k in ('slot_type','rarity','build_paths','requirements')}
+        it['completed_item']=bool((meta or statz or {}).get('slot_type')=='Passive' and (meta or statz or {}).get('rarity')=='Epic')
+        it['metadata_source']='https://omeda.city/items.json' if meta else (STATZ_ITEMS_URL if statz else None)
         if 'Tenacity' in stats and not it.get('verified_stat_units',{}).get('Tenacity'):
             it['stat_notes']={'Tenacity': 'Unverified feed value/unit. Official 1.14 changed Tenacity to a rating; these feeds still disagree with that presentation. Kept as raw source data and excluded from automatic item selection.'}
             it['stat_note_source']='https://www.predecessorgame.com/en-US/news/patch-notes/Patch_notes_1.14'
@@ -3215,6 +3313,12 @@ def pred_new_heroes_warning(unknown, source):
                       'Their Pred.gg rows are left out until a roster source lists them; every other hero is read as usual.'}
 
 
+def pred_missing_heroes(seen, heroes):
+    """Roster heroes a Pred.gg list left out (18 Dec 2026). A hero the rank knows only from the official notes (official
+    additions, such as Faith in 1.19) is not required: Pred.gg may list a new hero days after the patch."""
+    return sorted(s for s, h in heroes.items() if s not in seen and not (h.get('official_kit') and not h.get('statz_roles') and not h.get('omeda')))
+
+
 def pred_parse_stats(payloads,cohort,role,heroes,url,when,unknown=None):
     data=next((d['heroes'] for d in payloads if isinstance(d.get('heroes'),list) and any('currentBalanceStatistic' in h for h in d['heroes'])),None)
     if not data: raise ValueError('Pred.gg: zero hero statistic rows')
@@ -3241,7 +3345,8 @@ def pred_parse_stats(payloads,cohort,role,heroes,url,when,unknown=None):
                      'interval95':wilson(w,n) if n else None,'tier':None,'pickRate':None,'banRate':None,
                      'source':'Pred.gg','source_hero_id':h.get('id'),'url':url,'fetched_at':when,'filter':actual,
                      'rate_method':'100 × source wins / source games; no inferred match counts'})
-    if seen!=set(heroes): raise ValueError('Pred.gg roster coverage mismatch: '+', '.join(sorted(set(heroes)-seen)))
+    missing=pred_missing_heroes(seen,heroes)
+    if missing: raise ValueError('Pred.gg roster coverage mismatch: '+', '.join(missing))
     return rows
 
 
@@ -3390,7 +3495,8 @@ def pred_page_rows(table, role, heroes, url, when, unknown=None):
                      'banGames': None, 'interval95': wilson(w, n), 'tier': None, 'pickRate': t['pickRate'], 'banRate': t['banRate'],
                      'source': 'Pred.gg', 'source_hero_id': None, 'url': url, 'fetched_at': when, 'filter': None, 'rank_confirmed': False,
                      'rate_method': 'Pred.gg page table: win rate shown to two decimals; wins = rate × games, rounded (exact for these game counts).'})
-    if seen != set(heroes): raise ValueError('Pred.gg roster coverage mismatch: ' + ', '.join(sorted(set(heroes) - seen)))
+    missing = pred_missing_heroes(seen, heroes)
+    if missing: raise ValueError('Pred.gg roster coverage mismatch: ' + ', '.join(missing))
     return rows
 
 
@@ -3852,7 +3958,7 @@ def attach_pred_game_data(bundle,progress=lambda s:None,pages=None,force=False,p
             if not s and pred_new_hero(h.get('slug'),(h.get('data') or {}).get('displayName'),new_heroes):continue
             if not s or norm_key(h['data']['displayName'])!=norm_key(bundle['heroes'][s]['display_name']):raise ValueError('Pred.gg catalog hero join failed')
             roster[s]=h
-        if set(roster)!=set(bundle['heroes']):raise ValueError('Pred.gg roster coverage mismatch')
+        if pred_missing_heroes(roster,bundle['heroes']):raise ValueError('Pred.gg roster coverage mismatch')
         if new_heroes:out['not_on_roster']=dict(sorted(new_heroes.items()))
         # Every route starts from a link harvested from a public page, never a display-name slug.
         roots={urllib.parse.urlparse(u).path:u for u in boot['links']}
@@ -4756,10 +4862,11 @@ def collect_bundle(settings, progress=lambda s: None, fixture_dir=None):
             raise StatzParseError('Statz tier list for %s has 0 rows (low sample size on statz.gg)' % bracket)
         return parsed, {'fetched_at':iso(now_utc()), 'secs':sec, 'offline':bool(fixture_dir)}
     omeda_meta = {'fetched_at':iso(now_utc())}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
         ft = ex.submit(get_tier) if not discontinued_after else None
         fh = ex.submit(omeda_fetch_heroes) if not fixture_dir else None
         fi = ex.submit(omeda_fetch_items) if not fixture_dir else None
+        fs = ex.submit(statz_fetch_items) if not fixture_dir and not discontinued_after else None
         if discontinued_after:
             retained = retained_statz_bundle(bracket, include_discontinued=True)
             tier = {'rows': [],
@@ -4801,9 +4908,13 @@ def collect_bundle(settings, progress=lambda s: None, fixture_dir=None):
             except Exception as e: official={'status':'failed','error':str(e),'checked_at':iso(now_utc()),'index_url':OFFICIAL_INDEX}
     progress('Validating samples, applying reviewed official corrections and generating bundle…')
     bundle=build_bundle(tier,tier_meta,pages,kits,omitems,omeda_meta,settings,bracket,pull)
+    if fs is not None:
+        try: attach_statz_items(bundle,fs.result())
+        except Exception as e: attach_statz_items(bundle,error=type(e).__name__+': '+str(e))
+    present={norm_key(v.get('name') or k) for k,v in bundle['items'].items()}
     for item in omitems or []:
         slug=item.get('slug')
-        if slug and slug not in bundle['items']:
+        if slug and slug not in bundle['items'] and norm_key(item.get('display_name')) not in present:
             bundle['items'][slug]={'name':item.get('display_name'), 'total_price':item.get('total_price'),
                 'stats':item.get('stats') or {}, 'effects':[{'name':e.get('name'),'active':e.get('active'),
                 'cooldown':e.get('cooldown'),'condition':clean_text(e.get('condition')),'text':clean_text(e.get('menu_description'))} for e in item.get('effects',[])],
