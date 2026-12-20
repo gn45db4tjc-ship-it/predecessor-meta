@@ -48,6 +48,9 @@ def stage(output, state_dir, seeds=(), packet=None, *, collector=None):
         receipt = {'checked_at': '2026-12-01T00:00:00Z', 'status': 'connected'}
         if collector == 'current':
             receipt['build'] = collector_build.identity(publication.base.VERSION)
+        elif collector == 'different':
+            # A valid identity from the same app version with a different reader digest.
+            receipt['build'] = {'schema': 1, 'tool_version': publication.base.VERSION, 'source_sha256': '0' * 64}
         publication.write_json(state_dir / 'publication.json',
                                {'schema': 1, 'attempts': {}, 'local_collector': receipt})
     with tempfile.TemporaryDirectory() as tmp:
@@ -80,6 +83,6 @@ if __name__ == '__main__':
     parser.add_argument('--state-dir', type=Path, default=ROOT / 'qa' / 'audit-state')
     parser.add_argument('--seed', type=Path, action='append', default=[], help='bundle JSON or .json.gz; repeat for several brackets')
     parser.add_argument('--packet', default=None, help="'current', 'historical' or a packet path (default: historical for the committed seed, current otherwise)")
-    parser.add_argument('--collector', choices=('unknown', 'current'), help='stage a synthetic collector check-in')
+    parser.add_argument('--collector', choices=('unknown', 'current', 'different'), help='stage a synthetic collector check-in')
     args = parser.parse_args()
     print(json.dumps(stage(args.output, args.state_dir, args.seed, args.packet, collector=args.collector)))

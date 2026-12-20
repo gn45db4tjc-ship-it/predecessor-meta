@@ -1,6 +1,8 @@
 """PRED-M17: offline receipt → import → cloud publication, no owner-PC execution."""
 import copy
 import datetime as dt
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,21 +14,25 @@ import local_updater as updater
 import package_source
 import static_publish as p
 from test_static_publish import NOW, bundle, official
-from test_static_independent_sources import partial
+from test_static_independent_sources import partial, previous
+
+# Keep the expected reader set independent of the implementation under test.
+READERS = ('predecessor_meta.py', 'patch_support.py', 'pred_api.py', 'pred_api_queries.json')
 
 
 class CollectorBuild(unittest.TestCase):
-    def test_identity_reads_named_source_only_and_changes_for_reader_fixes(self):
+    def test_identity_needs_only_readers_and_ignores_non_reader_files(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            for name in build.FILES:
-                (root / name).write_text('synthetic source')
+            for name in READERS:
+                (root / name).write_bytes(b'synthetic source')
             first = build.identity('2.59.0', root)
-            (root / 'private-key').write_text('never include')
-            self.assertEqual(build.identity('2.59.0', root), first)
-            (root / 'predecessor_meta.py').write_text('synthetic reader fix')
-            self.assertNotEqual(build.identity('2.59.0', root), first)
+            self.assertIsNotNone(first)
             self.assertEqual(set(first), {'schema', 'tool_version', 'source_sha256'})
+            for name in ('local_updater.py', 'static_publish.py', 'collector_build.py', 'private-key'):
+                with self.subTest(name=name):
+                    (root / name).write_bytes(b'not a reader')
+                    self.assertEqual(build.identity('2.59.0', root), first)
 
     def test_source_package_includes_collector_build_and_all_its_inputs(self):
         self.assertIn('collector_build.py', package_source.FILES)
@@ -51,11 +57,26 @@ class CollectorBuild(unittest.TestCase):
         before, after = self.reader_digests(b'def read():\n    return 1\n', b'def read():\n    return 2\n')
         self.assertNotEqual(before, after)
 
-    def test_each_pred_api_input_changes_the_digest(self):
-        for name in ('pred_api.py', 'pred_api_queries.json'):
+    def test_each_reader_input_changes_the_digest(self):
+        for name in READERS:
             with self.subTest(name=name):
                 before, after = self.reader_digests(b'original', b'changed', name)
                 self.assertNotEqual(before, after)
+
+    def test_validated_rejects_invalid_fields_even_with_the_right_keys(self):
+        valid = {'schema': 1, 'tool_version': 'v1._-' * 8, 'source_sha256': '0123456789abcdef' * 4}
+        self.assertEqual(build.validated(valid), valid)
+        for field, values in (
+                ('schema', (0, 2, '1', True, 1.0, None)),
+                ('tool_version', (None, 42, '', 'x' * 41, 'v1 beta', 'v1/2', 'v1\n')),
+                ('source_sha256', (None, 42, 'a' * 63, 'a' * 65, 'A' * 64, 'g' * 64, '0' * 64 + '\n'))):
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    bad = {**valid, field: value}
+                    self.assertIsNone(build.validated(bad))
+                    report = build.report(bad, valid)
+                    self.assertEqual(report['build_status'], 'unknown')
+                    self.assertIsNone(report['build'])
 
     def test_unreadable_source_means_unknown_build_on_either_side(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -96,6 +117,27 @@ class CollectorBuild(unittest.TestCase):
                     self.assertIn(detail, collector['build_summary'])
                     self.assertIn('not a successful full collection', collector['build_summary'])
 
+    def test_preview_cli_renders_a_different_reader_at_the_same_version(self):
+        qa = p.ROOT / 'qa'
+        qa.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=qa) as temp:
+            root = Path(temp)
+            seed = root / 'seed.json'
+            p.write_json(seed, bundle())
+            result = subprocess.run(
+                [sys.executable, '-B', str(p.ROOT / 'tests/stage_preview.py'), '--collector', 'different',
+                 '--seed', str(seed), '--output', str(root / 'site'), '--state-dir', str(root / 'state')],
+                capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            receipt = p.read_json(root / 'state/publication.json')['local_collector']
+            self.assertNotIn('build_summary', receipt)
+            self.assertEqual(receipt['build']['tool_version'], p.base.VERSION)
+            self.assertNotEqual(receipt['build']['source_sha256'], build.identity(p.base.VERSION)['source_sha256'])
+            collector = p.read_json(root / 'site/manifest.json')['local_collector']
+            self.assertEqual(collector['build_status'], 'different-source')
+            self.assertIn('differs from current source', collector['build_summary'])
+            self.assertIn('not a successful full collection', collector['build_summary'])
+
     def test_legacy_unknown_malformed_not_trusted_and_current_not_success(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp); state = root / 'local'; feed = root / 'feed'
@@ -112,15 +154,25 @@ class CollectorBuild(unittest.TestCase):
                 p.write_json(feed / 'collector.json', current)
                 result = importer.import_feed(feed, root / 'cloud')
                 self.assertEqual(result['build_status'], expected)
+                self.assertNotIn('last_full_attempt_at', result)
                 self.assertEqual(result['results']['gold'], 'no successful local bundle')
                 self.assertIn('not a successful full collection', result['build_summary'])
                 self.assertIsNone(p.read_json(root / 'cloud/publication.json').get('last_full_attempt_at'))
 
     def test_unknown_different_and_absent_pc_do_not_delay_cloud_entry_point(self):
         now = p.daily_boundary(NOW) + dt.timedelta(days=1, minutes=10)
-        for value in (None, {'tool_version': 'old', 'schema': 1, 'source_sha256': '0' * 64}, 'absent'):
-            with self.subTest(value=value), tempfile.TemporaryDirectory() as temp:
+        different = {'tool_version': p.base.VERSION, 'schema': 1, 'source_sha256': '0' * 64}
+        old_build = build.identity('old')
+        for value, retain in ((None, False), (old_build, False), (different, False),
+                              ('absent', False), (different, True)):
+            with self.subTest(value=value, retain=retain), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
+                collected = partial()
+                if retain:
+                    old = previous()
+                    old['collector'] = {'host': 'windows'}
+                    with patch.object(p.base, 'apply_pred_game_data'):
+                        self.assertTrue(p.base.retain_pred_partition(collected, old))
                 state = {'last_full_attempt_at': (now - dt.timedelta(days=1)).isoformat(),
                          'last_attempted_signature': p.live_signature(official()), 'attempts': {}}
                 if value != 'absent':
@@ -129,12 +181,18 @@ class CollectorBuild(unittest.TestCase):
                 with patch.dict('os.environ', {'GITHUB_ACTIONS': 'true'}), patch.dict(p.CONFIG, brackets=['gold']), \
                      patch.object(p.base, 'now_utc', return_value=now), \
                      patch.object(p.base, 'fetch_official', return_value=official()), \
-                     patch.object(p.base, 'collect_bundle', return_value=partial()) as collect:
+                     patch.object(p.base, 'collect_bundle', return_value=collected) as collect:
                     manifest = p.run(root, root / 'site')
                 collect.assert_called_once()
-                self.assertEqual(manifest['cohorts']['gold']['status'], 'available')
-                self.assertEqual(manifest['cohorts']['gold']['collector']['host'], 'cloud')
-                self.assertNotEqual(manifest['cohorts']['gold']['source_dates']['pred_scoped']['status'], 'ok')
+                gold = manifest['cohorts']['gold']
+                self.assertEqual(gold['status'], 'available')
+                self.assertEqual(gold['collector']['host'], 'cloud')
+                pred = gold['source_dates']['pred_scoped']
+                if retain:
+                    self.assertEqual(pred, {'status': 'retained', 'fetched_at': NOW.isoformat()})
+                    self.assertEqual(gold['collector']['retained_from']['pred'], 'windows')
+                else:
+                    self.assertEqual(pred, {'status': 'failed', 'fetched_at': None})
                 if value != 'absent':
                     self.assertEqual(manifest['local_collector']['build_status'],
                                      'unknown' if value is None else 'different-source')

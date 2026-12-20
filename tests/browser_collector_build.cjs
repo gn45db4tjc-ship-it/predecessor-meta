@@ -28,6 +28,7 @@ const server=http.createServer((req,res)=>{
     for(const [build,status,diagnosis] of [
       ['unknown','unknown',/build unknown/],
       ['current','matches-source',/matches current source-reader build/],
+      ['different','different-source',/differs from current source.*fixes unverified/],
     ]){
       const text=stageCollector(build,status,diagnosis);
       const context=await browser.newContext({serviceWorkers:'block'}),page=await context.newPage();
@@ -40,6 +41,6 @@ const server=http.createServer((req,res)=>{
       assert(shown.includes('Your PC can be off'),shown);
       await context.close();
     }
-    console.log('PASS unknown/current build visible independently of cloud freshness and full collection');
+    console.log('PASS unknown/current/different build visible independently of cloud freshness and full collection');
   }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

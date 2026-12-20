@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-FILES = ('collector_build.py', 'local_updater.py', 'predecessor_meta.py', 'static_publish.py',
-         'patch_support.py', 'pred_api.py', 'pred_api_queries.json')
+# Only reader code and its queries. Publisher or check-in edits must not change reader identity.
+FILES = ('predecessor_meta.py', 'patch_support.py', 'pred_api.py', 'pred_api_queries.json')
 
 
 def identity(tool_version, root=ROOT):
@@ -25,7 +25,8 @@ def identity(tool_version, root=ROOT):
 def validated(value):
     if not isinstance(value, dict) or set(value) != {'schema', 'tool_version', 'source_sha256'}:
         return None
-    if (value['schema'] != 1 or not isinstance(value['tool_version'], str)
+    if (type(value['schema']) is not int or value['schema'] != 1
+            or not isinstance(value['tool_version'], str)
             or not re.fullmatch(r'[0-9A-Za-z._-]{1,40}', value['tool_version'])
             or not isinstance(value['source_sha256'], str)
             or not re.fullmatch(r'[0-9a-f]{64}', value['source_sha256'])):
