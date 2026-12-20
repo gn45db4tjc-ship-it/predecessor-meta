@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import predecessor_meta as base
+import collector_build
 import projection
 from shared_server import public_bundle
 
@@ -65,8 +66,22 @@ def live_signature(official):
     return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
 
 
+def local_collector(state):
+    """Damaged state never counts as a connected collector, including for workflow outputs."""
+    collector = state.get('local_collector')
+    return collector if isinstance(collector, dict) else {}
+
+
+def collection_paused_reason(state):
+    # A restored build diagnosis alone is not a check-in. Use the same decision in
+    # the manifest and in both workflow flags.
+    if local_collector(state).get('status') == 'connected':
+        return None
+    return CONFIG.get('cloud_collection_paused_reason')
+
+
 def waits_for_local_collector(state, now):
-    """The cloud's daily run waits while the Windows collector is connected and recent (2.37.2).
+    """The daily cloud run waits only for a recent, connected collector with matching readers and rules.
 
     The cloud cannot read Pred.gg's public pages, so collecting first only turned the Windows collector's Pred.gg
     sample into a "retained" copy and withheld every tier until the Windows daily collection arrived. The Windows
@@ -74,15 +89,18 @@ def waits_for_local_collector(state, now):
     then collects as before. Only GitHub runs wait; the Windows collector itself always collects at the boundary."""
     if os.environ.get('GITHUB_ACTIONS') != 'true':
         return False
-    collector = state.get('local_collector') or {}
+    collector = local_collector(state)
+    if collector.get('status') != 'connected':
+        return False
+    if not collector_build.matches_collection(collector_build.current_report(collector, base.VERSION)):
+        return False
     try:
         checked = utc_time(collector['checked_at'])
     except (KeyError, TypeError, ValueError):
         return False
     recent = dt.timedelta(hours=CONFIG.get('local_collector_recent_hours', 4))
     grace = dt.timedelta(hours=CONFIG.get('local_collector_daily_grace_hours', 5))
-    return (collector.get('status') == 'connected' and dt.timedelta(0) <= now - checked <= recent
-            and now - daily_boundary(now) < grace)
+    return dt.timedelta(0) <= now - checked <= recent and now - daily_boundary(now) < grace
 
 
 def collection_reason(state, official, now, manual=False):
@@ -647,7 +665,10 @@ def render_site(folder, out, state):
                 'run_id': os.environ.get('GITHUB_RUN_ID'),
                 'run_attempt': os.environ.get('GITHUB_RUN_ATTEMPT'),
                 'required_retry': state.get('required_retry', {})}
-    manifest['local_collector'] = state.get('local_collector')
+    collector = local_collector(state)
+    manifest['local_collector'] = None
+    if 'local_collector' in state:
+        manifest['local_collector'] = dict(collector, **collector_build.current_report(collector, base.VERSION))
     manifest['collection_host'] = 'cloud' if not CONFIG.get('cloud_collection_paused_reason') else 'windows'
     manifest['source_pauses'] = {'pred': CONFIG['pred_collection_paused_reason']} if CONFIG.get('pred_collection_paused_reason') else {}
     # With an application token or credentials the collector reads Pred.gg's authorized API first (base.pred_source_fetch).
@@ -656,7 +677,7 @@ def render_site(folder, out, state):
         'note': ('Pred.gg is optional. Use validated data from Pred.gg\'s API with an authorized application, or from its public pages if the API is unavailable. '
                  if api else 'Pred.gg is optional. Use validated data embedded in public pages when available; no API or account is required. ')
                 + 'Access denials stop further requests. Other sources continue, and retained Pred.gg data keeps its original date.'}} if CONFIG.get('pred_optional') else {}
-    manifest['collection_paused_reason'] = None if state.get('local_collector') else CONFIG.get('cloud_collection_paused_reason')
+    manifest['collection_paused_reason'] = collection_paused_reason(state)
     for bracket in CONFIG['brackets']:
         bundle = load_publication(folder, bracket)
         attempt = state.get('attempts', {}).get(bracket, {})
@@ -804,7 +825,8 @@ def run(folder, out, *, manual=False, preview_seeds=(), check_only=False):
             state['last_verified_patch_check'] = copy.deepcopy(state['patch_check'])
         now = base.now_utc()
         paused = CONFIG.get('cloud_collection_paused_reason')
-        output_flag('collection_paused', bool(paused and not state.get('local_collector')))
+        collection_paused = bool(collection_paused_reason(state))
+        output_flag('collection_paused', collection_paused)
         reason = None if check_only or paused else collection_reason(state, official, now, manual)
         release = os.environ.get('COLLECTION_RELEASE')
         if release and not check_only and not paused and state.get('collection_release') != release:
@@ -913,7 +935,7 @@ def run(folder, out, *, manual=False, preview_seeds=(), check_only=False):
         write_json(folder / 'publication-report.json', report)
         base.log('Publication diagnostic: ' + json.dumps(report, ensure_ascii=False))
         manifest = render_site(folder, out, state)
-        failed = official.get('status') != 'verified' or ((not paused or bool(state.get('local_collector'))) and any(
+        failed = official.get('status') != 'verified' or (not collection_paused and any(
             not attempt_satisfied(a, load_publication(folder, k)) for k, a in state.get('attempts', {}).items()))
         optional_missing = [k for k, a in state.get('attempts', {}).items() if optional_pred_only(a, load_publication(folder, k))]
         if optional_missing:

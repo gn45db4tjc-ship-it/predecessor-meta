@@ -25,13 +25,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+import collector_build  # noqa: E402
 import static_publish as publication  # noqa: E402
 
 
 HISTORICAL_PACKET = ROOT / 'tests' / 'fixtures' / 'reviewed-guidance-2.33.0.json.gz'
 
 
-def stage(output, state_dir, seeds=(), packet=None):
+def stage(output, state_dir, seeds=(), packet=None, *, collector=None):
     output, state_dir = Path(output).resolve(), Path(state_dir).resolve()
     if packet is None:
         packet = 'current' if seeds else 'historical'
@@ -42,6 +43,18 @@ def stage(output, state_dir, seeds=(), packet=None):
             raise SystemExit('Refusing to write outside qa/: ' + str(folder))
         if folder.exists():
             shutil.rmtree(folder)
+    if collector is not None:
+        # Seed only a check-in. The publisher derives the public status and summary.
+        receipt = {'checked_at': '2026-12-01T00:00:00Z', 'status': 'connected'}
+        if collector in ('current', 'different'):
+            receipt['collection_sha256'] = collector_build.collection_identity()
+        if collector == 'current':
+            receipt['build'] = collector_build.identity(publication.base.VERSION)
+        elif collector == 'different':
+            # A valid identity from the same app version with a different reader digest.
+            receipt['build'] = {'schema': 1, 'tool_version': publication.base.VERSION, 'source_sha256': '0' * 64}
+        publication.write_json(state_dir / 'publication.json',
+                               {'schema': 1, 'attempts': {}, 'local_collector': receipt})
     with tempfile.TemporaryDirectory() as tmp:
         plain = []
         for index, seed in enumerate(seeds):
@@ -72,5 +85,6 @@ if __name__ == '__main__':
     parser.add_argument('--state-dir', type=Path, default=ROOT / 'qa' / 'audit-state')
     parser.add_argument('--seed', type=Path, action='append', default=[], help='bundle JSON or .json.gz; repeat for several brackets')
     parser.add_argument('--packet', default=None, help="'current', 'historical' or a packet path (default: historical for the committed seed, current otherwise)")
+    parser.add_argument('--collector', choices=('unknown', 'current', 'different'), help='stage a synthetic collector check-in')
     args = parser.parse_args()
-    print(json.dumps(stage(args.output, args.state_dir, args.seed, args.packet)))
+    print(json.dumps(stage(args.output, args.state_dir, args.seed, args.packet, collector=args.collector)))
