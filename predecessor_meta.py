@@ -3251,20 +3251,19 @@ def pred_parse_stats(payloads,cohort,role,heroes,url,when,unknown=None):
 # From about 27 Nov 2026 Pred.gg's pages stopped embedding their data responses (no data-sveltekit-fetched scripts;
 # the hydrate call carries data: [null, ...]), so pred_payloads finds nothing. The /heroes page still renders its
 # statistics table server-side, and its filter controls state the applied filter in hidden inputs: the version id
-# (beside "Current Version (x)"), the game mode, the rank IDs and the role. Their visible rank label always reads
-# "All Ranks", and the page no longer carries the catalog that maps rank IDs to rank names, so the IDs below are the
-# last ones Pred.gg's own catalog confirmed. The rank is therefore labelled unconfirmed: scoped_statistics.status is
+# (beside "Current Version (x)"), the game mode, the rank IDs and the role. The public /heroes selector gives the
+# IDs for each bracket, but the returned table lacks a catalog to confirm those IDs by name. The rank is therefore
 # 'unconfirmed', never 'ok', so reviewed grades, history, trends, item pools and primary-freshness checks (which all
 # require 'ok') stay off, and the page shows these rows with that label. Kits, items and builds are not read here.
 PRED_PAGE_RANKS = {
-    # Rating "Season 1 - Split 6": rank IDs per bracket from Pred.gg's catalog in the 11 Nov 2026 collections
-    # (paragon 16 Nov). Master+ had no rank of its own in that rating, so it has no Pred.gg page sample.
-    'rating': 'Season 1 - Split 6', 'confirmed_at': '2026-11-11',
-    'brackets': {'bronze': ['37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '53'],
-                 'silver': ['40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '53'],
-                 'gold': ['43', '44', '45', '46', '47', '48', '49', '50', '51', '53'],
-                 'platinum': ['46', '47', '48', '49', '50', '51', '53'],
-                 'diamond': ['49', '50', '51', '53'],
+    # Pred.gg /heroes rank selector: Master (52) and Paragon (53) both belong to Master+ and every wider bracket.
+    'rating': 'Season 1 - Split 6', 'confirmed_at': '2026-12-20',
+    'brackets': {'bronze': ['37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53'],
+                 'silver': ['40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53'],
+                 'gold': ['43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53'],
+                 'platinum': ['46', '47', '48', '49', '50', '51', '52', '53'],
+                 'diamond': ['49', '50', '51', '52', '53'],
+                 'master': ['52', '53'],
                  'paragon': ['53']}}
 PRED_PAGE_HEADERS = ['Hero', 'Winrate', 'Banrate', 'Pickrate', 'First tower', 'Gold @ 15 Min', 'Matches']
 PRED_PAGE_MAX_ROWS = 400
@@ -3404,8 +3403,8 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
            'errors': errors, 'gameModes': ['RANKED'], 'rating': PRED_PAGE_RANKS['rating'], 'bracket': bracket,
            'bracket_label': (bracket or '').title() + '+', 'hotfixes': [],
            'scope_note': ('Read from Pred.gg\'s statistics tables, because its pages no longer embed their data. The page states its version, '
-                          'ranked mode, rank IDs and role in its filter controls; the rank IDs are the ones Pred.gg\'s catalog gave for this '
-                          'rank on ' + PRED_PAGE_RANKS['confirmed_at'] + ', which the page cannot confirm by name, so the rank is unconfirmed. '
+                          'ranked mode, rank IDs and role in its filter controls. The rank IDs were checked against Pred.gg\'s public '
+                          'rank selector on ' + PRED_PAGE_RANKS['confirmed_at'] + '. The table cannot confirm the rank by name, so it remains unconfirmed. '
                           'Reviewed grades are withheld. Kits, items and builds are not read from these pages.')}
     def fail(label, e): errors.append({'source': 'Pred.gg page table ' + label, 'severity': 'error', 'detail': str(e)})
     try:

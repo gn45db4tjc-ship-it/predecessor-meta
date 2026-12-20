@@ -7,6 +7,7 @@ import datetime as dt
 import unittest
 from pathlib import Path
 from unittest.mock import Mock
+from urllib.parse import parse_qs, urlsplit
 
 import predecessor_meta as pm
 
@@ -22,7 +23,8 @@ class PageTableTests(unittest.TestCase):
     def test_live_tables_and_stated_filters_parse(self):
         carry = pm.pred_page_table(page('gold-carry'))
         self.assertEqual((carry['version_id'], carry['version'], carry['modes'], carry['role']), ('172', '1.18.2', ['RANKED'], 'CARRY'))
-        self.assertEqual(carry['ranks'], pm.PRED_PAGE_RANKS['brackets']['gold'])
+        # The 16 Dec capture predates the corrected Gold+ request and omits Master.
+        self.assertEqual(carry['ranks'], ['43', '44', '45', '46', '47', '48', '49', '50', '51', '53'])
         self.assertEqual([r['slug'] for r in carry['rows']], ['feng-mao', 'crunch', 'bayle', 'shinbi'])
         self.assertEqual(carry['rows'][2], {'slug': 'bayle', 'name': 'Bayle', 'winRate': 69.23, 'banRate': 0.55, 'pickRate': 0.03, 'matches': 13})
         every = pm.pred_page_table(page('gold-all'))
@@ -124,9 +126,45 @@ class AttachTests(unittest.TestCase):
                 out = pm.attach_pred_page_statistics(b, pages=pages_for(lambda role: table(role, [copy.deepcopy(ROWS[1]), dict(bad)] + ([] if bad['slug'] == 'kaelen' else [copy.deepcopy(ROWS[0])]))))
                 self.assertEqual(out['status'], 'failed'); self.assertNotIn('not_on_roster', out)
 
+    def test_ranked_requests_cover_each_bracket_through_paragon(self):
+        first_ids = {'bronze': 37, 'silver': 40, 'gold': 43, 'platinum': 46, 'diamond': 49, 'master': 52, 'paragon': 53}
+        for bracket, first in first_ids.items():
+            with self.subTest(bracket=bracket):
+                ranks = [str(i) for i in range(first, 54)]
+                b = failed_bundle()
+                b['bracket'] = {'segment': bracket, 'label': bracket.title() + '+'}
+                pages = pages_for(lambda role: table(role, ROWS, ranks=ranks))
+                out = pm.attach_pred_page_statistics(b, pages=pages)
+                self.assertEqual(out['status'], 'unconfirmed')
+                self.assertFalse(out['cohort_confirmed'])
+                self.assertEqual(out['ranks'], ranks)
+                self.assertEqual(out['bracket_label'], b['bracket']['label'])
+                self.assertEqual(pages.get.call_count, 1 + len(pm.ROLES))
+                for call, role in zip(pages.get.call_args_list, [None] + list(pm.ROLES)):
+                    expected = {'gameMode': ['RANKED'], 'ranks': [','.join(ranks)]}
+                    if role: expected['role'] = [role.upper()]
+                    self.assertEqual(parse_qs(urlsplit(call.args[0]).query), expected)
+
+    def test_master_rejects_an_older_patch_or_paragon_alone(self):
+        for version, ranks, reason in [
+            ('1.18.2', ['52', '53'], 'not the verified live patch 1.19'),
+            ('1.19', ['53'], 'different mode, rank or role filter'),
+        ]:
+            with self.subTest(version=version, ranks=ranks):
+                b = failed_bundle()
+                b['bracket'] = {'segment': 'master', 'label': 'Master+'}
+                pages = pages_for(lambda role: table(role, ROWS, version=version, ranks=ranks))
+                out = pm.attach_pred_page_statistics(b, pages=pages)
+                self.assertEqual(out['status'], 'failed')
+                self.assertFalse(out['rows'])
+                self.assertFalse(out['hero_wide'])
+                self.assertTrue(any(reason in e['detail'] for e in out['errors']))
+
     def test_a_different_patch_rank_or_role_is_never_relabelled(self):
+        old_gold = pm.pred_page_table(page('gold-carry'))['ranks']
         for label, make in {
             'older patch': lambda role: table(role, copy.deepcopy(ROWS), version='1.18.2'),
+            'old Gold+ without Master': lambda role: table(role, ROWS, ranks=old_gold),
             'other rank': lambda role: table(role, copy.deepcopy(ROWS), ranks=['53']),
             'other role': lambda role: table('carry', copy.deepcopy(ROWS)),
             'empty': lambda role: table(role, []),
@@ -151,10 +189,10 @@ class AttachTests(unittest.TestCase):
     def test_runs_only_after_the_embedded_reader_found_no_data_and_only_for_known_ranks(self):
         b = failed_bundle(); b['scoped_statistics']['errors'][0]['detail'] = 'Pred.gg: zero hero statistic rows'
         pages = Mock(); self.assertIsNone(pm.attach_pred_page_statistics(b, pages=pages)); pages.get.assert_not_called()
-        b = failed_bundle(); b['bracket']['segment'] = 'master'; pages = Mock()
+        b = failed_bundle(); b['bracket']['segment'] = 'unknown'; pages = Mock()
         out = pm.attach_pred_page_statistics(b, pages=pages)
         self.assertEqual(out['status'], 'failed'); pages.get.assert_not_called()
-        self.assertTrue(any('No Pred.gg rank IDs are known for master+' in e['detail'] for e in b['errors']))
+        self.assertTrue(any('No Pred.gg rank IDs are known for unknown+' in e['detail'] for e in b['errors']))
 
     def test_page_cache_is_separate_and_api_routes_stay_closed(self):
         import tempfile
