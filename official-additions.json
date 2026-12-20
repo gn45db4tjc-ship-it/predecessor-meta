@@ -1,0 +1,291 @@
+{
+ "schema": 1,
+ "note": "Official additions a new patch brings before any statistical source lists them: a new hero's kit and identity, her augments, and new items, each copied as written from the official patch notes and the official hero gallery. Statistics, tiers and builds are never authored here. An entry is added only while the verified live patch is at least its patch, and never replaces a hero, perk or item a collected source already has.",
+ "additions": [
+  {
+   "patch": "1.19",
+   "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+   "fetched_at": "2026-12-18T15:12:11+00:00",
+   "fingerprint": "8dcd7e6839fbc8602d0b40ee37a2b7a476348ee90e8d51eea38c84a81c6a7410",
+   "added_at": "2026-12-18T22:00:00+00:00",
+   "heroes": {
+    "faith": {
+     "slug": "faith",
+     "display_name": "Faith",
+     "image": null,
+     "image_url": "https://d3tyjtqxpxwenc.cloudfront.net/kVgp1B/1_19_KEYART_Faith_Release_1920_eba4f3cfb9.png",
+     "omeda": null,
+     "classes": [],
+     "roles_order": [
+      "support"
+     ],
+     "statz_roles": [],
+     "tier_roles": [],
+     "roles": {
+      "support": {
+       "status": "unavailable",
+       "error": "New hero: no collected role sample yet. Official kit only; Statz and Pred.gg do not list Faith yet."
+      }
+     },
+     "role_evidence": {
+      "support": "Official hero gallery: Support. No statistical role sample."
+     },
+     "abilities": [
+      {
+       "key": "Passive",
+       "display_name": "Providence",
+       "menu_description": "While airborne, Faith can jump again to twirl upwards 800u in her current movement direction.\nAdditionally, if Faith damages an Enemy Hero, there is a chance that a Heavenly Shard appears near the target towards Faith, lasting for 12s:\n- Basic Attack Damage: 12%.\n- Ability Damage: 30% (once per ability). \n- Libellus Damage [Augment]: 5%.\nKilling Minions or Monsters also has a 20% chance to drop Heavenly Shards.\nHeavenly Shards can be picked up by walking over them, granting Faith 30% decaying Movement Speed and 4% Max Mana Regen for 2s.",
+       "game_description": "While airborne, Faith can jump again to twirl upwards 800u in her current movement direction.\nAdditionally, if Faith damages an Enemy Hero, there is a chance that a Heavenly Shard appears near the target towards Faith, lasting for 12s:\n- Basic Attack Damage: 12%.\n- Ability Damage: 30% (once per ability). \n- Libellus Damage [Augment]: 5%.\nKilling Minions or Monsters also has a 20% chance to drop Heavenly Shards.\nHeavenly Shards can be picked up by walking over them, granting Faith 30% decaying Movement Speed and 4% Max Mana Regen for 2s.",
+       "text": "While airborne, Faith can jump again to twirl upwards 800u in her current movement direction.\nAdditionally, if Faith damages an Enemy Hero, there is a chance that a Heavenly Shard appears near the target towards Faith, lasting for 12s:\n- Basic Attack Damage: 12%.\n- Ability Damage: 30% (once per ability). \n- Libellus Damage [Augment]: 5%.\nKilling Minions or Monsters also has a 20% chance to drop Heavenly Shards.\nHeavenly Shards can be picked up by walking over them, granting Faith 30% decaying Movement Speed and 4% Max Mana Regen for 2s.",
+       "game_text": "While airborne, Faith can jump again to twirl upwards 800u in her current movement direction.\nAdditionally, if Faith damages an Enemy Hero, there is a chance that a Heavenly Shard appears near the target towards Faith, lasting for 12s:\n- Basic Attack Damage: 12%.\n- Ability Damage: 30% (once per ability). \n- Libellus Damage [Augment]: 5%.\nKilling Minions or Monsters also has a 20% chance to drop Heavenly Shards.\nHeavenly Shards can be picked up by walking over them, granting Faith 30% decaying Movement Speed and 4% Max Mana Regen for 2s.",
+       "image": null,
+       "cooldown": [
+        22,
+        17,
+        12,
+        7
+       ],
+       "cost": [],
+       "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+       "source_patch": "1.19"
+      },
+      {
+       "key": "LMB",
+       "display_name": "Illumere",
+       "menu_description": "Type: Ranged\nRange: 1500u\nRanged Basic Attack dealing 52 (+55% Bonus Physical Power) Physical Damage.",
+       "game_description": "Type: Ranged\nRange: 1500u\nRanged Basic Attack dealing 52 (+55% Bonus Physical Power) Physical Damage.",
+       "text": "Type: Ranged\nRange: 1500u\nRanged Basic Attack dealing 52 (+55% Bonus Physical Power) Physical Damage.",
+       "game_text": "Type: Ranged\nRange: 1500u\nRanged Basic Attack dealing 52 (+55% Bonus Physical Power) Physical Damage.",
+       "image": null,
+       "cooldown": [],
+       "cost": [],
+       "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+       "source_patch": "1.19"
+      },
+      {
+       "key": "Q",
+       "display_name": "Binding Verse",
+       "menu_description": "Faith releases a radiant sigil of binding energy 1800u forward that pierces Enemies, dealing 80/115/150/185/220 (+60% Magical Power) Magical Damage and Rooting Enemies hit for 1.45/1.5/1.55/1.6/1.65s.",
+       "game_description": "Faith releases a radiant sigil of binding energy 1800u forward that pierces Enemies, dealing 80/115/150/185/220 (+60% Magical Power) Magical Damage and Rooting Enemies hit for 1.45/1.5/1.55/1.6/1.65s.",
+       "text": "Faith releases a radiant sigil of binding energy 1800u forward that pierces Enemies, dealing 80/115/150/185/220 (+60% Magical Power) Magical Damage and Rooting Enemies hit for 1.45/1.5/1.55/1.6/1.65s.",
+       "game_text": "Faith releases a radiant sigil of binding energy 1800u forward that pierces Enemies, dealing 80/115/150/185/220 (+60% Magical Power) Magical Damage and Rooting Enemies hit for 1.45/1.5/1.55/1.6/1.65s.",
+       "image": null,
+       "cooldown": [
+        13,
+        12.5,
+        12,
+        11.5,
+        11
+       ],
+       "cost": [
+        60
+       ],
+       "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+       "source_patch": "1.19"
+      },
+      {
+       "key": "E",
+       "display_name": "Kindred Light",
+       "menu_description": "Cost: 50 Mana (+8/9/10/11/12% Max Mana)\nFaith can target an Ally Hero within 1050u to channel healing light into them, restoring 42/66.5/91/115.5/140 (+35% Magical Power) Health over 1.4s.\nAfter the channel, the Ally is blessed again, restoring 35/60/85/110/135 (+35% Magical Power) Health instantly, and granting both of them 40% decaying Movement Speed for 1.5s.",
+       "game_description": "Cost: 50 Mana (+8/9/10/11/12% Max Mana)\nFaith can target an Ally Hero within 1050u to channel healing light into them, restoring 42/66.5/91/115.5/140 (+35% Magical Power) Health over 1.4s.\nAfter the channel, the Ally is blessed again, restoring 35/60/85/110/135 (+35% Magical Power) Health instantly, and granting both of them 40% decaying Movement Speed for 1.5s.",
+       "text": "Cost: 50 Mana (+8/9/10/11/12% Max Mana)\nFaith can target an Ally Hero within 1050u to channel healing light into them, restoring 42/66.5/91/115.5/140 (+35% Magical Power) Health over 1.4s.\nAfter the channel, the Ally is blessed again, restoring 35/60/85/110/135 (+35% Magical Power) Health instantly, and granting both of them 40% decaying Movement Speed for 1.5s.",
+       "game_text": "Cost: 50 Mana (+8/9/10/11/12% Max Mana)\nFaith can target an Ally Hero within 1050u to channel healing light into them, restoring 42/66.5/91/115.5/140 (+35% Magical Power) Health over 1.4s.\nAfter the channel, the Ally is blessed again, restoring 35/60/85/110/135 (+35% Magical Power) Health instantly, and granting both of them 40% decaying Movement Speed for 1.5s.",
+       "image": null,
+       "cooldown": [
+        12,
+        11,
+        10,
+        9,
+        8
+       ],
+       "cost": [],
+       "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+       "source_patch": "1.19"
+      },
+      {
+       "key": "RMB",
+       "display_name": "Sacred Tome",
+       "menu_description": "Faith lobs a holy tome that bounces off walls, dealing 55/80/105/130/155 (+35% Magical Power) Magical Damage in a 200u radius, Slowing Enemies hit by 35/37.5/40/42.5/45% for 1.5s and reducing their Damage Dealt by 6/7/8/9/10% for 1.75s.\nThe tome then expands over 2.5s, up to a 350u Radius, dealing 10/15/20/25/30 (+5% Magical Power) Magical Damage every 0.5s. Enemies hit are Slowed and have their Damage Dealt reduced again for another 1s.",
+       "game_description": "Faith lobs a holy tome that bounces off walls, dealing 55/80/105/130/155 (+35% Magical Power) Magical Damage in a 200u radius, Slowing Enemies hit by 35/37.5/40/42.5/45% for 1.5s and reducing their Damage Dealt by 6/7/8/9/10% for 1.75s.\nThe tome then expands over 2.5s, up to a 350u Radius, dealing 10/15/20/25/30 (+5% Magical Power) Magical Damage every 0.5s. Enemies hit are Slowed and have their Damage Dealt reduced again for another 1s.",
+       "text": "Faith lobs a holy tome that bounces off walls, dealing 55/80/105/130/155 (+35% Magical Power) Magical Damage in a 200u radius, Slowing Enemies hit by 35/37.5/40/42.5/45% for 1.5s and reducing their Damage Dealt by 6/7/8/9/10% for 1.75s.\nThe tome then expands over 2.5s, up to a 350u Radius, dealing 10/15/20/25/30 (+5% Magical Power) Magical Damage every 0.5s. Enemies hit are Slowed and have their Damage Dealt reduced again for another 1s.",
+       "game_text": "Faith lobs a holy tome that bounces off walls, dealing 55/80/105/130/155 (+35% Magical Power) Magical Damage in a 200u radius, Slowing Enemies hit by 35/37.5/40/42.5/45% for 1.5s and reducing their Damage Dealt by 6/7/8/9/10% for 1.75s.\nThe tome then expands over 2.5s, up to a 350u Radius, dealing 10/15/20/25/30 (+5% Magical Power) Magical Damage every 0.5s. Enemies hit are Slowed and have their Damage Dealt reduced again for another 1s.",
+       "image": null,
+       "cooldown": [
+        12,
+        11,
+        10,
+        9,
+        8
+       ],
+       "cost": [
+        60,
+        65,
+        70,
+        75,
+        80
+       ],
+       "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+       "source_patch": "1.19"
+      },
+      {
+       "key": "R",
+       "display_name": "Benediction",
+       "menu_description": "Faith unleashes a shockwave in a 650u Radius, dealing 100/200/300 (+50% Magical Power) Magical Damage, Knocking Back Enemies and Stunning them for 0.6s. The shockwave also restores 125/250/375 (+65% Magical Power) Health to Faith and her Allies.\nAfterwards, a heavenly aura is projected for 5.5s, Healing Faith and her Allies within 1200u for a total of 440/704/968 (+110% Magical Power) Health over the duration. Faith also gains 20/28/36% Movement Speed while the aura is active.",
+       "game_description": "Faith unleashes a shockwave in a 650u Radius, dealing 100/200/300 (+50% Magical Power) Magical Damage, Knocking Back Enemies and Stunning them for 0.6s. The shockwave also restores 125/250/375 (+65% Magical Power) Health to Faith and her Allies.\nAfterwards, a heavenly aura is projected for 5.5s, Healing Faith and her Allies within 1200u for a total of 440/704/968 (+110% Magical Power) Health over the duration. Faith also gains 20/28/36% Movement Speed while the aura is active.",
+       "text": "Faith unleashes a shockwave in a 650u Radius, dealing 100/200/300 (+50% Magical Power) Magical Damage, Knocking Back Enemies and Stunning them for 0.6s. The shockwave also restores 125/250/375 (+65% Magical Power) Health to Faith and her Allies.\nAfterwards, a heavenly aura is projected for 5.5s, Healing Faith and her Allies within 1200u for a total of 440/704/968 (+110% Magical Power) Health over the duration. Faith also gains 20/28/36% Movement Speed while the aura is active.",
+       "game_text": "Faith unleashes a shockwave in a 650u Radius, dealing 100/200/300 (+50% Magical Power) Magical Damage, Knocking Back Enemies and Stunning them for 0.6s. The shockwave also restores 125/250/375 (+65% Magical Power) Health to Faith and her Allies.\nAfterwards, a heavenly aura is projected for 5.5s, Healing Faith and her Allies within 1200u for a total of 440/704/968 (+110% Magical Power) Health over the duration. Faith also gains 20/28/36% Movement Speed while the aura is active.",
+       "image": null,
+       "cooldown": [
+        135,
+        125,
+        115
+       ],
+       "cost": [
+        100,
+        125,
+        150
+       ],
+       "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+       "source_patch": "1.19"
+      }
+     ],
+     "official_kit": {
+      "patch": "1.19",
+      "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+      "fetched_at": "2026-12-18T15:12:11+00:00",
+      "fingerprint": "8dcd7e6839fbc8602d0b40ee37a2b7a476348ee90e8d51eea38c84a81c6a7410",
+      "identity_source": "https://www.predecessorgame.com/en-US/heroes/faith",
+      "identity_fetched_at": "2026-12-18T21:42:51+00:00",
+      "identity_sha256": "72ed8e1300f81e9047b0d0374b852dd00790b0674a28e762558813dfd06554cc",
+      "base_stats": [
+       "Health: 655 (+123 per Level)",
+       "Health Regen: 1.5 (+0.15 per Level)",
+       "Mana: 400 (+40 per Level)",
+       "Mana Regen: 1.75 (+0.1 per Level)",
+       "Attack Speed: 130 (+1.4 per Level)",
+       "Physical Armor: 24 (+5.15 per Level)",
+       "Magical Armor: 29 (+1.15 per Level)",
+       "Physical Power: 52 (+4.2 per Level)",
+       "Movement Speed: 670",
+       "BAT: 1.45"
+      ]
+     },
+     "partners_listed": 0
+    }
+   },
+   "perks": {
+    "libellus": {
+     "name": "Libellus",
+     "display_name": "Libellus",
+     "hero": "Faith",
+     "slot": "HERO_SPECIFIC_1",
+     "description": "Casting an Ability grants Faith a Small Tome for 5s (Max: 2). Basic Attacking an Enemy causes the Small Tome to fly at the Target, dealing 8 (+4 per Level)(+20% Magical Power) Magical Damage. Small Tome hits against Enemy Heroes also reduce Faith's Current Basic Ability Cooldowns by 1s.",
+     "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+     "source_patch": "1.19",
+     "fetched_at": "2026-12-18T15:12:11+00:00",
+     "image_url": null,
+     "relevant_ability": "Illumere [Basic Attack]",
+     "augment_type": "Poke"
+    },
+    "book-buddy": {
+     "name": "Book Buddy",
+     "display_name": "Book Buddy",
+     "hero": "Faith",
+     "slot": "HERO_SPECIFIC_1",
+     "description": "Sacred Tomes that don't hit a target remain in the world for 6/7/8/10/15s. They reveal and chase Enemies that enter their range (300u radius), expanding on contact, or after 2.5s of chasing them.",
+     "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+     "source_patch": "1.19",
+     "fetched_at": "2026-12-18T15:12:11+00:00",
+     "image_url": null,
+     "relevant_ability": "Sacred Tome [Alternate]",
+     "augment_type": "Enhanced Ability"
+    },
+    "soul-shards": {
+     "name": "Soul Shards",
+     "display_name": "Soul Shards",
+     "hero": "Faith",
+     "slot": "HERO_SPECIFIC_1",
+     "description": "For every 5 Heavenly Shards picked up, Faith permanently gains +2% Heal & Shield Power.",
+     "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+     "source_patch": "1.19",
+     "fetched_at": "2026-12-18T15:12:11+00:00",
+     "image_url": null,
+     "relevant_ability": "Providence [Passive]",
+     "augment_type": "Scaling"
+    }
+   },
+   "items": {
+    "helix-treads": {
+     "name": "Helix Treads",
+     "total_price": 2900,
+     "stats": {
+      "Physical power": "45.0",
+      "Physical penetration": "10.0",
+      "Ability haste": "15.0"
+     },
+     "effects": [
+      {
+       "name": "Echostep",
+       "active": false,
+       "cooldown": 15.0,
+       "condition": "",
+       "text": "Upon Dashing, Leaping or Teleporting with a Basic Ability, refund 60% of its Cooldown and gain 8 Physical Penetration for 5s - 15s CD."
+      }
+     ],
+     "source": "Official 1.19 patch notes (new item)",
+     "image": null,
+     "image_url": null,
+     "completed_item": false,
+     "official_item": {
+      "patch": "1.19",
+      "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+      "fetched_at": "2026-12-18T15:12:11+00:00",
+      "recipe": [
+       "Honed Kris",
+       "Temporal Ripper"
+      ]
+     }
+    },
+    "voidbinder": {
+     "name": "Voidbinder",
+     "total_price": 3000,
+     "stats": {
+      "Magical power": "70.0",
+      "Mana": "400.0",
+      "Ability haste": "15.0"
+     },
+     "effects": [
+      {
+       "name": "Voidfire",
+       "active": false,
+       "cooldown": null,
+       "condition": "",
+       "text": "Hero Ability and Passive Damage burn the target, dealing 30 (+6% Magical Power) Magical Damage over 3s. Deals 65% more Damage to Monsters."
+      },
+      {
+       "name": "Darkened Decay",
+       "active": false,
+       "cooldown": null,
+       "condition": "",
+       "text": "Voidfire’s Damage is increased by 0-100% against Heroes, based on their Missing Health."
+      }
+     ],
+     "source": "Official 1.19 patch notes (new item)",
+     "image": null,
+     "image_url": null,
+     "completed_item": false,
+     "official_item": {
+      "patch": "1.19",
+      "source": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+      "fetched_at": "2026-12-18T15:12:11+00:00",
+      "recipe": [
+       "Dusk Stave",
+       "Stigmata",
+       "Pendant"
+      ]
+     }
+    }
+   }
+  }
+ ]
+}
