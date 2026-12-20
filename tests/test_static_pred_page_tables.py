@@ -315,6 +315,106 @@ class AttachTests(unittest.TestCase):
                 self.assertTrue(sp.pred_retryable({'errors': [e for e in errors if e['source'].endswith('carry')]}))
                 self.assertFalse(sp.pred_retryable({'errors': errors}))
 
+    # VERIFY-3 of PR #261: end-to-end, offline. Each failure is raised by a mocked urllib.request.urlopen inside the real
+    # http_get (or, for a pause or a stop, raised as PredPages raises it), attached by attach_pred_page_statistics and
+    # judged by static_publish.pred_retryable on the whole attempt.
+    MARK = 'SECRET-PAGE-TEXT'
+
+    @classmethod
+    def http_failure(cls, raised):
+        """The exception http_get raises when urlopen raises `raised`."""
+        from unittest import mock
+        with mock.patch('urllib.request.urlopen', side_effect=raised):
+            try: pm.http_get('https://pred.gg/heroes?role=X')
+            except Exception as e: return e
+        raise AssertionError('http_get returned')
+
+    @classmethod
+    def http_error(cls, code, body=None):
+        import io, urllib.error
+        return urllib.error.HTTPError('https://pred.gg/heroes', code, 'Reason ' + cls.MARK, {}, io.BytesIO((body or cls.MARK).encode()))
+
+    def attempt_with(self, failures):
+        """Attach with failures = {role: exception}; every other role gets a good table. Returns (bundle, attempt,
+        roles requested)."""
+        import static_publish as sp
+        asked = []
+        def tables(role):
+            asked.append(role)
+            return failures[role] if role in failures else table(role, copy.deepcopy(ROWS))
+        b = failed_bundle()
+        pm.attach_pred_page_statistics(b, pages=pages_for(tables))
+        text = repr(b)
+        for raw in (self.MARK, 'bytes read', 'more expected', 'Connection reset by peer', 'semaphore', 'Remote end closed'):
+            self.assertNotIn(raw, text, 'no raw exception detail anywhere in the bundle (global and role errors)')
+        errors = [e for e in b['errors'] if e['source'].startswith('Pred.gg page table')]
+        return b, sp.pred_retryable({'errors': errors}), asked
+
+    def transients(self):
+        import http.client, urllib.error
+        localized = OSError('Le d\u00e9lai de temporisation du s\u00e9maphore a expir\u00e9 ' + self.MARK); localized.winerror = 121
+        cases = {
+            'HTTP 502': self.http_error(502), 'HTTP 503': self.http_error(503),
+            'read timed out': OSError('read timed out ' + self.MARK),
+            'Windows error 121': OSError(121, 'The semaphore timeout period has expired ' + self.MARK),
+            'Windows error 121, localized': localized,
+            'connection reset': ConnectionResetError(104, 'Connection reset by peer ' + self.MARK),
+            'remote disconnected': http.client.RemoteDisconnected('Remote end closed connection ' + self.MARK),
+            'URLError around an IncompleteRead of 403 bytes': urllib.error.URLError(http.client.IncompleteRead(b'x' * 403, 5)),
+        }
+        # Byte counts that happen to equal an access status are transport details, never a denial.
+        for n in (400, 401, 403, 429, 430):
+            cases['IncompleteRead, %d bytes read' % n] = http.client.IncompleteRead(b'x' * n, 5)
+        for n in (401, 403, 429):
+            cases['IncompleteRead, %d bytes still expected' % n] = http.client.IncompleteRead(b'x' * 5, n)
+        return {label: self.http_failure(raised) for label, raised in cases.items()}
+
+    def test_transport_failures_retry_including_byte_counts_that_look_like_statuses(self):
+        for label, error in self.transients().items():
+            with self.subTest(label):
+                _, retry, _ = self.attempt_with({'carry': error})
+                self.assertTrue(retry, label + ' alone schedules the same-day retry')
+
+    def test_client_errors_and_statuses_named_only_in_text_never_retry(self):
+        cases = {'HTTP 404': self.http_failure(self.http_error(404)), 'HTTP 400': self.http_failure(self.http_error(400)),
+                 'HTTP 410': self.http_failure(self.http_error(410)),
+                 'HTTP 400 whose body names a 503': self.http_failure(self.http_error(400, 'Upstream said HTTP 503 for https://pred.gg/ ' + self.MARK)),
+                 'ValueError naming a 503': self.http_failure(ValueError('HTTP 503 for https://pred.gg/heroes ' + self.MARK)),
+                 'page text naming a 503': ValueError('HTTP 503 for https://pred.gg/heroes ' + self.MARK)}
+        for label, error in cases.items():
+            with self.subTest(label):
+                _, retry, _ = self.attempt_with({'carry': error})
+                self.assertFalse(retry, label)
+
+    def test_a_real_stop_vetoes_a_transient_anywhere_in_the_attempt(self):
+        stops = {'HTTP 401': self.http_failure(self.http_error(401)),
+                 'HTTP 403': self.http_failure(self.http_error(403)),
+                 'HTTP 429': self.http_failure(self.http_error(429)),
+                 'SourceBlocked': pm.SourceBlocked('Pred.gg stopped after HTTP 403/429; no further requests'),
+                 'collection paused': pm.FetchError('Pred.gg collection paused: ' + self.MARK + ' No request was sent.'),
+                 'access denied': self.http_failure(ConnectionError('access denied ' + self.MARK))}
+        transients = self.transients()
+        for t_label in ('HTTP 503', 'read timed out', 'IncompleteRead, 403 bytes read', 'connection reset'):
+            with self.subTest(alone=t_label):   # each transient retries on its own
+                _, retry, _ = self.attempt_with({'jungle': transients[t_label]})
+                self.assertTrue(retry, t_label)
+        for t_label in ('HTTP 503', 'read timed out', 'IncompleteRead, 403 bytes read', 'connection reset'):
+            transient = transients[t_label]
+            for s_label, stop in stops.items():
+                early_exit = isinstance(stop, pm.SourceBlocked)
+                # jungle is read before support: the transient first, then the stop; and the stop first, then the transient.
+                for transient_role, stop_role in (('jungle', 'support'), ('support', 'jungle')):
+                    with self.subTest(transient=t_label, stop=s_label, transient_role=transient_role):
+                        b, retry, asked = self.attempt_with({transient_role: transient, stop_role: stop})
+                        self.assertFalse(retry, 'the stop wins')
+                        sources = {e['source'] for e in b['errors'] if e['severity'] == 'error'}
+                        self.assertIn('Pred.gg page table ' + stop_role, sources)
+                        if early_exit and stop_role == 'jungle':
+                            # SourceBlocked ends the reader: nothing after it is requested.
+                            self.assertNotIn('support', asked)
+                        else:
+                            self.assertIn('Pred.gg page table ' + transient_role, sources, 'both errors are in the attempt')
+
     def test_each_published_category_carries_only_its_own_retry_word(self):
         import static_publish as sp
         transient, stopping = {'timeout', 'connection'}, {'blocked', 'refused', 'paused'}

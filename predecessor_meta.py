@@ -198,9 +198,11 @@ class SourceBlocked(FetchError):
 
 # What a same-day Pred.gg retry must never follow (an access answer, a pause or a stop) and what another collection can
 # fix (a dropped or timed-out connection, or a server error). static_publish.pred_retryable reads published error details
-# with PRED_STOP and PRED_TRANSIENT; pred_page_failure applies PRED_STOP and PRED_NETWORK to trusted local exception text
-# to choose a fixed category, and reads an HTTP status only from a number, never from text (2.53.3; PR #261).
-PRED_STOP = re.compile(r'\b(?:401|403|429)\b|blocked|rate.limit|paused|stopped|access', re.I)
+# with PRED_STOP and PRED_TRANSIENT. pred_page_failure reads an HTTP status only from a number (pred_page_status), and
+# applies PRED_STOP_WORDS and PRED_NETWORK to trusted local exception text to choose a fixed category: a bare number in
+# that text is a transport detail such as IncompleteRead's byte counts, never a status (2.53.3; PR #261).
+PRED_STOP_WORDS = re.compile(r'blocked|rate.limit|paused|stopped|access', re.I)
+PRED_STOP = re.compile(r'\b(?:401|403|429)\b|' + PRED_STOP_WORDS.pattern, re.I)
 PRED_NETWORK = re.compile(r'URLError|SSL|EOF|timed out|[Tt]imeout|Connection\w*Error|RemoteDisconnected|IncompleteRead|temporar', re.I)
 PRED_TRANSIENT = re.compile(r'HTTP 5\d\d\b|' + PRED_NETWORK.pattern, re.I)
 # Windows socket errors for a timed-out request: 121 (the semaphore timeout period has expired) and 10060 (WSAETIMEDOUT).
@@ -3389,8 +3391,9 @@ def pred_page_category(error, status=None):
     """The fixed category of a page-table failure, from trusted local information only: the exception's class, its
     numeric status, the category http_get recorded from the exception it caught, and the text of a local exception
     (http_get's "<Type>: <message> (for <url>)" without the URL, or an OSError raised on this machine). The text of any
-    other exception, which may quote the page, is never read. An access answer wins over a network signal, as it does
-    in pred_retryable."""
+    other exception, which may quote the page, is never read. A real HTTP status comes only from pred_page_status, so a
+    number in local text ("IncompleteRead(403 bytes read, 5 more expected)") is never read as 401/403/429; an access
+    answer in words still wins over a network signal, as it does in pred_retryable (VERIFY-3 of PR #261)."""
     if isinstance(error, SourceBlocked): return 'blocked'
     fetch = isinstance(error, FetchError)
     failed = 'fetch' if fetch else 'read'
@@ -3399,7 +3402,7 @@ def pred_page_category(error, status=None):
     if status: return 'refused' if status in (401, 403, 429) else failed
     if not (fetch or isinstance(error, OSError)): return 'read'
     local = re.sub(r' \(for https?://\S*\)$', '', text)
-    if PRED_STOP.search(local): return 'refused'
+    if PRED_STOP_WORDS.search(local): return 'refused'
     category = getattr(error, 'category', None) if fetch else fetch_failure_category(error)
     if category in ('timeout', 'connection'): return category
     if re.search(r'timed out|timeout', local, re.I): return 'timeout'

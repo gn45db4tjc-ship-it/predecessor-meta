@@ -5,7 +5,7 @@ render_site never removed a checksum-named file, so about 39,000 superseded file
 render_site now removes a file the new manifest does not name once it is more than BUNDLE_KEEP_DAYS old. A
 named file, a recent one, a file with any name render_site does not write, a symlink and a directory are never
 removed, and a file that cannot be inspected or removed is skipped without stopping the others (PR #261 verify 2)."""
-import copy, os, tempfile, time, unittest
+import copy, hashlib, os, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -183,27 +183,52 @@ class PreviewRetention(unittest.TestCase):
             found.add('full' if stem == '' else 'hero' if stem and stem.startswith('hero-') else stem)
         self.assertEqual(found, kinds, 'a real render writes every category of file')
 
+    # Name shapes, each with {sha} for a 64-hex digest. ELIGIBLE are names render_site writes; KEPT are not.
+    ELIGIBLE = ['%s-{sha}.json' % rank for rank in s.base.BRACKETS] + \
+               ['silver-%s-{sha}.json' % part for part in ('core',) + s.projection.PARTS] + \
+               ['paragon-hero-the-fey-{sha}.json', 'bronze-hero-iggy-scorch-{sha}.json', 'master-hero-kaelen-{sha}.json']
+    KEPT = ['notes-{sha}.json',                                         # an unrelated name in the checksum shape
+            'gold---{sha}.json',                                        # an empty part
+            'tin-{sha}.json', 'Gold-{sha}.json', 'grandmaster-core-{sha}.json',   # unsupported ranks
+            'gold-misc-{sha}.json', 'gold-cores-{sha}.json', 'gold-hero-{sha}.json',  # malformed parts
+            'gold-hero-The_Fey-{sha}.json', 'gold-hero-the fey-{sha}.json', 'gold-hero-the.fey-{sha}.json',  # malformed hero names
+            'gold-{short}.json', 'gold-{sha}0.json', 'gold-core-{upper}.json',  # wrong checksums
+            'gold-{sha}.json.gz', 'gold-{sha}.js', 'gold-{sha}.JSON', 'gold-{sha}',  # wrong extensions
+            'notes.json', 'README.txt', '.gitkeep']
+
+    @staticmethod
+    def fill(shape, sha):
+        return shape.format(sha=sha, short=sha[:-1], upper=sha.upper())
+
+    def test_the_name_rule_rejects_case_only_and_malformed_variants(self):
+        # Parser only, no files: the same digest throughout, so case-only variants (Gold-, .JSON, an upper-case digest)
+        # differ from an eligible name by case alone and must still be rejected.
+        sha = 'ab' * 32
+        for shape in self.ELIGIBLE: self.assertTrue(s.is_bundle_name(self.fill(shape, sha)), shape)
+        for shape in self.KEPT: self.assertFalse(s.is_bundle_name(self.fill(shape, sha)), shape)
+
     def test_only_names_render_site_writes_are_ever_removed(self):
         manifest = self.render()
-        sha = 'ab' * 32
-        eligible = ['%s-%s.json' % (rank, sha) for rank in s.base.BRACKETS] + \
-                   ['silver-%s-%s.json' % (part, sha) for part in ('core',) + s.projection.PARTS] + \
-                   ['paragon-hero-the-fey-%s.json' % sha, 'bronze-hero-iggy-scorch-%s.json' % sha, 'master-hero-kaelen-%s.json' % sha]
-        kept = ['notes-%s.json' % sha,                      # an unrelated name in the checksum shape
-                'gold---%s.json' % sha,                     # an empty part
-                'tin-%s.json' % sha, 'Gold-%s.json' % sha, 'grandmaster-core-%s.json' % sha,    # unsupported ranks
-                'gold-misc-%s.json' % sha, 'gold-cores-%s.json' % sha, 'gold-hero-%s.json' % sha,  # malformed parts
-                'gold-hero-The_Fey-%s.json' % sha, 'gold-hero-the fey-%s.json' % sha, 'gold-hero-the.fey-%s.json' % sha,  # malformed hero names
-                'gold-%s.json' % sha[:-1], 'gold-%s0.json' % sha, 'gold-core-%s.json' % sha.upper(),  # wrong checksums
-                'gold-%s.json.gz' % sha, 'gold-%s.js' % sha, 'gold-%s.JSON' % sha, 'gold-%s' % sha,  # wrong extensions
-                'notes.json', 'README.txt', '.gitkeep']
+        # On disk every file gets its own digest: on a case-insensitive file system (Windows, macOS) gold-<sha>.json,
+        # Gold-<sha>.json and gold-<sha>.JSON with one digest are the same file (VERIFY-3 on the owner PC).
+        digest = lambda i: hashlib.sha256(b'preview-retention-fixture-%d' % i).hexdigest()
+        eligible = [self.fill(shape, digest(i)) for i, shape in enumerate(self.ELIGIBLE)]
+        kept = [self.fill(shape, digest(100 + i)) for i, shape in enumerate(self.KEPT)]
         for name in eligible: self.assertTrue(s.is_bundle_name(name), name)
         for name in kept: self.assertFalse(s.is_bundle_name(name), name)
-        paths = {name: self.plant(name, 30) for name in eligible + kept}
+        folder = self.out / 'bundles'
+        before = {p.name.casefold() for p in folder.iterdir()}
+        planted = eligible + kept
+        self.assertEqual(len({n.casefold() for n in planted}), len(planted), 'fixture names are distinct under casefold')
+        self.assertFalse(before & {n.casefold() for n in planted}, 'and distinct from what the render wrote')
+        paths = {name: self.plant(name, 30) for name in planted}
+        self.assertEqual(len(list(folder.iterdir())), len(before) + len(planted), 'every planted file exists as its own entry')
         result = s.prune_bundles(self.out, manifest)
         self.assertEqual(result['removed'], len(eligible))
+        self.assertEqual(result['bytes'], 2 * len(eligible))
         for name in eligible: self.assertFalse(paths[name].exists(), name + ' is a superseded generated file')
         for name in kept: self.assertTrue(paths[name].exists(), name + ' is not a name render_site writes')
+        self.assertEqual(len(list(folder.iterdir())), len(before) + len(kept))
 
     def inaccessible(self, **behaviours):
         """Plant one old blocked file and three old eligible ones of distinct sizes, list the blocked one first, and
