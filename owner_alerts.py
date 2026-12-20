@@ -12,37 +12,90 @@ EVIDENCE = re.compile(
     r'https://github\.com/gn45db4tjc-ship-it/predecessor-meta/'
     r'(?:actions/runs/[0-9]+(?:/(?:job|attempts)/[0-9]+)?|issues/[0-9]+)/?(?:[?#]\S*)?'
 )
+RECIPIENT = re.compile(r'[A-Za-z0-9_+-]+(?:\.[A-Za-z0-9_+-]+)*@example\.invalid')
 
 
-def _records(value):
-    """Keep usable records and flag malformed containers, including empty lists."""
-    if not isinstance(value, dict):
-        return {}, False
-    records = {key: row for key, row in value.items() if isinstance(row, dict)}
-    return records, len(records) == len(value)
+def _one_line(text):
+    return re.sub(r'[\s\x00-\x1f\x7f-\x9f]+', ' ', text).strip()
+
+
+def _valid_id(value):
+    return isinstance(value, str) and bool(re.fullmatch(r'[^\s\x00-\x1f\x7f-\x9f]+', value))
+
+
+def _saved_ids(value):
+    if not isinstance(value, list):
+        return set(), False
+    ids = [pid for pid in value if _valid_id(pid)]
+    return set(ids), len(ids) == len(value)
+
+
+def _timestamp(value):
+    try:
+        return utc(value)
+    except OverflowError:
+        # Converting a boundary date and offset to UTC can overflow.
+        return None
 
 
 def _checked_manifest(manifest):
-    """Validate shared inputs before both the watchdog and the email read them."""
+    """Give the watchdog and renderer the same usable records, without editing the snapshot."""
     if not isinstance(manifest, dict):
         return {}, False
+    valid = True
+
+    def record(value):
+        nonlocal valid
+        if isinstance(value, dict):
+            return value.copy()
+        valid = False
+        return {}
+
     m = manifest.copy()
-    m['cohorts'], valid = _records(m.get('cohorts'))
-    for field in ('required_retry', 'source_pauses'):
-        if field in m and not isinstance(m[field], dict):
-            m[field] = {}
+    for field in ('app', 'patch_check', 'local_collector', 'required_retry', 'source_pauses'):
+        # The publisher uses null when the local collector has never checked in.
+        if field == 'local_collector' and m.get(field) is None:
+            continue
+        m[field] = record(m.get(field, {}))
+
+    m['cohorts'] = record(m.get('cohorts'))
+    for rank, raw in m['cohorts'].items():
+        cohort = record(raw)
+        m['cohorts'][rank] = cohort
+        if not isinstance(cohort.get('label', ''), str):
             valid = False
+            cohort.pop('label')
+        for field, parts in (('health', ('core_statistics',)),
+                             ('source_dates', ('statz_hero_pages', 'pred_scoped'))):
+            section = record(cohort.get(field, {}))
+            for part in parts:
+                section[part] = record(section.get(part, {}))
+            cohort[field] = section
+        attempt = record(cohort.get('last_attempt', {}))
+        if not isinstance(attempt.get('errors', []), list):
+            valid = False
+            attempt.pop('errors')
+        cohort['last_attempt'] = attempt
     return m, valid
 
 
 def _review_index(index):
-    """The watchdog uses rechecks or, for older indexes, the latest packet."""
+    """Prefer rechecks, including an empty list. Legacy packets can still show trouble."""
+    if index is None:
+        return None, True
     if not isinstance(index, dict):
-        return None
-    rows = index.get('rechecks', index.get('packets'))
-    if isinstance(rows, list) and all(isinstance(row, dict) for row in rows):
-        return index
-    return None
+        return None, False
+    valid = True
+    for key, date in (('rechecks', 'first_queued_at'), ('packets', 'generated_at')):
+        if key not in index:
+            continue
+        rows = index[key]
+        if isinstance(rows, list):
+            usable = [row for row in rows if isinstance(row, dict) and _timestamp(row.get(date))]
+            if usable or not rows:
+                return {key: usable}, valid and len(usable) == len(rows)
+        valid = False
+    return None, False
 
 
 def _observer_problems(rows):
@@ -52,7 +105,7 @@ def _observer_problems(rows):
     problems, complete = [], True
     for row in rows:
         pid = row.get('id') if isinstance(row, dict) else None
-        if not isinstance(pid, str) or not re.fullmatch(r'\S+', pid):
+        if not _valid_id(pid):
             complete = False
             continue
         summary = row.get('summary')
@@ -60,8 +113,8 @@ def _observer_problems(rows):
             complete = False
             continue
         attempt = row.get('next_attempt')
-        problems.append({'id': pid, 'summary': ' '.join(summary.split()),
-                         'next_attempt': ' '.join(attempt.split()) if isinstance(attempt, str) else None})
+        problems.append({'id': pid, 'summary': _one_line(summary),
+                         'next_attempt': _one_line(attempt) if isinstance(attempt, str) else None})
     return problems, complete
 
 
@@ -91,23 +144,32 @@ def _diagnoses(problems, held):
 
 def _plan_holds(pauses, previous, now, complete):
     """Each source gets a start notice and at most one reminder per continuous hold."""
-    holds = {} if complete else dict(previous)
+    if not isinstance(previous, dict):
+        # Lost history cannot establish that a currently paused source is new.
+        previous = {source: {} for source in pauses}
+        complete = False
+    holds = dict(previous)
     lines = []
     for source, reason in sorted(pauses.items()):
-        saved = previous.get(source, {})
-        started = utc(saved.get('started_at'))
-        if started is None:
+        if source not in previous:
             holds[source] = {'started_at': now.isoformat(), 'reminded': False}
             timing = 'One reminder if the hold lasts more than 7 days.'
-        elif not saved.get('reminded') and now - started > dt.timedelta(days=7):
+        else:
+            saved = previous[source] if isinstance(previous[source], dict) else {}
+            started = _timestamp(saved.get('started_at'))
+            if started is None or started > now or not isinstance(saved.get('reminded'), bool):
+                # An existing hold with unknown timing must never restart its clock.
+                complete = False
+                continue
+            if saved['reminded'] or now - started <= dt.timedelta(days=7):
+                continue
             holds[source] = dict(saved, reminded=True)
             timing = 'Reminder: this hold has lasted more than 7 days.'
-        else:
-            holds[source] = saved
-            continue
         lines.append('Intentional source hold: %s (%s); source recovery is not claimed. %s'
                      % (source, reason, timing))
-    return holds, lines
+    if complete:
+        holds = {source: holds[source] for source in pauses}
+    return holds, lines, complete
 
 
 def plan(snapshot, previous, now):
@@ -118,20 +180,25 @@ def plan(snapshot, previous, now):
     A future sender must commit notice state only after successful delivery.
     A quiet complete check can retire a hold without a notice.
     """
+    if not isinstance(snapshot, dict):
+        snapshot = {}
     manifest = snapshot.get('manifest')
     m, manifest_valid = _checked_manifest(manifest)
     state_valid = previous is None or isinstance(previous, dict)
     state = dict(previous or {}) if state_valid else {}
-    saved, holds_valid = _records(state.get('holds', {}))
-    old = set(state.get('active') or [])
+    old, active_valid = _saved_ids(state.get('active', []))
+    old_multiple, multiple_valid = _saved_ids(state.get('multiple', []))
     # Only an explicit empty list says the observer checked and found no problems.
     observed, observer_valid = _observer_problems(snapshot.get('observer_problems'))
-    review = _review_index(snapshot.get('review_index'))
+    review, review_valid = _review_index(snapshot.get('review_index'))
     queue_checked = 'queue-overdue' not in old or review is not None
+    references = snapshot.get('references', [])
     complete = (snapshot.get('coverage_complete') is True and manifest_valid and state_valid
-                and observer_valid and holds_valid and queue_checked)
+                and active_valid and multiple_valid and old_multiple <= old
+                and observer_valid and review_valid and queue_checked and isinstance(references, list))
 
-    holds, hold_lines = _plan_holds(m.get('source_pauses', {}), saved, now, complete)
+    holds, hold_lines, complete = _plan_holds(
+        m.get('source_pauses', {}), state.get('holds', {}), now, complete)
     if holds or 'holds' in state:
         state['holds'] = holds
 
@@ -142,19 +209,20 @@ def plan(snapshot, previous, now):
     active = set(current) | (old if not complete else set())
     # A second diagnosis may arrive after the first notice. Tracking only the IDs
     # avoids fresh notices when the age in a summary changes.
-    old_multiple = set(state.get('multiple') or []) - held
+    old_multiple &= old
     multiple = {pid for pid, entries in current.items() if len(entries) > 1}
     if not complete:
         multiple |= old_multiple
-    last = utc(state.get('notified_at'))
+    last = _timestamp(state.get('notified_at'))
     due = bool(active) and (last is None or now - last >= dt.timedelta(hours=24))
-    report_problems = active != old or multiple != old_multiple or due
+    report_problems = active != old or bool(multiple - old_multiple) or due
+    # Remember the loss of a diagnosis without resetting the reminder clock.
+    state['active'] = sorted(active)
+    state['multiple'] = sorted(multiple)
     if not report_problems and not hold_lines:
         return None, state
 
     lines = ['Private owner email preview; delivery is disabled.']
-    state['active'] = sorted(active)
-    state['multiple'] = sorted(multiple)
     if report_problems:
         state['notified_at'] = now.isoformat()
         if active:
@@ -176,8 +244,8 @@ def plan(snapshot, previous, now):
     if retry.get('pending'):
         lines.append('Temporary retry pending at %s; this is not source recovery.' % when_text(retry.get('next_at')))
     lines.append('A data delay does not establish a site outage; a green run does not establish source recovery.')
-    evidence = [ref for ref in snapshot.get('references') or []
-                if isinstance(ref, str) and EVIDENCE.fullmatch(ref)]
+    evidence = [ref for ref in (references if isinstance(references, list) else [])
+                if isinstance(ref, str) and EVIDENCE.fullmatch(ref) and _one_line(ref) == ref]
     lines.extend('Evidence: ' + ref for ref in evidence)
     if evidence:
         lines.append('Owner action: inspect the linked failing run or issue and preserve source holds and access stops.')
@@ -191,13 +259,14 @@ def plan(snapshot, previous, now):
     else:
         subject = 'reported problems cleared'
     notice = {'channel': 'email', 'delivery_enabled': False,
-              'subject': 'Predecessor: ' + subject, 'body': '\n'.join(lines)}
+              'subject': 'Predecessor: ' + subject, 'body': '\n'.join(_one_line(line) for line in lines)}
     return notice, state
 
 
 def preview(snapshot, previous, now, recipient):
     """Restrict the demonstration to reserved synthetic recipients. No send method."""
-    if not recipient.endswith('@example.invalid') or any(c in recipient for c in '\r\n,; '):
+    if (not isinstance(recipient, str) or len(recipient) > 64 + len('@example.invalid')
+            or not RECIPIENT.fullmatch(recipient)):
         raise ValueError('Use one synthetic @example.invalid recipient; delivery is disabled')
     notice, state = plan(snapshot, previous, now)
     if notice:
