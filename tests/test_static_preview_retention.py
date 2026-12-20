@@ -5,6 +5,7 @@ render_site never removed a checksum-named file, so about 39,000 superseded file
 render_site now removes a file the new manifest does not name once it is BUNDLE_KEEP_DAYS old. A
 named file, a recent one, a file with another name, a symlink and a directory are never removed."""
 import copy, os, tempfile, time, unittest
+from unittest import mock
 from pathlib import Path
 
 import static_publish as s
@@ -107,6 +108,36 @@ class PreviewRetention(unittest.TestCase):
         s.prune_bundles(self.out, manifest)
         self.assertTrue(link.is_symlink(), 'the link stays')
         self.assertTrue(target.exists(), 'and so does what it points to')
+
+    def test_only_supported_ranks_and_published_parts_are_ever_removed(self):
+        # Codex verify of PR #261: a checksum-like name outside the ranks and parts render_site writes stays.
+        manifest = self.render()
+        keep = [self.plant(name + '-' + 'c' * 64 + '.json', 30) for name in ('notes', 'gold--', 'gold-', 'gold-extra', 'gold-hero-', 'gold-hero-Bad')]
+        go = [self.plant(name + '-' + 'e' * 64 + '.json', 30) for name in ('gold', 'paragon-core', 'silver-guide', 'gold-catalog', 'gold-history', 'gold-shared', 'gold-hero-the-fey')]
+        s.prune_bundles(self.out, manifest)
+        for path in keep:
+            self.assertTrue(path.exists(), path.name + ' is not a name render_site writes')
+        for path in go:
+            self.assertFalse(path.exists(), path.name + ' is a superseded file render_site wrote')
+
+    def test_a_file_that_cannot_be_inspected_never_stops_the_rest(self):
+        # Codex verify of PR #261: a permission error on the first look at one file (symlink or file check) must not
+        # end the sweep before a later file.
+        manifest = self.render()
+        for check in ('is_symlink', 'is_file'):
+            with self.subTest(check):
+                stuck = self.plant('gold-' + '1' * 64 + '.json', 30)
+                later = self.plant('gold-' + '2' * 64 + '.json', 30)
+                real = getattr(Path, check)
+                def refuse(path, *a, **k):
+                    if path.name == stuck.name:
+                        raise PermissionError('denied')
+                    return real(path, *a, **k)
+                with mock.patch.object(Path, check, refuse):
+                    s.prune_bundles(self.out, manifest)
+                self.assertTrue(stuck.exists(), 'the file that could not be inspected is left alone')
+                self.assertFalse(later.exists(), 'and the sweep carries on past it')
+                stuck.unlink()
 
     def test_the_name_pattern_matches_what_render_site_writes(self):
         manifest = self.render()

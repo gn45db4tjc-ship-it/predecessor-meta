@@ -193,7 +193,7 @@ class AttachTests(unittest.TestCase):
         details = {e['source']: e['detail'] for e in b['errors']}
         self.assertEqual(details['Pred.gg page table all roles'], 'FetchError (HTTPError): the page could not be fetched (details in the collection log)')
         self.assertEqual(details['Pred.gg page table carry'], 'KeyError: the page could not be read (details in the collection log)')
-        self.assertEqual(details['Pred.gg page table jungle'], 'OSError: HTTP 502: the page could not be read (details in the collection log)')
+        self.assertEqual(details['Pred.gg page table jungle'], 'OSError: HTTP 502: a temporary connection or server error; the page could not be fetched (details in the collection log)')
         self.assertEqual(out['roles']['carry']['error'], details['Pred.gg page table carry'])
         # The reader's own reasons, with only validated values, are still published as written.
         b = failed_bundle()
@@ -221,8 +221,33 @@ class AttachTests(unittest.TestCase):
                       pm.FetchError('HTTP 404 for ' + url)):
             with self.subTest(str(error)[:30]):
                 self.assertFalse(sp.pred_retryable(attempt(error)))
-        self.assertEqual(pm.pred_page_failure(pm.FetchError('HTTP 503 for ' + url)), 'FetchError: HTTP 503: the page could not be fetched (details in the collection log)')
-        self.assertEqual(pm.pred_page_failure(pm.FetchError('body says HTTP 503 for https://x ' + marker)), 'FetchError: the page could not be fetched (details in the collection log)')
+        self.assertEqual(pm.pred_page_failure(pm.FetchError('HTTP 503 for ' + url)), 'FetchError: HTTP 503: a temporary connection or server error; the page could not be fetched (details in the collection log)')
+        self.assertEqual(pm.pred_page_failure(pm.FetchError('HTTP 404 for ' + url)), 'FetchError: HTTP 404: the page could not be fetched (details in the collection log)')
+
+    def test_the_retry_decision_matches_the_unredacted_text(self):
+        # Codex verify of PR #261: pred_retryable must decide on the published (redacted) error exactly as it decided
+        # on the full error text before redaction, a stop first, and the published text never holds the message.
+        import static_publish as sp
+        marker = 'SECRET-PAGE-TEXT'
+        url = 'https://pred.gg/heroes?role=CARRY'
+        cases = [pm.FetchError('HTTP 503 for ' + url), pm.FetchError('HTTP 404 for ' + url),
+                 pm.FetchError('URLError: <urlopen error ' + marker + '> (for ' + url + ')'),
+                 pm.FetchError('OSError: read timed out ' + marker + ' (for ' + url + ')'),
+                 pm.FetchError('OSError: [WinError 121] The semaphore timeout period has expired ' + marker + ' (for ' + url + ')'),
+                 pm.FetchError('ConnectionError: access denied ' + marker + ' (for ' + url + ')'),
+                 pm.FetchError('ValueError: ' + marker + ' (for ' + url + ')'),
+                 pm.FetchError('Pred.gg collection paused: ' + marker + ' No request was sent.'),
+                 pm.SourceBlocked('HTTP 429 from ' + url + ' - the site is rate-limiting or blocking requests; stopping.'),
+                 OSError('read timed out ' + marker), ConnectionError('access denied ' + marker), ValueError(marker)]
+        def decision(detail):
+            return sp.pred_retryable({'errors': [{'source': 'Pred.gg page table carry', 'severity': 'error', 'detail': detail}]})
+        for error in cases:
+            with self.subTest(repr(error)[:50]):
+                published = pm.pred_page_failure(error)
+                self.assertNotIn(marker, published)
+                self.assertEqual(decision(published), decision(type(error).__name__ + ': ' + str(error)))
+        self.assertTrue(decision(pm.pred_page_failure(OSError('read timed out'))))
+        self.assertFalse(decision(pm.pred_page_failure(ConnectionError('access denied'))))
 
     def test_page_cache_is_separate_and_api_routes_stay_closed(self):
         import tempfile

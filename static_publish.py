@@ -589,9 +589,10 @@ def required_source_block(attempt):
 
 
 PRED_RETRY = 'Pred.gg retry'
-PRED_STOP = re.compile(r'\b(?:401|403|429)\b|blocked|rate.limit|paused|stopped|access', re.I)
 # What another collection can fix: a dropped or timed-out connection or a server error (http_get's FetchError text).
-PRED_TRANSIENT = re.compile(r'HTTP 5\d\d\b|URLError|SSL|EOF|timed out|[Tt]imeout|Connection\w*Error|RemoteDisconnected|IncompleteRead|temporar', re.I)
+# The patterns live with pred_page_failure, which publishes a fixed reason that keeps the same decision.
+PRED_STOP = base.PRED_STOP_TEXT
+PRED_TRANSIENT = base.PRED_TRANSIENT_TEXT
 
 
 def pred_retryable(attempt):
@@ -773,7 +774,11 @@ def render_site(folder, out, state):
 
 
 # Checksum-named files render_site writes: <rank>-<sha256>.json and <rank>-<part>-<sha256>.json.
-BUNDLE_NAME = re.compile(r'^[a-z]+(?:-[a-z0-9-]+)?-[0-9a-f]{64}\.json$')
+# Only supported ranks and the parts render_site publishes (core, the projection parts, hero-<slug>), so an unrelated
+# file with a checksum-like name is never removed (Codex verify of PR #261).
+BUNDLE_NAME = re.compile(r'^(?:' + '|'.join(map(re.escape, base.BRACKETS)) + r')'
+                         r'(?:-(?:core|' + '|'.join(map(re.escape, projection.PARTS)) + r'|hero-[a-z0-9]+(?:-[a-z0-9]+)*))?'
+                         r'-[0-9a-f]{64}\.json$')
 BUNDLE_KEEP_DAYS = 7
 
 
@@ -801,9 +806,12 @@ def prune_bundles(out, manifest, now=None, keep_days=BUNDLE_KEEP_DAYS):
     cutoff = (now or base.now_utc()).timestamp() - keep_days * 86400
     removed = size = 0
     for path in folder.iterdir():
-        if path.name in referenced or not BUNDLE_NAME.match(path.name) or path.is_symlink() or not path.is_file():
+        if path.name in referenced or not BUNDLE_NAME.match(path.name):
             continue
         try:
+            # Every look at the file is inside the handler: one file that cannot be inspected never stops the rest.
+            if path.is_symlink() or not path.is_file():
+                continue
             stat = path.stat()
             if stat.st_mtime >= cutoff:
                 continue
