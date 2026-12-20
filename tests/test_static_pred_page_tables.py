@@ -224,6 +224,77 @@ class AttachTests(unittest.TestCase):
         self.assertEqual(pm.pred_page_failure(pm.FetchError('HTTP 503 for ' + url)), 'FetchError: HTTP 503: the page could not be fetched (details in the collection log)')
         self.assertEqual(pm.pred_page_failure(pm.FetchError('body says HTTP 503 for https://x ' + marker)), 'FetchError: the page could not be fetched (details in the collection log)')
 
+    def test_retry_and_stop_classes_survive_the_real_fetch_wrapping(self):
+        # Codex verify 2 of PR #261: redaction dropped the message-only signals pred_retryable read, so a plain OSError
+        # timeout and Windows error 121 stopped being retried and ConnectionError("access denied") started being
+        # retried. Each case goes through the real http_get wrapping (urlopen mocked), the page-table attach and
+        # static_publish.pred_retryable, with a marker planted in every piece of server or exception text.
+        import http.client, io, static_publish as sp, urllib.error
+        from unittest import mock
+        marker = 'SECRET-PAGE-TEXT'
+        def http_error(code, body=marker):
+            return urllib.error.HTTPError('https://pred.gg/heroes', code, 'Reason ' + marker, {}, io.BytesIO(body.encode()))
+        localized = OSError('Le d\u00e9lai de temporisation du s\u00e9maphore a expir\u00e9 ' + marker); localized.winerror = 121
+        retried = {
+            'HTTP 503': http_error(503), 'HTTP 502': http_error(502),
+            'read timed out': OSError('read timed out ' + marker),
+            'Windows error 121': OSError(121, 'The semaphore timeout period has expired ' + marker),
+            'Windows error 121, localized text': localized,
+            'socket timeout': TimeoutError(marker),
+            'connection reset': ConnectionResetError(104, 'Connection reset by peer ' + marker),
+            'dropped connection': http.client.RemoteDisconnected('Remote end closed connection ' + marker),
+            'URLError timeout': urllib.error.URLError(TimeoutError('timed out ' + marker)),
+            'URLError refused': urllib.error.URLError(ConnectionRefusedError(111, 'Connection refused ' + marker)),
+        }
+        never = {
+            'access denied': ConnectionError('access denied ' + marker),
+            'HTTP 403': http_error(403), 'HTTP 429': http_error(429), 'HTTP 401': http_error(401), 'HTTP 404': http_error(404),
+            'HTTP 400 whose body names a 503': http_error(400, 'Upstream said HTTP 503 for https://pred.gg/ ' + marker),
+            'other error whose text names a 503': ValueError('HTTP 503 for https://pred.gg/heroes ' + marker),
+        }
+        def attempt(raised):
+            b = failed_bundle()
+            def fetch_carry(role):
+                if role != 'carry': return table(role, copy.deepcopy(ROWS))
+                with mock.patch('urllib.request.urlopen', side_effect=raised):
+                    try: pm.http_get('https://pred.gg/heroes?role=CARRY')
+                    except Exception as e: return e
+                self.fail('http_get returned')
+            pm.attach_pred_page_statistics(b, pages=pages_for(fetch_carry))
+            self.assertNotIn(marker, repr(b))
+            return {'errors': [e for e in b['errors'] if e['source'].startswith('Pred.gg page table')]}
+        for label, raised in retried.items():
+            with self.subTest(retried=label):
+                self.assertTrue(sp.pred_retryable(attempt(raised)), attempt(raised))
+        for label, raised in never.items():
+            with self.subTest(never=label):
+                self.assertFalse(sp.pred_retryable(attempt(raised)), attempt(raised))
+
+    def test_an_access_stop_anywhere_in_the_attempt_wins_over_a_transient_error(self):
+        import static_publish as sp
+        # The transient error comes first (carry), the stop later in the same attempt (support, after carry).
+        url = 'https://pred.gg/heroes?role='
+        transient = pm.FetchError('TimeoutError: timed out (for ' + url + 'CARRY)'); transient.category = 'timeout'
+        for stop in (pm.SourceBlocked('HTTP 429 from ' + url + 'SUPPORT - the site is rate-limiting or blocking requests; stopping.'),
+                     pm.FetchError('ConnectionError: access denied (for ' + url + 'SUPPORT)'),
+                     pm.FetchError('HTTP 401 for ' + url + 'SUPPORT')):
+            with self.subTest(str(stop)[:40]):
+                b = failed_bundle()
+                pm.attach_pred_page_statistics(b, pages=pages_for(lambda role: transient if role == 'carry' else stop if role == 'support' else table(role, copy.deepcopy(ROWS))))
+                errors = [e for e in b['errors'] if e['source'].startswith('Pred.gg page table')]
+                self.assertEqual({e['source'] for e in errors} >= {'Pred.gg page table carry', 'Pred.gg page table support'}, True, errors)
+                self.assertTrue(sp.pred_retryable({'errors': [e for e in errors if e['source'].endswith('carry')]}))
+                self.assertFalse(sp.pred_retryable({'errors': errors}))
+
+    def test_each_published_category_carries_only_its_own_retry_word(self):
+        import static_publish as sp
+        transient, stopping = {'timeout', 'connection'}, {'blocked', 'refused', 'paused'}
+        for category, reason in pm.PRED_FAILURE_REASONS.items():
+            with self.subTest(category):
+                self.assertEqual(bool(sp.PRED_TRANSIENT.search(reason)), category in transient, reason)
+                self.assertEqual(bool(sp.PRED_STOP.search(reason)), category in stopping, reason)
+        self.assertFalse(sp.PRED_TRANSIENT.search(' (details in the collection log)') or sp.PRED_STOP.search(' (details in the collection log)'))
+
     def test_page_cache_is_separate_and_api_routes_stay_closed(self):
         import tempfile
         with tempfile.TemporaryDirectory() as root:

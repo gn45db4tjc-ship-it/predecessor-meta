@@ -2,10 +2,12 @@
 
 The Windows collector renders into the same .local-publisher/preview folder every three hours and
 render_site never removed a checksum-named file, so about 39,000 superseded files (21 GB) piled up.
-render_site now removes a file the new manifest does not name once it is BUNDLE_KEEP_DAYS old. A
-named file, a recent one, a file with another name, a symlink and a directory are never removed."""
+render_site now removes a file the new manifest does not name once it is more than BUNDLE_KEEP_DAYS old. A
+named file, a recent one, a file with any name render_site does not write, a symlink and a directory are never
+removed, and a file that cannot be inspected or removed is skipped without stopping the others (PR #261 verify 2)."""
 import copy, os, tempfile, time, unittest
 from pathlib import Path
+from unittest import mock
 
 import static_publish as s
 from test_static_publish import bundle, official
@@ -18,7 +20,11 @@ class PreviewRetention(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
         self.state, self.out = root / 'state', root / 'site'
-        s.retain_success(copy.deepcopy(bundle()), self.state)
+        published = copy.deepcopy(bundle())
+        # Per-hero evidence, so a render also writes <rank>-hero-<slug>-<sha256>.json files.
+        for hero in published['heroes'].values():
+            hero['tag_evidence'] = {'note': 'fixture'}
+        s.retain_success(published, self.state)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -77,9 +83,37 @@ class PreviewRetention(unittest.TestCase):
     def test_an_unavailable_publication_prunes_nothing(self):
         old = self.plant('gold-' + 'e' * 64 + '.json', 30)
         empty = Path(self.tmp.name) / 'empty-state'
-        manifest = s.render_site(empty, self.out, {'patch_check': s.patch_summary(official())})
+        with mock.patch.object(s, 'prune_bundles', wraps=s.prune_bundles) as prune:
+            manifest = s.render_site(empty, self.out, {'patch_check': s.patch_summary(official())})
         self.assertFalse(any(c['status'] == 'available' for c in manifest['cohorts'].values()))
+        prune.assert_not_called()
         self.assertTrue(old.exists(), 'with nothing to publish the previous files stay')
+        # The same old file goes once a publication is available, so the test above is not vacuous.
+        with mock.patch.object(s, 'prune_bundles', wraps=s.prune_bundles) as prune:
+            self.render()
+        prune.assert_called_once()
+        self.assertFalse(old.exists())
+
+    def test_pruning_runs_only_after_the_new_manifest_is_written(self):
+        old = self.plant('gold-' + 'e' * 64 + '.json', 30)
+        seen = []
+        def check(out, manifest, now=None, **kw):
+            written = s.json.loads((Path(out) / 'manifest.json').read_text(encoding='utf8'))
+            seen.append(written == manifest)
+            self.assertTrue(old.exists(), 'nothing was removed before the manifest was written')
+            return real(out, manifest, now, **kw)
+        real = s.prune_bundles
+        with mock.patch.object(s, 'prune_bundles', side_effect=check):
+            manifest = self.render()
+        self.assertEqual(seen, [True], 'prune_bundles saw the manifest already on disk')
+        self.assertTrue(manifest['cohorts'])
+        self.assertFalse(old.exists())
+
+    def test_a_missing_or_unreadable_bundle_folder_is_safe(self):
+        self.assertEqual(s.prune_bundles(Path(self.tmp.name) / 'nowhere', {'cohorts': {}}), {'removed': 0, 'bytes': 0})
+        self.plant('gold-' + 'e' * 64 + '.json', 30)
+        with mock.patch.object(Path, 'iterdir', side_effect=PermissionError('denied')):
+            self.assertEqual(s.prune_bundles(self.out, {'cohorts': {}}), {'removed': 0, 'bytes': 0})
 
     def test_a_file_exactly_the_grace_period_old_stays_and_one_second_older_goes(self):
         manifest = self.render()
@@ -108,10 +142,96 @@ class PreviewRetention(unittest.TestCase):
         self.assertTrue(link.is_symlink(), 'the link stays')
         self.assertTrue(target.exists(), 'and so does what it points to')
 
-    def test_the_name_pattern_matches_what_render_site_writes(self):
+    def test_the_name_rule_accepts_every_file_render_site_writes(self):
         manifest = self.render()
-        for name in self.named(manifest):
-            self.assertRegex(name, s.BUNDLE_NAME)
+        names = self.named(manifest)
+        kinds = {'full', 'core', 'hero'} | set(s.projection.PARTS)
+        found = set()
+        for name in names:
+            self.assertTrue(s.is_bundle_name(name), name)
+            stem = name[len('gold-'):-len('.json') - 65] if name.startswith('gold-') else None
+            found.add('full' if stem == '' else 'hero' if stem and stem.startswith('hero-') else stem)
+        self.assertEqual(found, kinds, 'a real render writes every category of file')
+
+    def test_only_names_render_site_writes_are_ever_removed(self):
+        manifest = self.render()
+        sha = 'ab' * 32
+        eligible = ['%s-%s.json' % (rank, sha) for rank in s.base.BRACKETS] + \
+                   ['silver-%s-%s.json' % (part, sha) for part in ('core',) + s.projection.PARTS] + \
+                   ['paragon-hero-the-fey-%s.json' % sha, 'bronze-hero-iggy-scorch-%s.json' % sha, 'master-hero-kaelen-%s.json' % sha]
+        kept = ['notes-%s.json' % sha,                      # an unrelated name in the checksum shape
+                'gold---%s.json' % sha,                     # an empty part
+                'tin-%s.json' % sha, 'Gold-%s.json' % sha, 'grandmaster-core-%s.json' % sha,    # unsupported ranks
+                'gold-misc-%s.json' % sha, 'gold-cores-%s.json' % sha, 'gold-hero-%s.json' % sha,  # malformed parts
+                'gold-hero-The_Fey-%s.json' % sha, 'gold-hero-the fey-%s.json' % sha, 'gold-hero-the.fey-%s.json' % sha,  # malformed hero names
+                'gold-%s.json' % sha[:-1], 'gold-%s0.json' % sha, 'gold-core-%s.json' % sha.upper(),  # wrong checksums
+                'gold-%s.json.gz' % sha, 'gold-%s.js' % sha, 'gold-%s.JSON' % sha, 'gold-%s' % sha,  # wrong extensions
+                'notes.json', 'README.txt', '.gitkeep']
+        for name in eligible: self.assertTrue(s.is_bundle_name(name), name)
+        for name in kept: self.assertFalse(s.is_bundle_name(name), name)
+        paths = {name: self.plant(name, 30) for name in eligible + kept}
+        result = s.prune_bundles(self.out, manifest)
+        self.assertEqual(result['removed'], len(eligible))
+        for name in eligible: self.assertFalse(paths[name].exists(), name + ' is a superseded generated file')
+        for name in kept: self.assertTrue(paths[name].exists(), name + ' is not a name render_site writes')
+
+    def inaccessible(self, **behaviours):
+        """Plant one old blocked file and three old eligible ones of distinct sizes, list the blocked one first, and
+        replace the named Path methods for the blocked file only. The other three must still go, with exact counts
+        and bytes, and the blocked file must stay."""
+        manifest = self.render()
+        blocked = self.plant('gold-' + '1' * 64 + '.json', 30)
+        others = [self.plant('gold-' + d * 64 + '.json', 30) for d in '234']
+        for size, path in enumerate(others, 1):
+            path.write_bytes(b'x' * (size * 100)); os.utime(path, (time.time() - 30 * DAY,) * 2)
+        listing = Path.iterdir
+        def ordered(path): return iter(sorted(listing(path), key=lambda p: p.name != blocked.name))
+        def only_blocked(method, behaviour):
+            original = getattr(Path, method)
+            def patched(path, *a, **kw):
+                return behaviour(path) if path.name == blocked.name else original(path, *a, **kw)
+            return mock.patch.object(Path, method, patched)
+        patches = [mock.patch.object(Path, 'iterdir', ordered)] + [only_blocked(m, b) for m, b in behaviours.items()]
+        for patch in patches: patch.start()
+        try:
+            result = s.prune_bundles(self.out, manifest)
+        finally:
+            for patch in reversed(patches): patch.stop()
+        self.assertEqual(result, {'removed': 3, 'bytes': 600})
+        self.assertTrue(blocked.exists(), 'the file that could not be handled is left for the next render')
+        for path in others: self.assertFalse(path.exists())
+
+    @staticmethod
+    def deny(path):
+        raise PermissionError(13, 'Access is denied', str(path))
+
+    def test_a_symlink_check_that_fails_skips_only_that_file(self):
+        self.inaccessible(is_symlink=self.deny)
+
+    def test_a_regular_file_check_that_fails_skips_only_that_file(self):
+        self.inaccessible(is_file=self.deny)
+
+    def test_a_metadata_read_that_fails_skips_only_that_file(self):
+        # The two checks before it pass for the blocked file, so only its stat() fails.
+        self.inaccessible(is_symlink=lambda p: False, is_file=lambda p: True, stat=self.deny)
+
+    def test_a_removal_that_fails_skips_only_that_file(self):
+        self.inaccessible(unlink=self.deny)
+
+    def test_a_file_that_vanishes_before_removal_is_skipped(self):
+        def vanish(path, original, *a, **kw):
+            os.remove(path); raise FileNotFoundError(2, 'No such file', str(path))
+        manifest = self.render()
+        gone = self.plant('gold-' + '5' * 64 + '.json', 30)
+        stay_named = next(iter(self.named(manifest)))
+        original = Path.unlink
+        def patched(path, *a, **kw):
+            if path.name == gone.name: return vanish(path, original)
+            return original(path, *a, **kw)
+        with mock.patch.object(Path, 'unlink', patched):
+            result = s.prune_bundles(self.out, manifest)
+        self.assertEqual(result, {'removed': 0, 'bytes': 0}, 'a file someone else removed is not counted')
+        self.assertTrue((self.out / 'bundles' / stay_named).is_file())
 
 
 if __name__ == '__main__':

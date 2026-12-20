@@ -589,9 +589,10 @@ def required_source_block(attempt):
 
 
 PRED_RETRY = 'Pred.gg retry'
-PRED_STOP = re.compile(r'\b(?:401|403|429)\b|blocked|rate.limit|paused|stopped|access', re.I)
-# What another collection can fix: a dropped or timed-out connection or a server error (http_get's FetchError text).
-PRED_TRANSIENT = re.compile(r'HTTP 5\d\d\b|URLError|SSL|EOF|timed out|[Tt]imeout|Connection\w*Error|RemoteDisconnected|IncompleteRead|temporar', re.I)
+# What never is retried, and what another collection can fix: a dropped or timed-out connection or a server error.
+# Defined once in predecessor_meta, whose page-table errors publish fixed wordings chosen to match them (PR #261).
+PRED_STOP = base.PRED_STOP
+PRED_TRANSIENT = base.PRED_TRANSIENT
 
 
 def pred_retryable(attempt):
@@ -772,9 +773,19 @@ def render_site(folder, out, state):
     return manifest
 
 
-# Checksum-named files render_site writes: <rank>-<sha256>.json and <rank>-<part>-<sha256>.json.
-BUNDLE_NAME = re.compile(r'^[a-z]+(?:-[a-z0-9-]+)?-[0-9a-f]{64}\.json$')
+# Checksum-named files render_site writes, and only those: <rank>-<sha256>.json (the full bundle) and
+# <rank>-<part>-<sha256>.json, where the part is 'core', one of projection.PARTS or 'hero-<slug>' with a slug
+# projection.SLUG accepts, and the rank is one of base.BRACKETS.
+BUNDLE_NAME = re.compile(r'(?P<rank>[a-z]+)(?:-(?P<part>[a-z]+)|-hero-(?P<hero>.+?))?-[0-9a-f]{64}\.json')
 BUNDLE_KEEP_DAYS = 7
+
+
+def is_bundle_name(name):
+    """True only for a file name render_site writes (see BUNDLE_NAME)."""
+    m = BUNDLE_NAME.fullmatch(name)
+    return bool(m) and m['rank'] in base.BRACKETS \
+        and (m['part'] is None or m['part'] in ('core',) + projection.PARTS) \
+        and (m['hero'] is None or bool(projection.SLUG.fullmatch(m['hero'])))
 
 
 def manifest_bundle_urls(value):
@@ -787,29 +798,36 @@ def manifest_bundle_urls(value):
 
 
 def prune_bundles(out, manifest, now=None, keep_days=BUNDLE_KEEP_DAYS):
-    """Remove checksum-named files the new manifest no longer names, once they are keep_days old.
+    """Remove checksum-named files the new manifest no longer names, once they are more than keep_days old.
 
     The cloud renders into a fresh _site each run, but the Windows collector renders into the same
     .local-publisher/preview folder every three hours, so superseded files piled up (about 21 GB by
     Dec 2026). A file the manifest names is never removed, and render_site rewrites each named file,
     so its modification time is the last render that named it: a page opened on an earlier manifest
-    keeps its files for keep_days. Only regular files matching the checksum name are touched."""
+    keeps its files for keep_days. Only regular files with a name render_site writes are touched, and a
+    file that cannot be inspected or removed (locked, inaccessible or vanished) is skipped, never fatal."""
     folder = Path(out) / 'bundles'
-    if not folder.is_dir():
-        return {'removed': 0, 'bytes': 0}
+    removed = size = 0
+    try:
+        if not folder.is_dir():
+            return {'removed': 0, 'bytes': 0}
+        entries = list(folder.iterdir())
+    except OSError:
+        return {'removed': 0, 'bytes': 0}   # an unreadable folder is left for the next render
     referenced = {Path(url).name for url in manifest_bundle_urls(manifest.get('cohorts', {}))}
     cutoff = (now or base.now_utc()).timestamp() - keep_days * 86400
-    removed = size = 0
-    for path in folder.iterdir():
-        if path.name in referenced or not BUNDLE_NAME.match(path.name) or path.is_symlink() or not path.is_file():
+    for path in entries:
+        if path.name in referenced or not is_bundle_name(path.name):
             continue
         try:
+            if path.is_symlink() or not path.is_file():
+                continue
             stat = path.stat()
             if stat.st_mtime >= cutoff:
                 continue
             path.unlink()
         except OSError:
-            continue  # a locked or vanished file is left for the next render
+            continue  # a locked, inaccessible or vanished file is left for the next render
         removed += 1; size += stat.st_size
     if removed:
         base.log('Removed %d superseded preview bundle files (%.1f MB) older than %d days.' % (removed, size / 1e6, keep_days))

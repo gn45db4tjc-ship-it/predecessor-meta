@@ -44,6 +44,7 @@ Sections in this file:
 
 import argparse
 import copy
+import errno
 import hashlib
 import secrets
 import socket
@@ -195,6 +196,38 @@ class SourceBlocked(FetchError):
     """Raised on HTTP 429/403: the site is rate-limiting or blocking us. We stop, we do not hammer."""
 
 
+# What a same-day Pred.gg retry must never follow (an access answer, a pause or a stop) and what another collection can
+# fix (a dropped or timed-out connection, or a server error). static_publish.pred_retryable reads published error details
+# with PRED_STOP and PRED_TRANSIENT; pred_page_failure applies PRED_STOP and PRED_NETWORK to trusted local exception text
+# to choose a fixed category, and reads an HTTP status only from a number, never from text (2.53.3; PR #261).
+PRED_STOP = re.compile(r'\b(?:401|403|429)\b|blocked|rate.limit|paused|stopped|access', re.I)
+PRED_NETWORK = re.compile(r'URLError|SSL|EOF|timed out|[Tt]imeout|Connection\w*Error|RemoteDisconnected|IncompleteRead|temporar', re.I)
+PRED_TRANSIENT = re.compile(r'HTTP 5\d\d\b|' + PRED_NETWORK.pattern, re.I)
+# Windows socket errors for a timed-out request: 121 (the semaphore timeout period has expired) and 10060 (WSAETIMEDOUT).
+TIMEOUT_WINERRORS = (121, 10060)
+
+
+def fetch_failure_category(error):
+    """'timeout', 'connection' or None for an exception http_get caught, from its class and error numbers only (no
+    message text), so a localized or unusual message still reads as what it is."""
+    seen = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        names = {c.__name__ for c in type(error).__mro__}
+        number = getattr(error, 'winerror', None) if isinstance(getattr(error, 'winerror', None), int) else None
+        if names & {'TimeoutError', 'timeout'} or number in TIMEOUT_WINERRORS or getattr(error, 'errno', None) == getattr(errno, 'ETIMEDOUT', -1):
+            return 'timeout'
+        if names & {'ConnectionError', 'RemoteDisconnected', 'IncompleteRead', 'SSLError', 'EOFError'}:
+            return 'connection'
+        # urllib wraps a socket failure in URLError; its reason is the underlying exception.
+        if 'URLError' in names:
+            reason = getattr(error, 'reason', None)
+            if isinstance(reason, BaseException): error = reason; continue
+            return 'connection'
+        break
+    return None
+
+
 ABORT = threading.Event()   # set when statz.gg blocks a request; only statz requests honour it
 
 
@@ -232,6 +265,7 @@ def http_get(url, timeout=REQUEST_TIMEOUT, retries=0):
                 raise last
         except Exception as e:
             last = FetchError("%s: %s (for %s)" % (type(e).__name__, e, url))
+            last.category = fetch_failure_category(e)
         if attempt < retries:
             time.sleep(1.5)
     raise last
@@ -3327,27 +3361,60 @@ class PredPageError(ValueError):
     version number, a rank name), never page text, so it may be published in the bundle's errors."""
 
 
+# What a page-table failure publishes after its type and status, by fixed category (PR #261). Each wording carries the
+# word static_publish.pred_retryable reads for that category, and no other: the transient ones match PRED_TRANSIENT,
+# the stopping ones match PRED_STOP, and the rest match neither.
+PRED_FAILURE_REASONS = {
+    'blocked': 'Pred.gg refused or limited access; no further requests were sent',
+    'refused': 'the request reported that access was refused',
+    'paused': 'Pred.gg collection paused; no request was sent',
+    'timeout': 'the request timed out',
+    'connection': 'the connection failed (a temporary network error)',
+    'fetch': 'the page could not be fetched',
+    'read': 'the page could not be read',
+}
+
+
+def pred_page_status(error):
+    """An HTTP status from a number only: the exception's own numeric code, or the status http_get puts at the very start
+    of its message ("HTTP 503 for <url>", "HTTP 429 from <url>"). Text elsewhere in a message, such as a page or server
+    body that mentions a status, never counts."""
+    status = getattr(error, 'code', None)
+    if isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599: return status
+    m = re.match(r'HTTP ([1-5]\d\d) (?:for|from) https?://', str(error)) if isinstance(error, FetchError) else None
+    return int(m.group(1)) if m else None
+
+
+def pred_page_category(error, status=None):
+    """The fixed category of a page-table failure, from trusted local information only: the exception's class, its
+    numeric status, the category http_get recorded from the exception it caught, and the text of a local fetch exception
+    (http_get's "<Type>: <message> (for <url>)", without the URL). An access answer anywhere in it wins over a network
+    signal, as it does in pred_retryable."""
+    if isinstance(error, SourceBlocked): return 'blocked'
+    if not isinstance(error, FetchError): return 'read'
+    text = str(error)
+    if text.startswith('Pred.gg collection paused'): return 'paused'
+    if status: return 'refused' if status in (401, 403, 429) else 'fetch'
+    local = re.sub(r' \(for https?://\S*\)$', '', text)
+    if PRED_STOP.search(local): return 'refused'
+    category = getattr(error, 'category', None)
+    if category in ('timeout', 'connection'): return category
+    if re.search(r'timed out|timeout', local, re.I): return 'timeout'
+    if PRED_NETWORK.search(local): return 'connection'
+    return 'fetch'
+
+
 def pred_page_failure(error):
     """What the bundle publishes for a page-table failure: the reader's own fixed reason, or for any other exception
-    its type, a status or category and a fixed reason. Page and server text stay in the local log only (Muse, PR #241
-    round 12, on the reader of PR #259). The status and category come from http_get's own message prefixes
-    ("HTTP 503 for <url>", "URLError: ... (for <url>)"), never from a response body, and keep what
-    static_publish.pred_retryable reads: a 5xx or dropped connection is retried the same day, an access stop or a
-    pause never is (Codex review of PR #261)."""
+    its type, a status and a fixed category reason. Page and server text stay in the local log only (Muse, PR #241
+    round 12, on the reader of PR #259). The category keeps what static_publish.pred_retryable reads: a 5xx, a dropped
+    or timed-out connection is retried the same day, an access answer, a stop or a pause never is (PR #261)."""
     if isinstance(error, PredPageError): return str(error)
-    text = str(error)
-    status = getattr(error, 'code', None)
-    if not (isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599):
-        m = re.match(r'HTTP ([1-5]\d\d) (?:for|from) https?://', text) if isinstance(error, FetchError) else None
-        status = int(m.group(1)) if m else None
-    status = ': HTTP %d' % status if status else ''
-    kind = re.match(r'([A-Za-z_][A-Za-z0-9_]{0,60}): ', text) if isinstance(error, FetchError) and not status else None
+    status = pred_page_status(error)
+    kind = re.match(r'([A-Za-z_][A-Za-z0-9_]{0,60}): ', str(error)) if isinstance(error, FetchError) and not status else None
     kind = ' (' + kind.group(1) + ')' if kind else ''
-    if isinstance(error, SourceBlocked): reason = 'Pred.gg refused or limited access; no further requests were sent'
-    elif isinstance(error, FetchError) and text.startswith('Pred.gg collection paused'): reason = 'Pred.gg collection paused; no request was sent'
-    elif isinstance(error, FetchError): reason = 'the page could not be fetched'
-    else: reason = 'the page could not be read'
-    return type(error).__name__ + kind + status + ': ' + reason + ' (details in the collection log)'
+    return (type(error).__name__ + kind + (': HTTP %d' % status if status else '') + ': '
+            + PRED_FAILURE_REASONS[pred_page_category(error, status)] + ' (details in the collection log)')
 
 
 def pred_page_table(html):
