@@ -111,9 +111,23 @@ class PreviewRetention(unittest.TestCase):
 
     def test_a_missing_or_unreadable_bundle_folder_is_safe(self):
         self.assertEqual(s.prune_bundles(Path(self.tmp.name) / 'nowhere', {'cohorts': {}}), {'removed': 0, 'bytes': 0})
-        self.plant('gold-' + 'e' * 64 + '.json', 30)
+        old = self.plant('gold-' + 'e' * 64 + '.json', 30)
         with mock.patch.object(Path, 'iterdir', side_effect=PermissionError('denied')):
             self.assertEqual(s.prune_bundles(self.out, {'cohorts': {}}), {'removed': 0, 'bytes': 0})
+        with mock.patch.object(Path, 'is_dir', side_effect=PermissionError('denied')):
+            self.assertEqual(s.prune_bundles(self.out, {'cohorts': {}}), {'removed': 0, 'bytes': 0})
+        self.assertTrue(old.exists(), 'a folder that cannot be checked or listed is left for the next render')
+
+    def test_a_bundle_the_manifest_names_outside_its_cohorts_is_kept(self):
+        manifest = self.render()
+        elsewhere = self.plant('gold-' + '7' * 64 + '.json', 30)
+        nested = self.plant('silver-core-' + '6' * 64 + '.json', 30)
+        superseded = self.plant('bronze-' + '5' * 64 + '.json', 30)
+        manifest = dict(manifest, previous={'gold': 'bundles/' + elsewhere.name}, extra=[{'url': 'bundles/' + nested.name}])
+        s.prune_bundles(self.out, manifest)
+        self.assertTrue(elsewhere.exists(), 'a bundles/ path anywhere in the manifest keeps its file')
+        self.assertTrue(nested.exists())
+        self.assertFalse(superseded.exists(), 'an old file the manifest does not name still goes')
 
     def test_a_file_exactly_the_grace_period_old_stays_and_one_second_older_goes(self):
         manifest = self.render()
@@ -141,6 +155,18 @@ class PreviewRetention(unittest.TestCase):
         s.prune_bundles(self.out, manifest)
         self.assertTrue(link.is_symlink(), 'the link stays')
         self.assertTrue(target.exists(), 'and so does what it points to')
+
+    def test_a_file_reported_as_a_symlink_is_never_removed(self):
+        # Runs everywhere, including Windows without the right to create symlinks: the link test above may skip there.
+        manifest = self.render()
+        link = self.plant('gold-' + '4' * 64 + '.json', 30)
+        other = self.plant('gold-' + '3' * 64 + '.json', 30)
+        real = Path.is_symlink
+        with mock.patch.object(Path, 'is_symlink', lambda p: p.name == link.name or real(p)):
+            result = s.prune_bundles(self.out, manifest)
+        self.assertEqual(result, {'removed': 1, 'bytes': 2})
+        self.assertTrue(link.exists(), 'a symlink is never removed, whatever its name and age')
+        self.assertFalse(other.exists())
 
     def test_only_supported_ranks_and_published_parts_are_ever_removed(self):
         # Codex verify of PR #261: a checksum-like name outside the ranks and parts render_site writes stays.
@@ -192,6 +218,8 @@ class PreviewRetention(unittest.TestCase):
             'tin-{sha}.json', 'Gold-{sha}.json', 'grandmaster-core-{sha}.json',   # unsupported ranks
             'gold-misc-{sha}.json', 'gold-cores-{sha}.json', 'gold-hero-{sha}.json',  # malformed parts
             'gold-hero-The_Fey-{sha}.json', 'gold-hero-the fey-{sha}.json', 'gold-hero-the.fey-{sha}.json',  # malformed hero names
+            'gold-hero---{sha}.json', 'gold-hero--fey-{sha}.json', 'gold-hero-fey--{sha}.json', 'gold-hero-the--fey-{sha}.json',  # empty words
+            'gold-hero-the-fey-{sha}-{sha}.json', 'gold-hero-{sha}-{sha}.json',  # a digest as a slug word
             'gold-{short}.json', 'gold-{sha}0.json', 'gold-core-{upper}.json',  # wrong checksums
             'gold-{sha}.json.gz', 'gold-{sha}.js', 'gold-{sha}.JSON', 'gold-{sha}',  # wrong extensions
             'notes.json', 'README.txt', '.gitkeep']

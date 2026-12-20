@@ -424,6 +424,57 @@ class AttachTests(unittest.TestCase):
                 self.assertEqual(bool(sp.PRED_STOP.search(reason)), category in stopping, reason)
         self.assertFalse(sp.PRED_TRANSIENT.search(' (details in the collection log)') or sp.PRED_STOP.search(' (details in the collection log)'))
 
+    def test_the_whole_published_text_carries_only_its_own_retry_word(self):
+        # The full line, with its type name, kind and status, not only the reason: a class name such as TimeoutError or
+        # SSLError must never make a non-transient failure retry, and nothing but a stop may read as one.
+        import http.client, urllib.error, ssl
+        import static_publish as sp
+        raw = {'HTTP 404': self.http_error(404), 'HTTP 410': self.http_error(410), 'HTTP 503': self.http_error(503),
+               'HTTP 401': self.http_error(401), 'HTTP 403': self.http_error(403), 'HTTP 429': self.http_error(429),
+               'socket timeout': TimeoutError(self.MARK), 'SSL error': ssl.SSLError(1, self.MARK),
+               'URLError, text reason': urllib.error.URLError(self.MARK),
+               'permission error': PermissionError(13, 'Access is denied ' + self.MARK),
+               'value error': ValueError(self.MARK), 'key error': KeyError(self.MARK)}
+        cases = {label: self.http_failure(e) for label, e in raw.items()}
+        cases.update({'unwrapped ' + label: e for label, e in (('timeout', TimeoutError(self.MARK)), ('value error', ValueError(self.MARK)),
+                                                             ('incomplete read', http.client.IncompleteRead(b'x' * 403, 5)))})
+        cases.update(self.transients())
+        transient, stopping = {'timeout', 'connection'}, {'blocked', 'refused', 'paused'}
+        for label, error in cases.items():
+            with self.subTest(label):
+                status = pm.pred_page_status(error)
+                category = 'blocked' if isinstance(error, pm.SourceBlocked) else pm.pred_page_category(error, status)
+                text = pm.pred_page_failure(error)
+                self.assertNotIn(self.MARK, text)
+                self.assertEqual(bool(sp.PRED_STOP.search(text)), category in stopping, text)
+                retry = category in transient or bool(status and 500 <= status <= 599)
+                self.assertEqual(sp.pred_retryable({'errors': [{'severity': 'error', 'source': 'Pred.gg page table', 'detail': text}]}), retry, text)
+
+    def test_failure_classes_come_from_numbers_and_types_not_wording(self):
+        import errno, urllib.error
+        class WinTimeout(OSError): pass
+        win = WinTimeout('Zeitüberschreitung ' + self.MARK); win.winerror = 10060
+        cases = {'winerror 10060': (win, 'timeout'),
+                 'errno ETIMEDOUT': (OSError(errno.ETIMEDOUT, 'opaque ' + self.MARK), 'timeout'),
+                 'URLError with a text reason': (urllib.error.URLError('name lookup ' + self.MARK), 'connection'),
+                 'URLError around a timeout': (urllib.error.URLError(TimeoutError(self.MARK)), 'timeout'),
+                 'plain OSError': (OSError('opaque ' + self.MARK), None),
+                 'value error': (ValueError(self.MARK), None)}
+        for label, (error, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(pm.fetch_failure_category(error), expected)
+
+    def test_only_a_real_status_code_counts(self):
+        class Coded(Exception):
+            def __init__(self, code): super().__init__(self_text); self.code = code
+        self_text = 'HTTP 503 for https://pred.gg/heroes'
+        for code, expected in ((503, 503), (429, 429), (100, 100), (599, 599), (True, None), (False, None), (99, None), (600, None),
+                               (503.0, None), ('503', None), (None, None)):
+            with self.subTest(code=code):
+                self.assertEqual(pm.pred_page_status(Coded(code)), expected, 'a non-FetchError message never supplies a status')
+        self.assertEqual(pm.pred_page_status(pm.FetchError(self_text)), 503)
+        self.assertIsNone(pm.pred_page_status(pm.FetchError('ValueError: ' + self_text)), 'only at the very start')
+
     def test_page_cache_is_separate_and_api_routes_stay_closed(self):
         import tempfile
         with tempfile.TemporaryDirectory() as root:

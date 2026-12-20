@@ -777,6 +777,10 @@ def render_site(folder, out, state):
 # <rank>-<part>-<sha256>.json, where the part is 'core', one of projection.PARTS or 'hero-<slug>' with a slug
 # projection.SLUG accepts, and the rank is one of base.BRACKETS.
 BUNDLE_NAME = re.compile(r'(?P<rank>[a-z]+)(?:-(?P<part>[a-z]+)|-hero-(?P<hero>.+?))?-[0-9a-f]{64}\.json')
+# A hero slug as a file name part: hyphen-separated lower-case words, none of them a 64-hex digest, so 'hero---<sha>'
+# and 'hero-<slug>-<sha>-<sha>' are never read as names render_site writes (Muse, PR #261).
+HERO_FILE_SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+DIGEST_WORD = re.compile(r'(?:^|-)[0-9a-f]{64}(?:-|$)')
 BUNDLE_KEEP_DAYS = 7
 
 
@@ -785,7 +789,8 @@ def is_bundle_name(name):
     m = BUNDLE_NAME.fullmatch(name)
     return bool(m) and m['rank'] in base.BRACKETS \
         and (m['part'] is None or m['part'] in ('core',) + projection.PARTS) \
-        and (m['hero'] is None or bool(projection.SLUG.fullmatch(m['hero'])))
+        and (m['hero'] is None or (bool(projection.SLUG.fullmatch(m['hero'])) and bool(HERO_FILE_SLUG.fullmatch(m['hero']))
+                                   and not DIGEST_WORD.search(m['hero'])))
 
 
 def manifest_bundle_urls(value):
@@ -814,7 +819,7 @@ def prune_bundles(out, manifest, now=None, keep_days=BUNDLE_KEEP_DAYS):
         entries = list(folder.iterdir())
     except OSError:
         return {'removed': 0, 'bytes': 0}   # an unreadable folder is left for the next render
-    referenced = {Path(url).name for url in manifest_bundle_urls(manifest.get('cohorts', {}))}
+    referenced = {Path(url).name for url in manifest_bundle_urls(manifest)}   # every bundles/ path anywhere in it
     cutoff = (now or base.now_utc()).timestamp() - keep_days * 86400
     for path in entries:
         if path.name in referenced or not is_bundle_name(path.name):

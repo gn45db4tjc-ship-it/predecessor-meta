@@ -3487,7 +3487,7 @@ def pred_page_status(error):
     of its message ("HTTP 503 for <url>", "HTTP 429 from <url>"). Text elsewhere in a message, such as a page or server
     body that mentions a status, never counts."""
     status = getattr(error, 'code', None)
-    if isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599: return status
+    if isinstance(status, int) and 100 <= status <= 599: return status   # True and False fall outside the range
     m = re.match(r'HTTP ([1-5]\d\d) (?:for|from) https?://', str(error)) if isinstance(error, FetchError) else None
     return int(m.group(1)) if m else None
 
@@ -3505,7 +3505,7 @@ def pred_page_category(error, status=None):
     text = str(error)
     if fetch and text.startswith('Pred.gg collection paused'): return 'paused'
     if status: return 'refused' if status in (401, 403, 429) else failed
-    if not (fetch or isinstance(error, OSError)): return 'read'
+    if not (fetch or isinstance(error, OSError)): return fetch_failure_category(error) or 'read'   # class only, never its text
     local = re.sub(r' \(for https?://\S*\)$', '', text)
     if PRED_STOP_WORDS.search(local): return 'refused'
     category = getattr(error, 'category', None) if fetch else fetch_failure_category(error)
