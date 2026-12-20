@@ -17,7 +17,9 @@ fallback. Unchanged problems get a reminder every 24 hours. Each intentional
 source hold gets one notice when first observed and one reminder only if it
 continues for more than seven days. A hold covers the matching source age
 (`<source>-age`), including `stats-age` for Statz and `pred-age` for Pred.gg.
-Unrelated problems keep their daily reminder schedule.
+Unrelated problems keep their daily reminder schedule. A hold with damaged
+timing history stays quiet until its history is repaired or a complete check
+confirms the hold ended. A later hold can then start a new schedule.
 
 A complete check retires holds that have ended. A green workflow alone cannot
 establish source recovery. Replay the proposed state even after a quiet check
@@ -38,12 +40,20 @@ Snapshot fields: `manifest`, `review_index`, `coverage_complete` (explicit boole
 (GitHub Actions run or issue links for this repository, without whitespace).
 Supply `observer_problems: []` when a completed observer check found no problems.
 Omitting the field or supplying malformed records leaves coverage incomplete.
-An overdue review queue needs a review index to confirm recovery.
+The planner retains usable incident IDs and can still report new problems.
+An overdue review queue needs a review index to confirm recovery. A valid
+`rechecks` list takes precedence, even when empty. If that list is unusable,
+legacy `packets` can still reveal an overdue review.
 
-The preview keeps observer fields on one line. If the watchdog and observer
-share an ID, each distinct diagnosis appears once. The email asks the owner
-to inspect a link only when it includes an accepted reference.
+Each field stays on one line in the preview. If the watchdog and observer
+share an ID, each distinct diagnosis appears once. Losing a second diagnosis
+updates the saved state quietly and keeps the original reminder time. The
+email asks the owner to inspect a link only when it includes an accepted
+reference.
+
 Replay the proposed state with `--state`. Tests use a fake mail adapter only.
-The CLI accepts reserved `@example.invalid` recipients and has no mail transport,
-credentials, network access, schedule or activation option. Live integration and
-delivery require separate work and approval; this draft stops at offline replay.
+The CLI accepts one synthetic `@example.invalid` address with a local part
+of up to 64 ASCII letters, digits, underscores, plus signs or hyphens, with
+optional dots between segments. The preview has no mail transport, credentials,
+network access, schedule or activation option. Live integration and delivery
+require separate work and approval.
