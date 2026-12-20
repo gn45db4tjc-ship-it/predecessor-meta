@@ -78,6 +78,64 @@ class CollectorBuild(unittest.TestCase):
                     self.assertEqual(report['build_status'], 'unknown')
                     self.assertIsNone(report['build'])
 
+    def test_valid_build_with_extra_machine_field_is_rejected(self):
+        current = build.identity(p.base.VERSION)
+        extra = dict(current, machine='synthetic-private-id')
+        self.assertIsNone(build.validated(extra))
+        report = build.report(extra, current)
+        self.assertEqual(report['build_status'], 'unknown')
+        self.assertIsNone(report['build'])
+
+    def test_only_a_matching_windows_build_can_advance_the_daily_clock(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(p.CONFIG, brackets=['gold']), \
+             patch.dict('os.environ', {'GITHUB_ACTIONS': 'true'}):
+            root = Path(temp)
+            local, feed = root / 'local', root / 'feed'
+            windows = dict(bundle(), collector={'host': 'windows'})
+            p.retain_success(windows, local)
+            p.write_json(local / 'publication.json', {
+                'patch_check': p.patch_summary(official()), 'last_full_attempt_at': NOW.isoformat(),
+                'last_full_seconds': 9, 'attempts': {'gold': {'status': 'ok', 'at': NOW.isoformat(), 'errors': []}}})
+            receipt = updater.export_feed(local, feed)
+            current = receipt['build']
+            yesterday = (NOW - dt.timedelta(days=1)).isoformat()
+            for name, value, expected, status in (
+                    ('legacy', None, current, 'unknown'),
+                    ('extra', dict(current, machine='synthetic-private-id'), current, 'unknown'),
+                    ('old', dict(current, tool_version='old'), current, 'different-source'),
+                    ('different', dict(current, source_sha256='0' * 64), current, 'different-source'),
+                    ('unreadable', current, None, 'unknown'),
+                    ('current', current, current, 'matches-source')):
+                with self.subTest(name=name), patch.object(build, 'identity', return_value=expected):
+                    cloud = root / name
+                    incoming = dict(receipt, build=value)
+                    if value is None:
+                        incoming.pop('build')
+                    p.write_json(feed / 'collector.json', incoming)
+                    p.write_json(cloud / 'publication.json', {
+                        'last_full_attempt_at': yesterday, 'last_full_seconds': 31,
+                        'last_attempted_signature': p.live_signature(official()), 'attempts': {}})
+                    matches = status == 'matches-source'
+                    for outcome in ('imported', 'retained newer or identical bundle'):
+                        with self.subTest(outcome=outcome):
+                            result = importer.import_feed(feed, cloud)
+                            self.assertEqual(result['results']['gold'], outcome)
+                            self.assertEqual(result['build_status'], status)
+                            saved = p.read_json(cloud / 'publication.json')
+                            self.assertEqual(saved['attempts']['gold']['at'], NOW.isoformat())
+                            stored = p.load_publication(cloud, 'gold')
+                            self.assertEqual(stored['collector']['host'], 'windows')
+                            self.assertEqual(stored['sources'], windows['sources'])
+                            self.assertEqual(saved['last_full_attempt_at'], NOW.isoformat() if matches else yesterday)
+                            self.assertEqual(saved['last_full_seconds'], 9 if matches else 31)
+                            reason = p.collection_reason(saved, official(), NOW + dt.timedelta(minutes=10))
+                            self.assertEqual(reason, None if matches else 'Daily update')
+                    if name == 'extra':
+                        p.render_site(cloud, cloud / 'site', saved)
+                        for path in (cloud / 'publication.json', cloud / 'site/manifest.json'):
+                            self.assertIsNone(p.read_json(path)['local_collector']['build'])
+                            self.assertNotIn(b'synthetic-private-id', path.read_bytes())
+
     def test_unreadable_source_means_unknown_build_on_either_side(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -102,13 +160,29 @@ class CollectorBuild(unittest.TestCase):
         with patch.dict('os.environ', {'GITHUB_ACTIONS': 'true'}):
             self.assertEqual(p.collection_reason(state, official(), now), 'Daily update')
 
+    def test_render_site_reports_damaged_collector_as_unknown_without_inventing_a_check_in(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            p.retain_success(bundle(), root)
+            for damaged in (['connected'], 'damaged', 42, False, [], None):
+                with self.subTest(damaged=damaged), patch.dict(p.CONFIG, cloud_collection_paused_reason='paused'):
+                    p.render_site(root, root / 'site', {'local_collector': damaged})
+                    manifest = p.read_json(root / 'site/manifest.json')
+                    self.assertEqual(manifest['collection_paused_reason'], 'paused')
+                    collector = manifest['local_collector']
+                    self.assertEqual(collector, build.report(None, build.identity(p.base.VERSION)))
+                    self.assertEqual(collector['build_status'], 'unknown')
+                    self.assertNotIn('checked_at', collector)
+            p.render_site(root, root / 'site', {})
+            self.assertIsNone(p.read_json(root / 'site/manifest.json')['local_collector'])
+
     def test_render_site_writes_a_build_summary_from_raw_collector_state(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             p.retain_success(bundle(), root)
             current = build.identity(p.base.VERSION)
             for value, status, detail in ((None, 'unknown', 'build unknown'),
-                                          (current, 'matches-source', 'matches current source-reader build')):
+                                          (current, 'matches-source', 'self-reported build matches current source')):
                 with self.subTest(status=status):
                     state = {'local_collector': {'checked_at': NOW.isoformat(), 'build': value}}
                     p.render_site(root, root / 'site', state)

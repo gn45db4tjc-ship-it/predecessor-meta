@@ -652,10 +652,13 @@ def render_site(folder, out, state):
                 'run_id': os.environ.get('GITHUB_RUN_ID'),
                 'run_attempt': os.environ.get('GITHUB_RUN_ATTEMPT'),
                 'required_retry': state.get('required_retry', {})}
-    manifest['local_collector'] = state.get('local_collector')
-    if isinstance(manifest['local_collector'], dict):
-        manifest['local_collector'] = dict(manifest['local_collector'], **collector_build.report(
-            manifest['local_collector'].get('build'), collector_build.identity(base.VERSION)))
+    collector = state.get('local_collector')
+    manifest['local_collector'] = None
+    if 'local_collector' in state:
+        if not isinstance(collector, dict):
+            collector = {}
+        manifest['local_collector'] = dict(collector, **collector_build.report(
+            collector.get('build'), collector_build.identity(base.VERSION)))
     manifest['collection_host'] = 'cloud' if not CONFIG.get('cloud_collection_paused_reason') else 'windows'
     manifest['source_pauses'] = {'pred': CONFIG['pred_collection_paused_reason']} if CONFIG.get('pred_collection_paused_reason') else {}
     # With an application token or credentials the collector reads Pred.gg's authorized API first (base.pred_source_fetch).
@@ -664,7 +667,7 @@ def render_site(folder, out, state):
         'note': ('Pred.gg is optional. Use validated data from Pred.gg\'s API with an authorized application, or from its public pages if the API is unavailable. '
                  if api else 'Pred.gg is optional. Use validated data embedded in public pages when available; no API or account is required. ')
                 + 'Access denials stop further requests. Other sources continue, and retained Pred.gg data keeps its original date.'}} if CONFIG.get('pred_optional') else {}
-    manifest['collection_paused_reason'] = None if state.get('local_collector') else CONFIG.get('cloud_collection_paused_reason')
+    manifest['collection_paused_reason'] = None if collector else CONFIG.get('cloud_collection_paused_reason')
     for bracket in CONFIG['brackets']:
         bundle = load_publication(folder, bracket)
         attempt = state.get('attempts', {}).get(bracket, {})

@@ -38,8 +38,8 @@ def report(value, expected):
     build = validated(value)
     status = 'unknown' if build is None or expected is None else ('matches-source' if build == expected else 'different-source')
     detail = {'unknown': 'build unknown; source-reader fixes unverified',
-              'matches-source': 'matches current source-reader build',
-              'different-source': 'differs from current source; source-reader fixes unverified'}[status]
+              'matches-source': 'self-reported build matches current source readers',
+              'different-source': 'self-reported build differs from current source readers; source-reader fixes unverified'}[status]
     text = 'Windows collector: ' + detail
     if build:
         text += ' (app %s, source %s)' % (build['tool_version'], build['source_sha256'][:12])

@@ -186,13 +186,13 @@ def import_feed(feed, state_folder):
         if replace or same_time:
             state['attempts'][bracket]=attempt
             accepted=accepted or result=='imported' or same_time
-    # The receipt's collection clock moves forward when one of its own bundles speaks for a bracket: imported now, or
-    # its same-time attempt accepted beside the bundle it imported earlier (Muse on a5c076a, VERIFY-6 F5).
-    if newer_clock and (imported or accepted):
+    # Valid Windows data stands on its own. Only a matching build can count toward the cloud's daily run,
+    # on first import or when accepting the same-time attempt beside its previously imported bundle.
+    build_report=collector_build.report(receipt.get('build'), collector_build.identity(p.base.VERSION))
+    if build_report['build_status']=='matches-source' and newer_clock and (imported or accepted):
         state['last_full_attempt_at']=incoming_at
         state['last_full_seconds']=receipt.get('last_full_seconds')
-    state['local_collector']={'checked_at':receipt['checked_at'],'status':'connected','results':results,
-                              **collector_build.report(receipt.get('build'), collector_build.identity(p.base.VERSION))}
+    state['local_collector']={'checked_at':receipt['checked_at'],'status':'connected','results':results,**build_report}
     p.write_json(state_folder/'publication.json',state)
     return state['local_collector']
 
