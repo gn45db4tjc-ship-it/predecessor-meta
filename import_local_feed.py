@@ -188,8 +188,8 @@ def import_feed(feed, state_folder):
             accepted=accepted or result=='imported' or same_time
     # Valid Windows data stands on its own. Only a matching build can count toward the cloud's daily run,
     # on first import or when accepting the same-time attempt beside its previously imported bundle.
-    build_report=collector_build.report(receipt.get('build'), collector_build.identity(p.base.VERSION))
-    if build_report['build_status']=='matches-source' and newer_clock and (imported or accepted):
+    build_report=collector_build.current_report(receipt, p.base.VERSION)
+    if collector_build.matches_collection(build_report) and newer_clock and (imported or accepted):
         state['last_full_attempt_at']=incoming_at
         state['last_full_seconds']=receipt.get('last_full_seconds')
     state['local_collector']={'checked_at':receipt['checked_at'],'status':'connected','results':results,**build_report}

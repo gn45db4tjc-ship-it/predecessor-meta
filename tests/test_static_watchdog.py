@@ -30,7 +30,8 @@ def manifest(age=2.0, pred_age=2.0, collector_age=2.0, **extra):
          'patch_check': {'status': 'verified', 'checked_at': iso(0.5), 'version': '1.17', 'error': None},
          'last_full_attempt_at': iso(age), 'next_expected_attempt_at': (NOW + dt.timedelta(hours=22)).isoformat(),
          'required_retry': {'pending': False, 'blocked': False, 'attempts': 0, 'limit': 2, 'next_at': None},
-         'local_collector': {'checked_at': iso(collector_age), 'status': 'connected'},
+         'local_collector': {'checked_at': iso(collector_age), 'status': 'connected',
+                             'build_status': 'matches-source', 'collection_status': 'matches-rules'},
          'source_pauses': {}, 'collection_paused_reason': None, 'cohorts': cohorts}
     m.update(extra)
     return m
@@ -204,7 +205,8 @@ class Refresh(unittest.TestCase):
     def test_a_recent_matching_collector_is_awaited_in_its_daily_window(self):
         # 18:41 UTC is 1 h 18 min after the 17:23 boundary: the cloud's own run waits for the collector for 5 h.
         m = manifest(age=30, pred_age=30, collector_age=2)
-        m['local_collector']['build_status'] = 'matches-source'
+        m['local_collector'].update(build=watchdog.collector_build.identity(m['app']['version']),
+                                    collection_sha256=watchdog.collector_build.collection_identity())
         problems = watchdog.check(m, {'packets': []}, NOW)
         decision = watchdog.refresh_decision(m, problems, self.seen(problems), NOW)
         self.assertFalse(decision['dispatch']); self.assertIn('Windows collector', decision['reason'])
@@ -213,7 +215,9 @@ class Refresh(unittest.TestCase):
         for status in ('unknown', 'different-source', None):
             with self.subTest(build_status=status):
                 m = manifest(age=30, pred_age=30, collector_age=2)
-                if status is not None:
+                if status is None:
+                    m['local_collector'].pop('build_status')
+                else:
                     m['local_collector']['build_status'] = status
                 problems = watchdog.check(m, {'packets': []}, NOW)
                 decision = watchdog.refresh_decision(m, problems, self.seen(problems), NOW)

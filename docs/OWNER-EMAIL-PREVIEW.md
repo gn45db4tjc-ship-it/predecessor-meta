@@ -13,7 +13,13 @@ The watchdog's 24-hour statistics threshold and 3-hour publication threshold sta
 unchanged. Optional holds, pending retries and missing runs remain distinct.
 
 The proposed private owner path formats one email to Will, with no Slack or chat
-fallback. Unchanged problems get a reminder every 24 hours. Each intentional
+fallback. Unknown or different Windows collector builds have their own warning.
+The preview reports a new reader or collection-rule condition once and suppresses
+repeats until the condition changes. A complete check showing a matching build
+resets the warning quietly. Missing evidence cannot reset it. The quiet-collector
+alert remains independent.
+
+Unchanged data problems get a reminder every 24 hours. Each intentional
 source hold gets one notice when first observed and one reminder only if it
 continues for more than seven days. A hold covers the matching source age
 (`<source>-age`), including `stats-age` for Statz and `pred-age` for Pred.gg.

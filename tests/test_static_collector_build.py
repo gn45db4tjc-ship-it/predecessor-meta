@@ -209,6 +209,7 @@ class CollectorBuild(unittest.TestCase):
             self.assertNotEqual(receipt['build']['source_sha256'], build.identity(p.base.VERSION)['source_sha256'])
             collector = p.read_json(root / 'site/manifest.json')['local_collector']
             self.assertEqual(collector['build_status'], 'different-source')
+            self.assertEqual(collector['collection_status'], 'matches-rules')
             self.assertIn('differs from current source', collector['build_summary'])
             self.assertIn('not a successful full collection', collector['build_summary'])
 

@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from watchdog import check, utc, when_text
+from watchdog import check, local_collector, utc, when_text
 
 
 EVIDENCE = re.compile(
@@ -203,6 +203,18 @@ def plan(snapshot, previous, now):
         state['holds'] = holds
 
     problems = check(m if isinstance(manifest, dict) else None, review, now)
+    # A build warning is independent of availability. Remember its condition outside
+    # the 24-hour reminders, including when another problem triggers a notice.
+    warning = next((p for p in problems if p['id'] == 'collector-build'), None)
+    build_lines = []
+    if warning:
+        if state.get('collector_warning') != warning['condition']:
+            state['collector_warning'] = warning['condition']
+            build_lines = [warning['summary'], *warning['details'], warning['next_attempt']]
+        problems.remove(warning)
+    elif complete and local_collector(m):
+        state.pop('collector_warning', None)
+
     held = _held_age_ids(holds)
     current = _diagnoses(problems + observed, held)
     old -= held
@@ -219,7 +231,7 @@ def plan(snapshot, previous, now):
     # Remember the loss of a diagnosis without resetting the reminder clock.
     state['active'] = sorted(active)
     state['multiple'] = sorted(multiple)
-    if not report_problems and not hold_lines:
+    if not report_problems and not hold_lines and not build_lines:
         return None, state
 
     lines = ['Private owner email preview; delivery is disabled.']
@@ -234,6 +246,7 @@ def plan(snapshot, previous, now):
                 lines.extend((summary, attempt))
     if not complete:
         lines.append('Coverage incomplete; recovery is unverified.')
+    lines.extend(build_lines)
     lines.extend(hold_lines)
     for rank, cohort in sorted((m.get('cohorts') or {}).items()):
         core = (cohort.get('health') or {}).get('core_statistics') or {}
@@ -253,7 +266,9 @@ def plan(snapshot, previous, now):
         lines.append('Owner action: preserve source holds and access stops.')
     if report_problems and active:
         subject = 'data needs attention'
-        lines.append('No notice per retry; unchanged problems outside intentional holds get a reminder after 24 hours.')
+        lines.append('Unchanged data problems get a reminder after 24 hours. Retries do not trigger notices.')
+    elif build_lines:
+        subject = 'Windows collector build warning'
     elif hold_lines:
         subject = 'intentional source hold'
     else:

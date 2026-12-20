@@ -7,7 +7,7 @@ freshness target it names the problem, explains it and says when the next attemp
 - a failed or missing rank;
 - a failed patch check;
 - a publication not refreshed for 3 hours;
-- a Windows collector quiet for more than 6 hours (it checks in every 3);
+- a Windows collector quiet for more than 6 hours, or an unknown or different build (separate warnings);
 - a recheck queued for more than 24 hours (before 2.47.0: the current review packet due for more than 24 hours);
 - a live site still running another app release than main 90 minutes after main last changed (2.57.0).
 
@@ -29,6 +29,8 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+import collector_build
 
 ROOT = Path(__file__).resolve().parent
 SITE = 'https://gn45db4tjc-ship-it.github.io/predecessor-meta/'
@@ -102,6 +104,27 @@ def next_scheduled(manifest):
 def problem(pid, title, summary, details, next_attempt, refresh):
     return {'id': pid, 'title': title, 'summary': summary, 'details': details, 'next_attempt': next_attempt,
             'refresh': refresh}
+
+
+def collector_warning(collector):
+    """One stable diagnosis per status. Heartbeats and digest changes must not edit the issue."""
+    if not collector or collector_build.matches_collection(collector):
+        return None
+    reader = collector.get('build_status')
+    if reader != 'matches-source':
+        status = 'different' if reader == 'different-source' else 'unknown'
+        code = 'reader-' + status
+        summary = 'Windows collector source-reader build is %s. Reader fixes are unverified.' % status
+    else:
+        status = 'different' if collector.get('collection_status') == 'different-rules' else 'unknown'
+        code = 'rules-' + status
+        summary = 'Windows collector reports matching readers but its collection rules are %s.' % status
+    warning = problem(
+        'collector-build', 'Check the Windows collector build', summary,
+        ['Valid Windows data remains eligible. The cloud keeps its own schedule.'],
+        'Next check: the hourly watchdog. Review the installed build before considering an update.', False)
+    warning['condition'] = code
+    return warning
 
 
 def source_release(root=ROOT):
@@ -220,16 +243,22 @@ def check(manifest, review_index, now, release=None):
             'Next attempt: the next hourly publication run (every hour at :23).', False))
 
     collector = local_collector(manifest)
+    warning = collector_warning(collector)
+    if warning:
+        problems.append(warning)
     age = hours_since(collector.get('checked_at'), now)
     if age is None or age > LIMITS['collector_quiet_hours']:
-        problems.append(problem(
+        quiet = problem(
             'collector-quiet', 'The Windows collector has gone quiet',
             'No Windows collector check-in for ' + ('an unknown time' if age is None else '%.1f hours' % age) + '.',
             ['Last check-in %s (status %s). It checks in every 3 hours while it runs.' % (
                 when_text(collector.get('checked_at')), collector.get('status') or 'unknown'),
              'It starts at sign-in from the Startup shortcut "Predecessor Meta Updater" (Win+R, shell:startup).',
              'This alert stays after Pred.gg API access works: the PC remains the fallback.'],
-            'Next attempt: when the collector runs again; it checks in at start and every 3 hours.', False))
+            'Next attempt: when the collector runs again; it checks in at start and every 3 hours.', False)
+        if not collector:
+            quiet['collector_missing'] = True
+        problems.append(quiet)
 
     # 2.47.0: the recheck queue (review/index.json rechecks) lists each item with the date it was first queued; one
     # waiting over 24 hours is overdue (the scheduled reviewer runs once a day since 28 Oct 2026). Older indexes have only packets.
@@ -290,9 +319,12 @@ def refresh_decision(manifest, problems, state, now):
     collector = local_collector(manifest)
     checked = utc(collector.get('checked_at'))
     grace = dt.timedelta(hours=CONFIG.get('local_collector_daily_grace_hours', 5))
-    if (collector.get('status') == 'connected' and collector.get('build_status') == 'matches-source' and checked
+    # A published match can predate a change on main. Recheck before deferring a refresh.
+    version = (manifest.get('app') or {}).get('version')
+    if (collector.get('status') == 'connected' and collector_build.matches_collection(collector) and checked
             and dt.timedelta(0) <= now - checked <= dt.timedelta(hours=CONFIG.get('local_collector_recent_hours', 4))
-            and now - daily_boundary(now) < grace):
+            and now - daily_boundary(now) < grace
+            and collector_build.matches_collection(collector_build.current_report(collector, version))):
         return {'dispatch': False, 'reason': "Waiting for the Windows collector's daily run until "
                 + when_text((daily_boundary(now) + grace).isoformat()) + ', as the publisher does.'}
     sent = sorted(t for t in (utc(d) for d in (state or {}).get('dispatches') or []) if t)
@@ -304,6 +336,11 @@ def refresh_decision(manifest, problems, state, now):
     return {'dispatch': True, 'reason': 'Refresh requested: ' + ' '.join(p['summary'] for p in fixable)}
 
 
+def missing_build_evidence(problems):
+    """A lost manifest or collector record cannot establish recovery of a reported build."""
+    return any(p['id'] == 'site-unreachable' or p.get('collector_missing') for p in problems)
+
+
 def next_state(state, problems, decision, now):
     """The watchdog's saved state: open problems, recent refresh requests and the miss log (automation-state)."""
     state = state or {}
@@ -313,6 +350,8 @@ def next_state(state, problems, decision, now):
         opened[p['id']] = {'first_seen': (previous.get(p['id']) or {}).get('first_seen') or stamp}
         if p['id'] not in previous:
             misses.append({'id': p['id'], 'event': 'started', 'at': stamp, 'summary': p['summary']})
+    if 'collector-build' in previous and missing_build_evidence(problems):
+        opened['collector-build'] = previous['collector-build']
     for pid, record in previous.items():
         if pid not in opened:
             start = utc(record.get('first_seen'))
@@ -351,6 +390,8 @@ def sync_issues(problems, state, decision, api, now):
         if found:
             ours.setdefault(found.group(1), issue)
     current = {p['id'] for p in problems}
+    if missing_build_evidence(problems):
+        current.add('collector-build')
     for p in problems:
         title, body = issue_text(p, decision)
         if p['id'] in ours:

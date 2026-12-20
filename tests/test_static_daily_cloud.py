@@ -110,7 +110,8 @@ class DailyCloudTests(unittest.TestCase):
         return {'last_full_attempt_at':(now-dt.timedelta(hours=23)).isoformat(),
                 'last_attempted_signature':p.live_signature(official()),
                 'local_collector':{'checked_at':(now-dt.timedelta(hours=checked_hours_ago)).isoformat(),'status':'connected','results':{},
-                                   'build':collector_build.identity(p.base.VERSION)}}
+                                   'build':collector_build.identity(p.base.VERSION),
+                                   'collection_sha256':collector_build.collection_identity()}}
 
     def test_cloud_daily_run_waits_for_a_connected_windows_collector(self):
         boundary=p.daily_boundary(NOW)+dt.timedelta(days=1)

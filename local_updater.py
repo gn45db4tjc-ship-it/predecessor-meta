@@ -49,6 +49,7 @@ def export_feed(state_folder, out):
     report = publication.publication_report(state)
     receipt = {'schema': 1, 'checked_at': state.get('patch_check', {}).get('checked_at'),
                'build': collector_build.identity(publication.base.VERSION),
+               'collection_sha256': collector_build.collection_identity(),
                'last_full_attempt_at': state.get('last_full_attempt_at'),
                'last_full_seconds': state.get('last_full_seconds'),
                'attempts': report['cohorts'], 'bundles': {}}

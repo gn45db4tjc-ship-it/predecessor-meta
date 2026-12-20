@@ -46,6 +46,8 @@ def stage(output, state_dir, seeds=(), packet=None, *, collector=None):
     if collector is not None:
         # Seed only a check-in. The publisher derives the public status and summary.
         receipt = {'checked_at': '2026-12-01T00:00:00Z', 'status': 'connected'}
+        if collector in ('current', 'different'):
+            receipt['collection_sha256'] = collector_build.collection_identity()
         if collector == 'current':
             receipt['build'] = collector_build.identity(publication.base.VERSION)
         elif collector == 'different':
