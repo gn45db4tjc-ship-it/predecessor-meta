@@ -3387,21 +3387,24 @@ def pred_page_status(error):
 
 def pred_page_category(error, status=None):
     """The fixed category of a page-table failure, from trusted local information only: the exception's class, its
-    numeric status, the category http_get recorded from the exception it caught, and the text of a local fetch exception
-    (http_get's "<Type>: <message> (for <url>)", without the URL). An access answer anywhere in it wins over a network
-    signal, as it does in pred_retryable."""
+    numeric status, the category http_get recorded from the exception it caught, and the text of a local exception
+    (http_get's "<Type>: <message> (for <url>)" without the URL, or an OSError raised on this machine). The text of any
+    other exception, which may quote the page, is never read. An access answer wins over a network signal, as it does
+    in pred_retryable."""
     if isinstance(error, SourceBlocked): return 'blocked'
-    if not isinstance(error, FetchError): return 'read'
+    fetch = isinstance(error, FetchError)
+    failed = 'fetch' if fetch else 'read'
     text = str(error)
-    if text.startswith('Pred.gg collection paused'): return 'paused'
-    if status: return 'refused' if status in (401, 403, 429) else 'fetch'
+    if fetch and text.startswith('Pred.gg collection paused'): return 'paused'
+    if status: return 'refused' if status in (401, 403, 429) else failed
+    if not (fetch or isinstance(error, OSError)): return 'read'
     local = re.sub(r' \(for https?://\S*\)$', '', text)
     if PRED_STOP.search(local): return 'refused'
-    category = getattr(error, 'category', None)
+    category = getattr(error, 'category', None) if fetch else fetch_failure_category(error)
     if category in ('timeout', 'connection'): return category
     if re.search(r'timed out|timeout', local, re.I): return 'timeout'
     if PRED_NETWORK.search(local): return 'connection'
-    return 'fetch'
+    return failed
 
 
 def pred_page_failure(error):
