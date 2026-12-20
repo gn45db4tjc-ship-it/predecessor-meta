@@ -18,6 +18,13 @@ The owner's decisions of 2 October 2026, in the owner's words. They supersede th
   passes, which deploys to production, provided the live site verifies afterward and
   you revert at once if it doesn't. This authorization covers this objective only."
 
+**Addendum, 20 December 2026 (owner's decision-card pick).** Question: "Let Statz's
+Gold+ sample back reviewed grades while Pred.gg can't?" Answer: "Yes, use Statz Gold+".
+A review authored against Statz names `sample_source: "statz"` in its meta review and
+cites Statz hero pages for each reference sample. It activates only on a fresh Statz
+sample of its own rank and patch label; a Statz sample still labelled with an older
+patch keeps grades withheld, and Statz never reactivates a Pred.gg-authored review.
+
 Unchanged: installing on Windows still needs the owner's separate approval. No paid
 APIs; the budget is free GitHub Pages and standard Actions runners. Pred.gg access
 stops are never bypassed.

@@ -5871,6 +5871,9 @@ def validate_guidance_packet(packet,bundle):
     meta=packet['guidance'].get('meta_review')
     if meta is not None:
         if not isinstance(meta,dict) or meta.get('patch')!=packet['patch'] or meta.get('bracket') not in BRACKETS or not meta.get('bracket_label') or meta.get('mode')!='RANKED':raise ValueError('Meta review requires an exact patch and ranked bracket')
+        # 20 Dec 2026 (owner's decision): a review may be authored against Statz's rank sample while Pred.gg cannot be read.
+        statz_sample=meta.get('sample_source','pred')=='statz'
+        if meta.get('sample_source','pred') not in ('pred','statz'):raise ValueError('Meta review sample source must be pred or statz')
         if not meta.get('reviewed_at') or not meta.get('author') or not meta.get('method') or set(meta.get('tier_definitions',{}))!={'S','A','B','C'}:raise ValueError('Meta review requires its author, date, method and grade definitions')
         entries=meta.get('entries');seen=set();plans={(x.get('slug'),x.get('role')) for x in packet['guidance'].get('builds',[])}
         # A new hero's reviewed plan can live in the dated patch supplement for the same patch (Valmont, 1.17).
@@ -5888,7 +5891,7 @@ def validate_guidance_packet(packet,bundle):
             if bundle and not (identity not in packet_plans and identity[0] not in bundle.get('heroes',{})) and (identity[0] not in bundle.get('heroes',{}) or any(k not in [a['key'] for a in bundle['heroes'][identity[0]]['abilities']] for k in row['ability_keys'])):raise ValueError('Meta review ability evidence does not match hero')
             e=row.get('evidence',{});n=_games(e.get('matches'));w=_games(e.get('wonGames'));rate=e.get('winRate')
             if n<100 or w>n or type(rate) not in (int,float) or not math.isfinite(rate) or abs(rate-100*w/n)>0.05:raise ValueError('Meta review needs a valid observed reference sample of at least 100 games')
-            if not str(e.get('url','')).startswith('https://pred.gg/') or not e.get('fetched_at'):raise ValueError('Meta review reference sample requires its source and fetch date')
+            if not str(e.get('url','')).startswith('https://statz.gg/predecessor/heroes/' if statz_sample else 'https://pred.gg/') or not e.get('fetched_at'):raise ValueError('Meta review reference sample requires its source and fetch date')
             if set(row)-{'slug','role','tier','why','watch','ability_keys','evidence','rechecked_at','previous_tier'}:raise ValueError('Unknown meta review entry fields')
             if 'previous_tier' in row and ('rechecked_at' not in row or row['previous_tier'] not in ('S','A','B','C') or row['previous_tier']==row['tier']):raise ValueError('A previous grade needs a recheck and a different grade')
             if 'rechecked_at' in row:

@@ -637,17 +637,19 @@
       const review=bundle.guidance?.meta_review,row=review?.entries?.find(r=>r.slug===slug&&r.role===role);
       if(!row)return null;
       const patchOK=review.patch===bundle.official?.live?.version&&bundle.official?.status==='verified'&&reviewReady();
-      const cohortOK=review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.scoped_statistics?.bracket_label&&review.patch===bundle.scoped_statistics?.patch&&bundle.scoped_statistics?.gameModes?.length===1&&bundle.scoped_statistics.gameModes[0]===review.mode;
-      // This authored review used Pred.gg's cohort. A broader Statz observation
-      // cannot reactivate it or be compared with its saved Pred.gg baseline.
-      const current=performance({slug,role},{source:'pred'}),sampleOK=!!current&&bundle.scoped_statistics?.status==='ok'&&!current.retained&&current.played>=100,active=patchOK&&cohortOK&&sampleOK;
+      // A review names the sample it was authored against (owner's decision of 20 Dec 2026: Statz's rank sample may back
+      // reviewed grades while Pred.gg cannot). Only that same source can activate it; the two are never compared or swapped.
+      const statz=review.sample_source==='statz';
+      const cohortOK=statz?review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.bracket?.label&&review.patch===bundle.patch:
+        review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.scoped_statistics?.bracket_label&&review.patch===bundle.scoped_statistics?.patch&&bundle.scoped_statistics?.gameModes?.length===1&&bundle.scoped_statistics.gameModes[0]===review.mode;
+      const current=performance({slug,role},{source:statz?'statz':'pred'}),sampleOK=!!current&&(statz?bundle.sources?.statz_hero_pages?.status==='ok':bundle.scoped_statistics?.status==='ok')&&!current.retained&&current.played>=100,active=patchOK&&cohortOK&&sampleOK;
       const moved=active&&current?.played>=500&&finite(row.evidence?.winRate)&&Math.abs(current.wr-row.evidence.winRate)>=3;
       return {...row,active:active&&!moved,tier:active&&!moved?row.tier:null,reviewed_tier:row.tier,current,
         // A rechecked entry carries its own date; the full review's date stays available.
         patch:review.patch,bracket:review.bracket_label,reviewed_at:row.rechecked_at||review.reviewed_at,review_reviewed_at:review.reviewed_at,
-        status:!patchOK?'Patch or guidance needs review':!cohortOK?'Review covers a different cohort':bundle.scoped_statistics?.status==='unconfirmed'?'Pred.gg rank unconfirmed; reviewed grade withheld':current?.retained?'Retained sample; refresh required to reassess this tier':!sampleOK?'Current role evidence unavailable or below 100 games':moved?'Statistics moved since review':'Dated editorial judgment',
+        status:!patchOK?'Patch or guidance needs review':!cohortOK?'Review covers a different cohort':!statz&&bundle.scoped_statistics?.status==='unconfirmed'?'Pred.gg rank unconfirmed; reviewed grade withheld':current?.retained?'Retained sample; refresh required to reassess this tier':!sampleOK?'Current role evidence unavailable or below 100 games':moved?'Statistics moved since review':'Dated editorial judgment',
         evidenceMoved:moved,limitedSample:!!current&&current.played<500,
-        definition:review.tier_definitions?.[row.tier],method:review.method};
+        definition:review.tier_definitions?.[row.tier],method:review.method,sample_source:statz?'statz':'pred'};
     }
     function validPicks(picks,{size=5,bans=[],enemies=[]}={}) {
       if(picks.length>size) throw Error('More locked picks than the selected combination size.');
