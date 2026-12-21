@@ -443,6 +443,33 @@ class AttachTests(unittest.TestCase):
             _, retry, _ = self.attempt_with({'carry': self.proxy_failure(407, 'Proxy Authentication Required')})
             self.assertFalse(retry, 'other client errors are not retried')
 
+    def test_a_proxy_refusal_is_not_retried_within_the_collection_either(self):
+        # PredPages.fetch_retrying waits and asks again after a dropped connection (2.53.3); a proxy's 4xx is an answer.
+        import tempfile, urllib.error
+        from pathlib import Path
+        for code, retried in ((401, False), (403, False), (407, False), (429, False), (503, True)):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as root:
+                error, asked, waits = self.proxy_failure(code), [], []
+                def fetch(url):
+                    asked.append(url)
+                    if len(asked) == 1: raise error
+                    return ('<html></html>', 200, .1)
+                pages = pm.PredPages(cache_dir=Path(root), fetch=fetch, sleep=waits.append)
+                if retried:
+                    self.assertEqual(pages.fetch_retrying('https://pred.gg/heroes')[1], 200)
+                    self.assertEqual(len(asked), 2)
+                else:
+                    with self.assertRaises(pm.FetchError): pages.fetch_retrying('https://pred.gg/heroes')
+                    self.assertEqual((len(asked), waits), (1, []), 'asked once, with no wait')
+        with tempfile.TemporaryDirectory() as root:   # a dropped connection is still retried
+            asked = []
+            def flaky(url):
+                asked.append(url)
+                if len(asked) == 1: raise self.http_failure(ConnectionResetError(104, 'reset ' + self.MARK))
+                return ('<html></html>', 200, .1)
+            pm.PredPages(cache_dir=Path(root), fetch=flaky, sleep=lambda s: None).fetch_retrying('https://pred.gg/heroes')
+            self.assertEqual(len(asked), 2)
+
     def test_only_the_standard_tunnel_message_supplies_a_proxy_status(self):
         import http.client, urllib.error
         cases = {'not at the start': (urllib.error.URLError(OSError('page says Tunnel connection failed: 403 Forbidden')), None),

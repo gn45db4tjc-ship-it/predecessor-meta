@@ -814,7 +814,8 @@ def prune_bundles(out, manifest, now=None, keep_days=BUNDLE_KEEP_DAYS):
     folder = Path(out) / 'bundles'
     removed = size = 0
     try:
-        if not folder.is_dir():
+        # A bundles folder that is itself a link or junction points somewhere render_site did not create: leave it.
+        if folder.is_symlink() or getattr(folder, 'is_junction', lambda: False)() or not folder.is_dir():
             return {'removed': 0, 'bytes': 0}
         entries = list(folder.iterdir())
     except OSError:

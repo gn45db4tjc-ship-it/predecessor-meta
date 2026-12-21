@@ -3875,6 +3875,8 @@ class PredPages:
             try:result=self.fetch(url)
             except FetchError as e:
                 if isinstance(e,SourceBlocked) or re.search(r'HTTP [1-4]\d\d\b',str(e)):raise
+                # A proxy that refused the tunnel with a 4xx (tunnel_status) is an answer too, never a dropped connection.
+                if isinstance(getattr(e,'proxy_status',None),int) and e.proxy_status<500:raise
                 if wait is None or self.blocked.is_set():
                     with self.lock:self.failed_in_a_row+=1
                     raise

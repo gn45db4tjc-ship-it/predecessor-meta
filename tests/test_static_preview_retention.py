@@ -118,6 +118,18 @@ class PreviewRetention(unittest.TestCase):
             self.assertEqual(s.prune_bundles(self.out, {'cohorts': {}}), {'removed': 0, 'bytes': 0})
         self.assertTrue(old.exists(), 'a folder that cannot be checked or listed is left for the next render')
 
+    def test_a_linked_bundles_folder_is_left_alone(self):
+        manifest = self.render()
+        old = self.plant('gold-' + '2' * 64 + '.json', 30)
+        real_link = Path.is_symlink
+        with mock.patch.object(Path, 'is_symlink', lambda p: p.name == 'bundles' or real_link(p)):
+            self.assertEqual(s.prune_bundles(self.out, manifest), {'removed': 0, 'bytes': 0})
+        if hasattr(Path, 'is_junction'):
+            with mock.patch.object(Path, 'is_junction', lambda p: p.name == 'bundles', create=True):
+                self.assertEqual(s.prune_bundles(self.out, manifest), {'removed': 0, 'bytes': 0})
+        self.assertTrue(old.exists(), 'a bundles folder that is a link or junction is never pruned')
+        self.assertEqual(s.prune_bundles(self.out, manifest)['removed'], 1, 'a real folder still is')
+
     def test_a_bundle_the_manifest_names_outside_its_cohorts_is_kept(self):
         manifest = self.render()
         elsewhere = self.plant('gold-' + '7' * 64 + '.json', 30)
