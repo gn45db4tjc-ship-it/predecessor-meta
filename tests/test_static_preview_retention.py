@@ -141,6 +141,17 @@ class PreviewRetention(unittest.TestCase):
         self.assertTrue(nested.exists())
         self.assertFalse(superseded.exists(), 'an old file the manifest does not name still goes')
 
+    def test_the_grace_period_is_the_seven_days_issue_260_states(self):
+        # Fixed numbers, not BUNDLE_KEEP_DAYS: a changed constant must fail here.
+        self.assertEqual(s.BUNDLE_KEEP_DAYS, 7)
+        manifest = self.render()
+        now = s.base.now_utc().timestamp()
+        younger = self.plant('gold-' + 'c' * 64 + '.json', 0); os.utime(younger, (now - 6.9 * DAY,) * 2)
+        older = self.plant('gold-' + 'd' * 64 + '.json', 0); os.utime(older, (now - 7.1 * DAY,) * 2)
+        s.prune_bundles(self.out, manifest)
+        self.assertTrue(younger.exists(), 'six days and a bit is inside the grace period')
+        self.assertFalse(older.exists(), 'seven days and a bit is past it')
+
     def test_a_file_exactly_the_grace_period_old_stays_and_one_second_older_goes(self):
         manifest = self.render()
         now = s.base.now_utc()

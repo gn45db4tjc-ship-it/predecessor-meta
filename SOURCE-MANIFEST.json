@@ -305,7 +305,7 @@
     "tests/test_static_pred_hotfix_cohort.py": "3278e59e404032fae02c3f94f88e8afcc1b323ce50a6e378d0dbb3b44f7aba2a",
     "tests/test_static_pred_retries.py": "65086ecc06b8e4dd10e37594123dee11104e655e0a695246cb54d6bd04d05551",
     "tests/test_static_pred_source_supplement.py": "73f6656219f701627747530d1a0586c6ce61a8ee6e2216430b513192436ad6e3",
-    "tests/test_static_preview_retention.py": "73ff90eb2e91e6e34b97836fff1f4551aa380672917a5c4b613aedcd0086f3ca",
+    "tests/test_static_preview_retention.py": "3a65f904524055a83dcc2d85efe21a9c0fab1d84619ca7e6602a8d3b92d3d8c0",
     "tests/test_static_projection.py": "fb1e652427eb597754e17a670ad2c287132ab450fe8f08c97b1974c321d09679",
     "tests/test_static_publication_guidance.py": "6a08ce681287c5a852ff3d769a8423abbddae1e360471dc8308a58176e4fa47e",
     "tests/test_static_publish.py": "cb1091ca6490476019e29f0a404ce0b9403fcdc54eef10deb45d898b1ffab1e3",
