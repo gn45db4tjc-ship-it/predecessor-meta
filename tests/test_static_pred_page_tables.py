@@ -183,8 +183,9 @@ class AttachTests(unittest.TestCase):
         def raising(role):
             if role is None: return pm.FetchError('HTTPError: HTTP Error 503: ' + marker + ' (for https://pred.gg/heroes)')
             if role == 'carry': return KeyError(marker)
-            if role == 'jungle':
-                e = OSError(marker); e.code = 502; return e
+            if role == 'jungle':   # urllib's own HTTPError: its code is a real status (an arbitrary .code attribute is not)
+                import io, urllib.error
+                return urllib.error.HTTPError('https://pred.gg/heroes', 502, marker, {}, io.BytesIO(marker.encode()))
             return table(role, copy.deepcopy(ROWS))
         b = failed_bundle()
         out = pm.attach_pred_page_statistics(b, pages=pages_for(raising))
@@ -193,7 +194,7 @@ class AttachTests(unittest.TestCase):
         details = {e['source']: e['detail'] for e in b['errors']}
         self.assertEqual(details['Pred.gg page table all roles'], 'FetchError (HTTPError): the page could not be fetched (details in the collection log)')
         self.assertEqual(details['Pred.gg page table carry'], 'KeyError: the page could not be read (details in the collection log)')
-        self.assertEqual(details['Pred.gg page table jungle'], 'OSError: HTTP 502: the page could not be read (details in the collection log)')
+        self.assertEqual(details['Pred.gg page table jungle'], 'HTTPError: HTTP 502: the page could not be read (details in the collection log)')
         self.assertEqual(out['roles']['carry']['error'], details['Pred.gg page table carry'])
         # The reader's own reasons, with only validated values, are still published as written.
         b = failed_bundle()
@@ -481,15 +482,21 @@ class AttachTests(unittest.TestCase):
                                                              ('incomplete read', http.client.IncompleteRead(b'x' * 403, 5)))})
         cases.update(self.transients())
         cases.update({'proxy %d' % code: self.proxy_failure(code) for code in (401, 403, 407, 429, 503)})
-        transient, stopping = {'timeout', 'connection'}, {'blocked', 'refused', 'paused'}
+        # Expected (retried the same day, reads as a stop), stated per case rather than derived from the code under test.
+        RETRY, STOP, NEITHER = (True, False), (False, True), (False, False)
+        expected = {'HTTP 404': NEITHER, 'HTTP 410': NEITHER, 'HTTP 503': RETRY, 'HTTP 401': STOP, 'HTTP 403': STOP, 'HTTP 429': STOP,
+                    'socket timeout': RETRY, 'SSL error': RETRY, 'URLError, text reason': RETRY, 'permission error': STOP,
+                    'value error': NEITHER, 'key error': NEITHER, 'unwrapped timeout': RETRY, 'unwrapped value error': NEITHER,
+                    'unwrapped incomplete read': RETRY, 'proxy 401': STOP, 'proxy 403': STOP, 'proxy 407': NEITHER,
+                    'proxy 429': STOP, 'proxy 503': RETRY}
+        expected.update({label: RETRY for label in self.transients()})
+        self.assertEqual(set(expected), set(cases))
         for label, error in cases.items():
             with self.subTest(label):
-                status = pm.pred_page_status(error)
-                category = 'blocked' if isinstance(error, pm.SourceBlocked) else pm.pred_page_category(error, status)
                 text = pm.pred_page_failure(error)
                 self.assertNotIn(self.MARK, text)
-                self.assertEqual(bool(sp.PRED_STOP.search(text)), category in stopping, text)
-                retry = category in transient or bool(status and 500 <= status <= 599)
+                retry, stop = expected[label]
+                self.assertEqual(bool(sp.PRED_STOP.search(text)), stop, text)
                 self.assertEqual(sp.pred_retryable({'errors': [{'severity': 'error', 'source': 'Pred.gg page table', 'detail': text}]}), retry, text)
 
     def test_failure_classes_come_from_numbers_and_types_not_wording(self):
@@ -505,15 +512,42 @@ class AttachTests(unittest.TestCase):
         for label, (error, expected) in cases.items():
             with self.subTest(label):
                 self.assertEqual(pm.fetch_failure_category(error), expected)
+        looped = urllib.error.URLError('placeholder'); looped.reason = looped
+        a, b = urllib.error.URLError('a'), urllib.error.URLError('b'); a.reason, b.reason = b, a
+        for label, error in (('a URLError that is its own reason', looped), ('two URLErrors naming each other', a)):
+            with self.subTest(label):   # the cycle guard ends the walk instead of looping forever
+                self.assertIsNone(pm.fetch_failure_category(error))
+                self.assertIsNone(pm.tunnel_status(error))
+
+    def test_the_published_kind_is_a_bounded_type_name_only(self):
+        url = ' (for https://pred.gg/heroes)'
+        cases = {'a type name': ('ConnectionResetError: ' + self.MARK + url, ' (ConnectionResetError)'),
+                 'a 61-character name': ('E' * 61 + ': ' + self.MARK + url, ' (' + 'E' * 61 + ')'),
+                 'a 62-character name': ('E' * 62 + ': ' + self.MARK + url, ''),
+                 'no name prefix': (self.MARK + ': more' + url, ''),
+                 'a name with a space': ('Bad Name: ' + self.MARK + url, ''),
+                 'a status line': ('HTTP 404 for https://pred.gg/heroes', '')}
+        for label, (message, kind) in cases.items():
+            with self.subTest(label):
+                text = pm.pred_page_failure(pm.FetchError(message))
+                self.assertNotIn(self.MARK, text)
+                self.assertTrue(text.startswith('FetchError' + kind + ': '), text)
 
     def test_only_a_real_status_code_counts(self):
+        import io, urllib.error
         class Coded(Exception):
             def __init__(self, code): super().__init__(self_text); self.code = code
+        class CodedHTTP(urllib.error.HTTPError):
+            def __init__(self, code):
+                super().__init__('https://pred.gg/heroes', 500, self_text, {}, io.BytesIO(b'')); self.code = code
         self_text = 'HTTP 503 for https://pred.gg/heroes'
         for code, expected in ((503, 503), (429, 429), (100, 100), (599, 599), (True, None), (False, None), (99, None), (600, None),
                                (503.0, None), ('503', None), (None, None)):
             with self.subTest(code=code):
-                self.assertEqual(pm.pred_page_status(Coded(code)), expected, 'a non-FetchError message never supplies a status')
+                self.assertEqual(pm.pred_page_status(CodedHTTP(code)), expected, 'an HTTPError code in range')
+                self.assertIsNone(pm.pred_page_status(Coded(code)), 'any other exception\'s code attribute never counts')
+        for other in (SystemExit(403), type('Exit', (Exception,), {'code': 429})('x')):
+            self.assertIsNone(pm.pred_page_status(other), 'a code attribute on another exception is not an HTTP status')
         self.assertEqual(pm.pred_page_status(pm.FetchError(self_text)), 503)
         self.assertIsNone(pm.pred_page_status(pm.FetchError('ValueError: ' + self_text)), 'only at the very start')
 

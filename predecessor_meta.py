@@ -3507,7 +3507,7 @@ def pred_page_status(error):
     """An HTTP status from a number only: the exception's own numeric code, or the status http_get puts at the very start
     of its message ("HTTP 503 for <url>", "HTTP 429 from <url>"), or a proxy's answer to CONNECT (tunnel_status). Text
     elsewhere in a message, such as a page or server body that mentions a status, never counts."""
-    status = getattr(error, 'code', None)
+    status = error.code if isinstance(error, urllib.error.HTTPError) else None   # only urllib's own HTTP status
     if isinstance(status, int) and 100 <= status <= 599: return status   # True and False fall outside the range
     proxy = getattr(error, 'proxy_status', None) if isinstance(error, FetchError) else tunnel_status(error)
     if proxy: return proxy   # a proxy's answer to CONNECT, recorded from the exception itself (tunnel_status)
