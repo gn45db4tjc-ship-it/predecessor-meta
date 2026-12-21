@@ -509,43 +509,6 @@ class AttachTests(unittest.TestCase):
                 self.assertEqual(pm.pred_page_failure(error), type(error).__name__ + ': ' + pm.PRED_FAILURE_REASONS[category]
                                  + ' (details in the collection log)')
 
-    def test_proxy_status_controls_the_initial_request_and_same_day_retry(self):
-        import tempfile
-        import static_publish as sp
-        # The first /heroes request goes through the embedded reader, before the page-table fallback.
-        cases = [
-            ('proxy 407', self.proxy_failure(407, 'Proxy Authentication Required'), [], False, False),
-            ('proxy 407 quoting 503', self.proxy_failure(407, 'HTTP 503'), [], False, False),
-            ('proxy 401', self.proxy_failure(401, 'HTTP 401'), [], False, False),
-            ('proxy 503', self.proxy_failure(503, 'HTTP 401'), [5, 15], True, False),
-            ('origin 401', self.http_failure(self.http_error(401)), [], False, True),
-        ]
-        for name, error, expected_waits, retry, blocked in cases:
-            with self.subTest(name), tempfile.TemporaryDirectory() as root:
-                fetch, waits = Mock(side_effect=error), []
-                pages = pm.PredPages(cache_dir=Path(root), fetch=fetch, sleep=waits.append)
-                b = failed_bundle()
-                b['errors'] = []
-                pm.attach_scoped_statistics(b, pages=pages)
-                self.assertEqual(fetch.call_count, 1 + len(expected_waits))
-                self.assertEqual(waits, expected_waits)
-                self.assertEqual(pages.blocked.is_set(), blocked)
-                self.assertEqual(pages.access_file.exists(), blocked)
-                self.assertEqual(sp.pred_retryable(b), retry)
-                self.assertEqual(len(b['errors']), 1)
-                self.assertIn('HTTP %d' % pm.pred_page_status(error), b['errors'][0]['detail'])
-                self.assertNotIn(self.MARK, repr(b))
-
-        # Table failures keep the original exception for the local log, even after exhausting retries.
-        with tempfile.TemporaryDirectory() as root:
-            error = self.proxy_failure(503, 'HTTP 401')
-            pages = pm.PredPages(cache_dir=Path(root), fetch=Mock(side_effect=error), sleep=Mock())
-            with self.assertRaises(pm.FetchError) as raised:
-                pages.get('https://pred.gg/heroes', kind='table')
-            self.assertIs(raised.exception, error)
-            self.assertFalse(pages.access_file.exists())
-            self.assertNotIn(self.MARK, pm.pred_page_failure(error))
-
     def test_only_the_standard_tunnel_message_supplies_a_proxy_status(self):
         import http.client, urllib.error
         cases = {'not at the start': (urllib.error.URLError(OSError('page says Tunnel connection failed: 403 Forbidden')), None),

@@ -3925,14 +3925,7 @@ class PredPages:
                 except SourceBlocked as e:self.stop_access(e);raise
                 except FetchError as e:
                     # Pred.gg's own 401 stops access; a proxy's answer (proxy_status) is this machine's network path.
-                    proxy=getattr(e,'proxy_status',None)
-                    if proxy is None and re.search(r'HTTP 401\b',str(e)):self.stop_access(e)
-                    if isinstance(proxy,int) and kind=='payloads':
-                        # Embedded readers use str(error) for same-day retries. The URLError wrapper and
-                        # proxy reason can contradict the status. Table failures keep the original for logging.
-                        answer=FetchError('Proxy CONNECT: HTTP %d' % proxy)
-                        answer.proxy_status=proxy
-                        raise answer from e
+                    if getattr(e,'proxy_status',None) is None and re.search(r'HTTP 401\b',str(e)):self.stop_access(e)
                     raise
                 if kind=='table':
                     record={'schema':1,'kind':'table','url':url,'fetched_at':iso(now_utc()),'seconds':secs,'table':pred_page_table(raw),'cache_hit':False}
