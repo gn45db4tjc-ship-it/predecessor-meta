@@ -3874,9 +3874,10 @@ class PredPages:
         for wait in (*waits,None):
             try:result=self.fetch(url)
             except FetchError as e:
-                if isinstance(e,SourceBlocked) or re.search(r'HTTP [1-4]\d\d\b',str(e)):raise
-                # A proxy that refused the tunnel with a 4xx (tunnel_status) is an answer too, never a dropped connection.
-                if isinstance(getattr(e,'proxy_status',None),int) and e.proxy_status<500:raise
+                # A proxy that answered CONNECT (tunnel_status) is judged by its status alone, never by its reason
+                # text: a 4xx is an answer, a 5xx is retried like any server error.
+                proxy=getattr(e,'proxy_status',None)
+                if isinstance(e,SourceBlocked) or (proxy<500 if isinstance(proxy,int) else re.search(r'HTTP [1-4]\d\d\b',str(e))):raise
                 if wait is None or self.blocked.is_set():
                     with self.lock:self.failed_in_a_row+=1
                     raise
@@ -3923,7 +3924,8 @@ class PredPages:
                 try:raw,_,secs=self.fetch_retrying(url)
                 except SourceBlocked as e:self.stop_access(e);raise
                 except FetchError as e:
-                    if re.search(r'HTTP 401\b',str(e)):self.stop_access(e)
+                    # Pred.gg's own 401 stops access; a proxy's answer (proxy_status) is this machine's network path.
+                    if getattr(e,'proxy_status',None) is None and re.search(r'HTTP 401\b',str(e)):self.stop_access(e)
                     raise
                 if kind=='table':
                     record={'schema':1,'kind':'table','url':url,'fetched_at':iso(now_utc()),'seconds':secs,'table':pred_page_table(raw),'cache_hit':False}

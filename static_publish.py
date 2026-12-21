@@ -793,6 +793,25 @@ def is_bundle_name(name):
                                    and not DIGEST_WORD.search(m['hero'])))
 
 
+FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+
+
+def folder_attributes(folder):
+    """Windows file attributes of the folder itself, not what it points to (0 where the platform has none)."""
+    return getattr(os.lstat(folder), 'st_file_attributes', 0)
+
+
+def linked_folder(folder):
+    """True for a symlink or a Windows junction. Path.is_junction only exists from Python 3.12 and the installer
+    accepts 3.10, so a reparse point in the folder's own attributes counts too (VERIFY-8, PR #261)."""
+    if folder.is_symlink():
+        return True
+    junction = getattr(folder, 'is_junction', None)
+    if callable(junction) and junction():
+        return True
+    return bool(folder_attributes(folder) & FILE_ATTRIBUTE_REPARSE_POINT)
+
+
 def manifest_bundle_urls(value):
     """Every 'bundles/...' path the manifest names (full bundles, projection parts and hero files)."""
     if isinstance(value, dict):
@@ -815,7 +834,7 @@ def prune_bundles(out, manifest, now=None, keep_days=BUNDLE_KEEP_DAYS):
     removed = size = 0
     try:
         # A bundles folder that is itself a link or junction points somewhere render_site did not create: leave it.
-        if folder.is_symlink() or getattr(folder, 'is_junction', lambda: False)() or not folder.is_dir():
+        if not folder.is_dir() or linked_folder(folder):
             return {'removed': 0, 'bytes': 0}
         entries = list(folder.iterdir())
     except OSError:

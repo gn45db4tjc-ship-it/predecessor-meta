@@ -470,6 +470,45 @@ class AttachTests(unittest.TestCase):
             pm.PredPages(cache_dir=Path(root), fetch=flaky, sleep=lambda s: None).fetch_retrying('https://pred.gg/heroes')
             self.assertEqual(len(asked), 2)
 
+    def test_a_proxy_status_wins_over_its_reason_text(self):
+        # VERIFY-8: a proxy 503 whose reason phrase says "HTTP 401" took one attempt and recorded a Pred.gg source block.
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as root:
+            asked = []
+            def fetch(url):
+                asked.append(url)
+                raise self.proxy_failure(503, 'HTTP 401 Unauthorized')
+            pages = pm.PredPages(cache_dir=Path(root), fetch=fetch, sleep=lambda s: None)
+            with self.assertRaises(pm.FetchError):
+                pages.get('https://pred.gg/heroes', kind='table')
+            self.assertEqual(len(asked), 1 + len(pm.PRED_RETRY_WAITS), 'a proxy 5xx is retried like any server error')
+            self.assertFalse(pages.blocked.is_set(), 'and records no Pred.gg source block')
+        with tempfile.TemporaryDirectory() as root:   # a proxy 401 is not Pred.gg's 401 either
+            pages = pm.PredPages(cache_dir=Path(root), fetch=lambda url: (_ for _ in ()).throw(self.proxy_failure(401, 'Unauthorized')),
+                                 sleep=lambda s: None)
+            with self.assertRaises(pm.FetchError):
+                pages.get('https://pred.gg/heroes', kind='table')
+            self.assertFalse(pages.blocked.is_set())
+        with tempfile.TemporaryDirectory() as root:   # while Pred.gg's own 401 still stops access
+            pages = pm.PredPages(cache_dir=Path(root), fetch=lambda url: (_ for _ in ()).throw(self.http_failure(self.http_error(401))),
+                                 sleep=lambda s: None)
+            with self.assertRaises(pm.FetchError):
+                pages.get('https://pred.gg/heroes', kind='table')
+            self.assertTrue(pages.blocked.is_set())
+
+    def test_an_unwrapped_transport_error_publishes_its_own_category(self):
+        # VERIFY-8 M24: retry/stop alone cannot tell 'connection' from 'read' here, since both lines name IncompleteRead.
+        import http.client
+        for label, error, category in (('incomplete read', http.client.IncompleteRead(b'x' * 403, 5), 'connection'),
+                                       ('remote disconnected', http.client.RemoteDisconnected(self.MARK), 'connection'),
+                                       ('timeout', TimeoutError(self.MARK), 'timeout'),
+                                       ('value error', ValueError(self.MARK), 'read')):
+            with self.subTest(label):
+                self.assertEqual(pm.pred_page_category(error, None), category)
+                self.assertEqual(pm.pred_page_failure(error), type(error).__name__ + ': ' + pm.PRED_FAILURE_REASONS[category]
+                                 + ' (details in the collection log)')
+
     def test_only_the_standard_tunnel_message_supplies_a_proxy_status(self):
         import http.client, urllib.error
         cases = {'not at the start': (urllib.error.URLError(OSError('page says Tunnel connection failed: 403 Forbidden')), None),

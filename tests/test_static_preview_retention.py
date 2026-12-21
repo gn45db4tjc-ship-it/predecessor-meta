@@ -128,7 +128,22 @@ class PreviewRetention(unittest.TestCase):
             with mock.patch.object(Path, 'is_junction', lambda p: p.name == 'bundles', create=True):
                 self.assertEqual(s.prune_bundles(self.out, manifest), {'removed': 0, 'bytes': 0})
         self.assertTrue(old.exists(), 'a bundles folder that is a link or junction is never pruned')
-        self.assertEqual(s.prune_bundles(self.out, manifest)['removed'], 1, 'a real folder still is')
+        # Python 3.10 and 3.11 have no Path.is_junction (the installer accepts 3.10): the reparse-point attribute decides.
+        reparse = lambda folder: s.FILE_ATTRIBUTE_REPARSE_POINT if folder.name == 'bundles' else 0
+        with mock.patch.object(Path, 'is_junction', None, create=True), mock.patch.object(s, 'folder_attributes', reparse):
+            self.assertEqual(s.prune_bundles(self.out, manifest), {'removed': 0, 'bytes': 0})
+        self.assertTrue(old.exists(), 'a junction is recognised without Path.is_junction')
+        with mock.patch.object(Path, 'is_junction', None, create=True), mock.patch.object(s, 'folder_attributes', lambda f: 0x10):
+            self.assertEqual(s.prune_bundles(self.out, manifest)['removed'], 1, 'an ordinary folder (directory attribute only) is still pruned')
+        self.assertFalse(old.exists())
+
+    def test_the_folder_attributes_are_its_own_not_its_targets(self):
+        lstat = mock.Mock(return_value=mock.Mock(st_file_attributes=s.FILE_ATTRIBUTE_REPARSE_POINT | 0x10))
+        with mock.patch.object(s.os, 'lstat', lstat):
+            self.assertTrue(s.folder_attributes(self.out) & s.FILE_ATTRIBUTE_REPARSE_POINT)
+        lstat.assert_called_once_with(self.out)
+        with mock.patch.object(s.os, 'lstat', mock.Mock(return_value=object())):
+            self.assertEqual(s.folder_attributes(self.out), 0, 'no attributes outside Windows')
 
     def test_a_bundle_the_manifest_names_outside_its_cohorts_is_kept(self):
         manifest = self.render()
