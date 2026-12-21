@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "title": "Scheduled recheck, 21 Dec 2026 18:32 UTC (triggered pass)",
+  "reviewed_at": "2026-12-21T18:55:00+00:00",
+  "reviewer": "Claude, scheduled recheck runner (Predecessor Meta rechecks, cloud routine)",
+  "scope": "Triggered pass on the live queue of the publication of 2026-12-21T18:19:00+00:00 (publish run 50867138905, tool 2.59.0; collection 2026-12-21 about 12:13-12:15 CST). Items: plan-mechanics:legion/carry, plan-mechanics:legion/midlane, new-hero:faith, patch-change:17b9782d8e51fc. The weekly backstop weekly:2026-W51 is not part of this pass and stays queued. Pred.gg failed on all seven ranks ('no structured page responses found'); Statz hero pages were read on every rank but still label the sample patch 1.18. Not a full review.",
+  "standard": "docs/RECHECK-RUNNER.md: a plan-mechanics item whose reasoning still holds gets its precondition text updated from the live source and is checked and retained; otherwise unresolved.",
+  "evidence": {
+    "manifest_published_at": "2026-12-21T18:19:00+00:00",
+    "publish_run": "50867138905",
+    "tool_version": "2.59.0",
+    "collection": "2026-12-21T12:13:12-06:00 (Gold+ bundle generated_at), status partial (Pred.gg failed)",
+    "official": "Patch_Notes_1.19.1 (e2fa9bfd68ca...), PatchNotes_1.19 (8dcd7e6839fb...), Patch_Notes_1.18.2 (76fea1ff79f4...) fetched 2026-12-21 12:12:40-12:12:44 CST; patch_check verifies 1.19",
+    "bundles": "qa/live-bundles via tests/fetch_live_bundles.py (sha256-checked), seven ranks"
+  },
+  "entries": [
+    {
+      "kind": "plan",
+      "slug": "legion",
+      "role": "carry",
+      "queue_id": "plan-mechanics:legion/carry",
+      "verdict": "checked and retained",
+      "reason": "The only reported change is the Item Dread precondition. On all seven ranks the live Dread record (omeda.city items.json, fetched 2026-12-21T12:12:45-06:00) now puts the trigger phrase 'Magical Damage from a Hero:' in the effect's condition ('On receiving Magical Damage from a Hero:') instead of at the start of its text, as the pinned Statz text of the 1.19 build pass did ('On receiving' + 'Magical Damage from a Hero: ...'). The words are identical once joined: Vital Shield blocks 25% of magical damage from a hero for 3s and returns after 15s without hero damage; stats are unchanged (55 physical power, 12 physical penetration, 40 magical armor), completed item. None of the official 1.18.2, 1.19 or 1.19.1 notes changes Dread (the only 'Dread' entries are Argus's Dread Nova). The plan's reason for Dread (magical-damage protection for a physical carry) holds, so the precondition now carries the live text; no plan part changed.",
+      "limitation": "A format change in the source, not a mechanics change. The pinned text now matches the omeda.city record that every rank shows in this collection; if a later collection takes Dread from a Statz hero page again in the old split, the plan will flag again for the same wording-only reason (source reconciliation cannot absorb it because the validator accepts reconciliation sources from pred.gg only). Bronze+ Legion Carry stays inactive for its known rank-specific Legacy text, and Paragon+ has no Statz item text. No 1.19 kit or item text is published by any source this app reads. No in-game test.",
+      "mechanics_checked": [
+        "Item Dread: stats, effects and completed_item against all seven live bundles",
+        "Official 1.18.2, 1.19 and 1.19.1 notes: no Dread item change"
+      ],
+      "text_changed": [
+        "source_preconditions.items.Dread.effects[0].condition and .text (same words, new split)"
+      ],
+      "reviewed_at": "2026-12-21T18:55:00+00:00",
+      "sources": [
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+          "fetched_at": "2026-12-21T12:12:40-06:00"
+        },
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+          "fetched_at": "2026-12-21T12:12:42-06:00"
+        },
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+          "fetched_at": "2026-12-21T12:12:44-06:00"
+        },
+        {
+          "url": "https://omeda.city/items.json",
+          "fetched_at": "2026-12-21T12:12:45-06:00"
+        }
+      ]
+    },
+    {
+      "kind": "plan",
+      "slug": "legion",
+      "role": "midlane",
+      "queue_id": "plan-mechanics:legion/midlane",
+      "verdict": "checked and retained",
+      "reason": "The only reported change is the Item Dread precondition. On all seven ranks the live Dread record (omeda.city items.json, fetched 2026-12-21T12:12:45-06:00) now puts the trigger phrase 'Magical Damage from a Hero:' in the effect's condition ('On receiving Magical Damage from a Hero:') instead of at the start of its text, as the pinned Statz text of the 1.19 build pass did ('On receiving' + 'Magical Damage from a Hero: ...'). The words are identical once joined: Vital Shield blocks 25% of magical damage from a hero for 3s and returns after 15s without hero damage; stats are unchanged (55 physical power, 12 physical penetration, 40 magical armor), completed item. None of the official 1.18.2, 1.19 or 1.19.1 notes changes Dread (the only 'Dread' entries are Argus's Dread Nova). The plan's reason for Dread (magical-damage protection for a physical carry) holds, so the precondition now carries the live text; no plan part changed.",
+      "limitation": "A format change in the source, not a mechanics change. The pinned text now matches the omeda.city record that every rank shows in this collection; if a later collection takes Dread from a Statz hero page again in the old split, the plan will flag again for the same wording-only reason (source reconciliation cannot absorb it because the validator accepts reconciliation sources from pred.gg only). Bronze+ Legion Carry stays inactive for its known rank-specific Legacy text, and Paragon+ has no Statz item text. No 1.19 kit or item text is published by any source this app reads. No in-game test.",
+      "mechanics_checked": [
+        "Item Dread: stats, effects and completed_item against all seven live bundles",
+        "Official 1.18.2, 1.19 and 1.19.1 notes: no Dread item change"
+      ],
+      "text_changed": [
+        "source_preconditions.items.Dread.effects[0].condition and .text (same words, new split)"
+      ],
+      "reviewed_at": "2026-12-21T18:55:00+00:00",
+      "sources": [
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+          "fetched_at": "2026-12-21T12:12:40-06:00"
+        },
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+          "fetched_at": "2026-12-21T12:12:42-06:00"
+        },
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+          "fetched_at": "2026-12-21T12:12:44-06:00"
+        },
+        {
+          "url": "https://omeda.city/items.json",
+          "fetched_at": "2026-12-21T12:12:45-06:00"
+        }
+      ]
+    },
+    {
+      "kind": "plan",
+      "slug": "faith",
+      "role": "support",
+      "queue_id": "new-hero:faith",
+      "verdict": "unresolved",
+      "reason": "Faith has her official kit (official-additions.json) but no role sample on any rank: Statz and Pred.gg do not list her yet (Gold+ support 'unavailable'). A first grade or plan without any sample or source kit text would be a guess.",
+      "limitation": "Waits for a source to list Faith. A first build plan from the official kit alone is proposed separately in PR #281, which this pass does not duplicate.",
+      "reviewed_at": "2026-12-21T18:55:00+00:00",
+      "sources": [
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+          "fetched_at": "2026-12-21T12:12:42-06:00"
+        },
+        {
+          "url": "https://statz.gg/predecessor/hero-tier-list/gold",
+          "fetched_at": "2026-12-21T12:12:45-06:00"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "patch-change:17b9782d8e51fc: unresolved. Guidance was reviewed for patch 1.18 and the live patch is 1.19. Statz still labels every rank's sample patch 1.18 (Gold+ tier list fetched 2026-12-21T12:12:45-06:00) and Pred.gg could not be read, so there is no 1.19 sample to re-grade against. Needs the 1.19 strategy review once Statz labels its sample 1.19, or the interim review proposed in PR #281. No grade changed."
+  ]
+}

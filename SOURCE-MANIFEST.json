@@ -186,7 +186,7 @@
     "recommendation_view.js": "e91043d234099c260802a1c35e76bc0e963a85cc030d7f73a5b5c0cdc7b7a559",
     "review_gate.py": "249514f03de92b9528886c74553113ee1ef389dcd47539e73d9b03aa512190cb",
     "review_queue.cjs": "4b791e5229ee4166fd9c9ebd64a4f602be3a65639cdd8a0a1b5b55784f960e0d",
-    "reviewed_guidance.json": "ffbb9f779992f1e1e624f51cfffb7a236cb10001433d84a04df2d56c8ad815b4",
+    "reviewed_guidance.json": "52faa641f68dfcfa751254ec9d5241f6ea001b6250201867c9fe7a346c918394",
     "shared_server.py": "1fff1e172f74d5764ed1ee9671fba59ec4c1eb7b4f87b0959eaf532602a339f7",
     "skill_guide.js": "d5b9d7c9d5cbb2d0bd5e41b2c9c9d73116caf9f0ef1e82cb58c211a4dc6c1312",
     "static_client.js": "02cb80eb3245af2ffe311238e865bc0123c8a9c461393d13eb93e02b5439fa61",
@@ -415,6 +415,8 @@
     "tests/held_rechecks.test.cjs": "26f307fe8b741569cca755e3ddc1eddc9f2335f42ca0d921eeb891509e3eb739",
     "official-additions.json": "71be38ad01da47b718a4b4836928264d3b21fb3b93c3144c92f8c24eb2b72337",
     "tests/fixtures/statz/items-sample.html": "6be25fd31c97800ef3b632ef0b870554d1dcce0436dfd68114ddc399e79fb091",
-    "tests/test_static_official_additions.py": "1b48d0dfd31041fce8c77d3eee19a37edc24b8d09e0e91c6c9e21badf1a82a98"
+    "tests/test_static_official_additions.py": "1b48d0dfd31041fce8c77d3eee19a37edc24b8d09e0e91c6c9e21badf1a82a98",
+    "docs/rechecks/2026-12-21-1832-ledger.json": "5aa0ac9ccf91bc67cb31c093f806eb24d5d30fb78e54b0d30fa2369a7517b06a",
+    "docs/rechecks/2026-12-21-1832.md": "488f6824634e22eb1f9169bb8d821cc6c8a9180910586c57063fa662592ea108"
   }
 }
