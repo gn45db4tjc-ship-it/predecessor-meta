@@ -44,6 +44,7 @@ Sections in this file:
 
 import argparse
 import copy
+import errno
 import hashlib
 import secrets
 import socket
@@ -196,6 +197,60 @@ class SourceBlocked(FetchError):
     """Raised on HTTP 429/403: the site is rate-limiting or blocking us. We stop, we do not hammer."""
 
 
+# What a same-day Pred.gg retry must never follow (an access answer, a pause or a stop) and what another collection can
+# fix (a dropped or timed-out connection, or a server error). static_publish.pred_retryable reads published error details
+# with PRED_STOP and PRED_TRANSIENT. pred_page_failure reads an HTTP status only from a number (pred_page_status), and
+# applies PRED_STOP_WORDS and PRED_NETWORK to trusted local exception text to choose a fixed category: a bare number in
+# that text is a transport detail such as IncompleteRead's byte counts, never a status (2.53.3; PR #261).
+PRED_STOP_WORDS = re.compile(r'blocked|rate.limit|paused|stopped|access', re.I)
+PRED_STOP = re.compile(r'\b(?:401|403|429)\b|' + PRED_STOP_WORDS.pattern, re.I)
+PRED_NETWORK = re.compile(r'URLError|SSL|EOF|timed out|[Tt]imeout|Connection\w*Error|RemoteDisconnected|IncompleteRead|temporar', re.I)
+PRED_TRANSIENT = re.compile(r'HTTP 5\d\d\b|' + PRED_NETWORK.pattern, re.I)
+# Windows socket errors for a timed-out request: 121 (the semaphore timeout period has expired) and 10060 (WSAETIMEDOUT).
+TIMEOUT_WINERRORS = (121, 10060)
+
+
+# http.client raises OSError('Tunnel connection failed: <code> <reason>') when a proxy refuses CONNECT, and urllib wraps it
+# in URLError. Only that standard-library prefix at the very start of the OSError's own message counts, so a proxy's
+# 401/403/429 is an access answer (VERIFY-5, PR #261) while a byte count or page text naming a number never is.
+TUNNEL_FAILURE = re.compile(r'Tunnel connection failed: ([1-5]\d\d)(?:\s|$)')
+
+
+def tunnel_status(error):
+    """The status a proxy answered CONNECT with, or None. Follows a URLError's reason; reads no other text."""
+    seen = set()
+    while isinstance(error, BaseException) and id(error) not in seen:
+        seen.add(id(error))
+        if 'URLError' in {c.__name__ for c in type(error).__mro__}:
+            error = getattr(error, 'reason', None); continue
+        if isinstance(error, OSError) and error.args and isinstance(error.args[0], str):
+            m = TUNNEL_FAILURE.match(error.args[0])
+            return int(m.group(1)) if m else None
+        return None
+    return None
+
+
+def fetch_failure_category(error):
+    """'timeout', 'connection' or None for an exception http_get caught, from its class and error numbers only (no
+    message text), so a localized or unusual message still reads as what it is."""
+    seen = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        names = {c.__name__ for c in type(error).__mro__}
+        number = getattr(error, 'winerror', None) if isinstance(getattr(error, 'winerror', None), int) else None
+        if names & {'TimeoutError', 'timeout'} or number in TIMEOUT_WINERRORS or getattr(error, 'errno', None) == getattr(errno, 'ETIMEDOUT', -1):
+            return 'timeout'
+        if names & {'ConnectionError', 'RemoteDisconnected', 'IncompleteRead', 'SSLError', 'EOFError'}:
+            return 'connection'
+        # urllib wraps a socket failure in URLError; its reason is the underlying exception.
+        if 'URLError' in names:
+            reason = getattr(error, 'reason', None)
+            if isinstance(reason, BaseException): error = reason; continue
+            return 'connection'
+        break
+    return None
+
+
 ABORT = threading.Event()   # set when statz.gg blocks a request; only statz requests honour it
 
 
@@ -233,6 +288,8 @@ def http_get(url, timeout=REQUEST_TIMEOUT, retries=0):
                 raise last
         except Exception as e:
             last = FetchError("%s: %s (for %s)" % (type(e).__name__, e, url))
+            last.category = fetch_failure_category(e)
+            last.proxy_status = tunnel_status(e)
         if attempt < retries:
             time.sleep(1.5)
     raise last
@@ -3392,18 +3449,18 @@ class _PredPageParser(HTMLParser):
             self.span_text = []
         elif tag == 'table':
             self.tables += 1
-            if self.tables > 1: raise ValueError('Pred.gg page: more than one statistics table')
+            if self.tables > 1: raise PredPageError('Pred.gg page: more than one statistics table')
         elif self.tables == 1:
             if tag == 'thead': self.in_head = True
             elif tag == 'tbody': self.in_body = True
             elif tag == 'tr' and self.in_body:
-                if self.row is not None: raise ValueError('Pred.gg page: nested table row')
+                if self.row is not None: raise PredPageError('Pred.gg page: nested table row')
                 self.row = {'cells': [], 'href': None, 'label': None}
             elif tag in ('td', 'th'):
-                if self.cell is not None: raise ValueError('Pred.gg page: nested table cell')
+                if self.cell is not None: raise PredPageError('Pred.gg page: nested table cell')
                 self.cell = []
             elif tag == 'a' and self.row is not None and self.cell is not None and not self.row['cells']:
-                if self.row['href'] is not None: raise ValueError('Pred.gg page: two hero links in one row')
+                if self.row['href'] is not None: raise PredPageError('Pred.gg page: two hero links in one row')
                 self.row['href'] = a.get('href'); self.row['label'] = a.get('aria-label')
 
     def handle_endtag(self, tag):
@@ -3418,7 +3475,7 @@ class _PredPageParser(HTMLParser):
                 elif self.row is not None: self.row['cells'].append(text)
             elif tag == 'tr' and self.row is not None:
                 self.rows.append(self.row); self.row = None
-                if len(self.rows) > PRED_PAGE_MAX_ROWS: raise ValueError('Pred.gg page: too many table rows')
+                if len(self.rows) > PRED_PAGE_MAX_ROWS: raise PredPageError('Pred.gg page: too many table rows')
             elif tag == 'thead': self.in_head = False
             elif tag == 'tbody': self.in_body = False
 
@@ -3427,41 +3484,108 @@ class _PredPageParser(HTMLParser):
         elif self.span_text is not None: self.span_text.append(data)
 
 
+class PredPageError(ValueError):
+    """A page-table check failed. Its message is a fixed reason plus only values the reader validated (a hero slug, a
+    version number, a rank name), never page text, so it may be published in the bundle's errors."""
+
+
+# What a page-table failure publishes after its type and status, by fixed category (PR #261). Each wording carries the
+# word static_publish.pred_retryable reads for that category, and no other: the transient ones match PRED_TRANSIENT,
+# the stopping ones match PRED_STOP, and the rest match neither.
+PRED_FAILURE_REASONS = {
+    'blocked': 'Pred.gg refused or limited access; no further requests were sent',
+    'refused': 'the request reported that access was refused',
+    'paused': 'Pred.gg collection paused; no request was sent',
+    'timeout': 'the request timed out',
+    'connection': 'the connection failed (a temporary network error)',
+    'fetch': 'the page could not be fetched',
+    'read': 'the page could not be read',
+}
+
+
+def pred_page_status(error):
+    """An HTTP status from a number only: the exception's own numeric code, or the status http_get puts at the very start
+    of its message ("HTTP 503 for <url>", "HTTP 429 from <url>"), or a proxy's answer to CONNECT (tunnel_status). Text
+    elsewhere in a message, such as a page or server body that mentions a status, never counts."""
+    status = error.code if isinstance(error, urllib.error.HTTPError) else None   # only urllib's own HTTP status
+    if isinstance(status, int) and 100 <= status <= 599: return status   # True and False fall outside the range
+    proxy = getattr(error, 'proxy_status', None) if isinstance(error, FetchError) else tunnel_status(error)
+    if proxy: return proxy   # a proxy's answer to CONNECT, recorded from the exception itself (tunnel_status)
+    m = re.match(r'HTTP ([1-5]\d\d) (?:for|from) https?://', str(error)) if isinstance(error, FetchError) else None
+    return int(m.group(1)) if m else None
+
+
+def pred_page_category(error, status=None):
+    """The fixed category of a page-table failure, from trusted local information only: the exception's class, its
+    numeric status, the category http_get recorded from the exception it caught, and the text of a local exception
+    (http_get's "<Type>: <message> (for <url>)" without the URL, or an OSError raised on this machine). The text of any
+    other exception, which may quote the page, is never read. A real HTTP status comes only from pred_page_status, so a
+    number in local text ("IncompleteRead(403 bytes read, 5 more expected)") is never read as 401/403/429; an access
+    answer in words still wins over a network signal, as it does in pred_retryable (VERIFY-3 of PR #261)."""
+    if isinstance(error, SourceBlocked): return 'blocked'
+    fetch = isinstance(error, FetchError)
+    failed = 'fetch' if fetch else 'read'
+    text = str(error)
+    if fetch and text.startswith('Pred.gg collection paused'): return 'paused'
+    if status: return 'refused' if status in (401, 403, 429) else failed
+    if not (fetch or isinstance(error, OSError)): return fetch_failure_category(error) or 'read'   # class only, never its text
+    local = re.sub(r' \(for https?://\S*\)$', '', text)
+    if PRED_STOP_WORDS.search(local): return 'refused'
+    category = getattr(error, 'category', None) if fetch else fetch_failure_category(error)
+    if category in ('timeout', 'connection'): return category
+    if re.search(r'timed out|timeout', local, re.I): return 'timeout'
+    if PRED_NETWORK.search(local): return 'connection'
+    return failed
+
+
+def pred_page_failure(error):
+    """What the bundle publishes for a page-table failure: the reader's own fixed reason, or for any other exception
+    its type, a status and a fixed category reason. Page and server text stay in the local log only (Muse, PR #241
+    round 12, on the reader of PR #259). The category keeps what static_publish.pred_retryable reads: a 5xx, a dropped
+    or timed-out connection is retried the same day, an access answer, a stop or a pause never is (PR #261)."""
+    if isinstance(error, PredPageError): return str(error)
+    status = pred_page_status(error)
+    kind = re.match(r'([A-Za-z_][A-Za-z0-9_]{0,60}): ', str(error)) if isinstance(error, FetchError) and not status else None
+    kind = ' (' + kind.group(1) + ')' if kind else ''
+    return (type(error).__name__ + kind + (': HTTP %d' % status if status else '') + ': '
+            + PRED_FAILURE_REASONS[pred_page_category(error, status)] + ' (details in the collection log)')
+
+
 def pred_page_table(html):
     """The /heroes table and the filter its controls state: {'version_id', 'version', 'modes', 'ranks', 'role', 'rows'}.
     Each row: {'slug', 'name', 'winRate', 'banRate', 'pickRate', 'matches'}. Anything unexpected raises ValueError."""
-    if not isinstance(html, str) or len(html) > 8 * 1024 * 1024: raise ValueError('Pred.gg page: missing or oversized page')
+    if not isinstance(html, str) or len(html) > 8 * 1024 * 1024: raise PredPageError('Pred.gg page: missing or oversized page')
     p = _PredPageParser(); p.feed(html); p.close()
-    if p.tables != 1: raise ValueError('Pred.gg page: no statistics table found')
-    if p.headers != PRED_PAGE_HEADERS: raise ValueError('Pred.gg page: table headers changed: ' + repr(p.headers[:10]))
+    if p.tables != 1: raise PredPageError('Pred.gg page: no statistics table found')
+    if p.headers != PRED_PAGE_HEADERS: log('Pred.gg page: table headers changed: ' + repr(p.headers[:10])); raise PredPageError('Pred.gg page: table headers changed')
     versions = [s for s in p.spans if s.startswith('Current Version')]
-    if len(versions) != 1: raise ValueError('Pred.gg page: current version label missing or repeated')
+    if len(versions) != 1: raise PredPageError('Pred.gg page: current version label missing or repeated')
     m = re.fullmatch(r'Current Version \((\d+\.\d+(?:\.\d+)?)\)', versions[0])
-    if not m: raise ValueError('Pred.gg page: unreadable version label ' + repr(versions[0]))
+    if not m: log('Pred.gg page: unreadable version label ' + repr(versions[0])); raise PredPageError('Pred.gg page: unreadable version label')
     # Unnamed hidden inputs, in page order: version id, game mode(s), rank IDs (empty when no rank filter applies) and
     # the minimum-matches filter, which must be empty ("No minimum matches") so no hero is left out of the table.
     unnamed = [v for n, v in p.inputs if not n]
     roles = [v for n, v in p.inputs if n == 'role']
-    if len(unnamed) != 4 or len(roles) != 1: raise ValueError('Pred.gg page: filter controls changed')
+    if len(unnamed) != 4 or len(roles) != 1: raise PredPageError('Pred.gg page: filter controls changed')
     version_id, mode_value, rank_value, minimum = unnamed
-    if minimum: raise ValueError('Pred.gg page: a minimum-matches filter is applied')
+    if minimum: raise PredPageError('Pred.gg page: a minimum-matches filter is applied')
     if not re.fullmatch(r'\d+', version_id) or not re.fullmatch(r'[A-Z_]+(?:,[A-Z_]+)*', mode_value) or not re.fullmatch(r'(?:\d+(?:,\d+)*)?', rank_value):
-        raise ValueError('Pred.gg page: unreadable filter controls')
+        raise PredPageError('Pred.gg page: unreadable filter controls')
     rows = []; seen = set()
     for r in p.rows:
         c = r['cells']
-        if len(c) != len(PRED_PAGE_HEADERS): raise ValueError('Pred.gg page: row has %d cells' % len(c))
+        if len(c) != len(PRED_PAGE_HEADERS): raise PredPageError('Pred.gg page: row has %d cells' % len(c))
         hm = re.fullmatch(r'/heroes/([a-z0-9]+(?:-[a-z0-9]+)*)', r['href'] or '')
-        if not hm or not r['label'] or c[0] != r['label']: raise ValueError('Pred.gg page: hero link or name changed')
-        if hm.group(1) in seen: raise ValueError('Pred.gg page: duplicate hero ' + hm.group(1))
+        if not hm or not r['label'] or c[0] != r['label']: raise PredPageError('Pred.gg page: hero link or name changed')
+        if hm.group(1) in seen: raise PredPageError('Pred.gg page: duplicate hero ' + hm.group(1))
         seen.add(hm.group(1))
         # A hero with no games in the filter is listed with "NaN%" as its win rate.
-        if not re.fullmatch(r'\d{1,9}', c[6]): raise ValueError('Pred.gg page: unreadable games for ' + hm.group(1))
+        if not re.fullmatch(r'\d{1,9}', c[6]): raise PredPageError('Pred.gg page: unreadable games for ' + hm.group(1))
         no_games = c[6] == '0' and c[1] == 'NaN%'
         rates = [PRED_PAGE_PCT.fullmatch(x) for x in c[2 if no_games else 1:4]]
-        if not all(rates): raise ValueError('Pred.gg page: unreadable rates for ' + hm.group(1))
+        if not all(rates): raise PredPageError('Pred.gg page: unreadable rates for ' + hm.group(1))
         values = [float(x.group(1)) for x in rates]
-        if not all(0 <= v <= 100 for v in values): raise ValueError('Pred.gg page: rate out of range for ' + hm.group(1))
+        if not all(0 <= v <= 100 for v in values): raise PredPageError('Pred.gg page: rate out of range for ' + hm.group(1))
         wr, ban, pick = ([None] + values) if no_games else values
         rows.append({'slug': hm.group(1), 'name': r['label'], 'winRate': wr, 'banRate': ban, 'pickRate': pick, 'matches': int(c[6])})
     return {'version_id': version_id, 'version': m.group(1), 'modes': mode_value.split(','),
@@ -3486,17 +3610,17 @@ def pred_page_rows(table, role, heroes, url, when, unknown=None):
     for t in table['rows']:
         slug = by_slug.get(norm_key(t['slug']))
         if not slug and unknown is not None and pred_new_hero(t['slug'], t['name'], unknown): continue
-        if not slug or norm_key(t['name']) != norm_key(heroes[slug].get('display_name')): raise ValueError('Pred.gg hero join failed: ' + t['slug'])
+        if not slug or norm_key(t['name']) != norm_key(heroes[slug].get('display_name')): raise PredPageError('Pred.gg hero join failed: ' + t['slug'])
         seen.add(slug); n = t['matches']
         if n == 0: continue
         w = round(t['winRate'] * n / 100)
-        if abs(100 * w / n - t['winRate']) > 0.005 + 1e-9: raise ValueError('Pred.gg page: win rate does not fit the games for ' + slug)
+        if abs(100 * w / n - t['winRate']) > 0.005 + 1e-9: raise PredPageError('Pred.gg page: win rate does not fit the games for ' + slug)
         rows.append({'slug': slug, 'role': role, 'winRate': 100 * w / n, 'shownWinRate': t['winRate'], 'matches': n, 'wonGames': w,
                      'banGames': None, 'interval95': wilson(w, n), 'tier': None, 'pickRate': t['pickRate'], 'banRate': t['banRate'],
                      'source': 'Pred.gg', 'source_hero_id': None, 'url': url, 'fetched_at': when, 'filter': None, 'rank_confirmed': False,
                      'rate_method': 'Pred.gg page table: win rate shown to two decimals; wins = rate × games, rounded (exact for these game counts).'})
     missing = pred_missing_heroes(seen, heroes)
-    if missing: raise ValueError('Pred.gg roster coverage mismatch: ' + ', '.join(missing))
+    if missing: raise PredPageError('Pred.gg roster coverage mismatch: ' + ', '.join(missing))
     return rows
 
 
@@ -3513,11 +3637,13 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
                           'ranked mode, rank IDs and role in its filter controls; the rank IDs are the ones Pred.gg\'s catalog gave for this '
                           'rank on ' + PRED_PAGE_RANKS['confirmed_at'] + ', which the page cannot confirm by name, so the rank is unconfirmed. '
                           'Reviewed grades are withheld. Kits, items and builds are not read from these pages.')}
-    def fail(label, e): errors.append({'source': 'Pred.gg page table ' + label, 'severity': 'error', 'detail': str(e)})
+    def fail(label, e):
+        log('Pred.gg page table ' + label + ': ' + type(e).__name__ + ': ' + str(e))   # the full text stays in the local log
+        errors.append({'source': 'Pred.gg page table ' + label, 'severity': 'error', 'detail': pred_page_failure(e)})
     try:
         official = bundle.get('official') or {}
-        if official.get('status') != 'verified': raise ValueError('Official live patch is unverified; current-patch statistics withheld')
-        if bracket not in PRED_PAGE_RANKS['brackets']: raise ValueError('No Pred.gg rank IDs are known for ' + str(bracket) + '+; no other rank is substituted')
+        if official.get('status') != 'verified': raise PredPageError('Official live patch is unverified; current-patch statistics withheld')
+        if bracket not in PRED_PAGE_RANKS['brackets']: raise PredPageError('No Pred.gg rank IDs are known for ' + str(bracket) + '+; no other rank is substituted')
         live = official['live']['version']; hotfixes = live_hotfix_versions(official)
         expected_ranks = PRED_PAGE_RANKS['brackets'][bracket]
         for role in [None] + list(ROLES):
@@ -3526,13 +3652,13 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
             try:
                 rec = pages.get(url, ttl=0, kind='table'); table = rec['table']; when = rec['fetched_at']
                 if table['version'] != live and table['version'] not in hotfixes:
-                    raise ValueError('Pred.gg shows version ' + table['version'] + ', not the verified live patch ' + live + '; no older or neighbouring patch is relabelled')
+                    raise PredPageError('Pred.gg shows version ' + table['version'] + ', not the verified live patch ' + live + '; no older or neighbouring patch is relabelled')
                 if table['modes'] != ['RANKED'] or sorted(table['ranks'], key=int) != sorted(expected_ranks, key=int) or table['role'] != (role.upper() if role else None):
-                    raise ValueError('Pred.gg page states a different mode, rank or role filter than requested')
-                if not table['rows']: raise ValueError('Pred.gg page table is empty for this rank filter; its rank IDs may be out of date')
+                    raise PredPageError('Pred.gg page states a different mode, rank or role filter than requested')
+                if not table['rows']: raise PredPageError('Pred.gg page table is empty for this rank filter; its rank IDs may be out of date')
                 rows = pred_page_rows(table, role, bundle['heroes'], url, when, unknown=new_heroes)
                 if out.get('version_id') not in (None, table['version_id']) or out.get('shown_version') not in (None, table['version']):
-                    raise ValueError('Pred.gg pages state different versions within one collection')
+                    raise PredPageError('Pred.gg pages state different versions within one collection')
                 out['version_id'] = table['version_id']; out['shown_version'] = table['version']
                 records.append({'url': url, 'fetched_at': when, 'secs': rec.get('seconds'), 'status': 'ok', 'role': role})
                 if role:
@@ -3542,7 +3668,7 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
             except SourceBlocked as e:
                 fail(label, e); break
             except Exception as e:
-                if role: out['roles'][role] = {'status': 'failed', 'url': url, 'error': str(e)}
+                if role: out['roles'][role] = {'status': 'failed', 'url': url, 'error': pred_page_failure(e)}
                 fail(label, e)
         if out['rows']:
             v = out['shown_version']
@@ -3748,7 +3874,10 @@ class PredPages:
         for wait in (*waits,None):
             try:result=self.fetch(url)
             except FetchError as e:
-                if isinstance(e,SourceBlocked) or re.search(r'HTTP [1-4]\d\d\b',str(e)):raise
+                # A proxy that answered CONNECT (tunnel_status) is judged by its status alone, never by its reason
+                # text: a 4xx is an answer, a 5xx is retried like any server error.
+                proxy=getattr(e,'proxy_status',None)
+                if isinstance(e,SourceBlocked) or (proxy<500 if isinstance(proxy,int) else re.search(r'HTTP [1-4]\d\d\b',str(e))):raise
                 if wait is None or self.blocked.is_set():
                     with self.lock:self.failed_in_a_row+=1
                     raise
@@ -3795,7 +3924,8 @@ class PredPages:
                 try:raw,_,secs=self.fetch_retrying(url)
                 except SourceBlocked as e:self.stop_access(e);raise
                 except FetchError as e:
-                    if re.search(r'HTTP 401\b',str(e)):self.stop_access(e)
+                    # Pred.gg's own 401 stops access; a proxy's answer (proxy_status) is this machine's network path.
+                    if getattr(e,'proxy_status',None) is None and re.search(r'HTTP 401\b',str(e)):self.stop_access(e)
                     raise
                 if kind=='table':
                     record={'schema':1,'kind':'table','url':url,'fetched_at':iso(now_utc()),'seconds':secs,'table':pred_page_table(raw),'cache_hit':False}
