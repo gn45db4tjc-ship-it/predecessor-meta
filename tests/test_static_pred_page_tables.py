@@ -415,6 +415,47 @@ class AttachTests(unittest.TestCase):
                         else:
                             self.assertIn('Pred.gg page table ' + transient_role, sources, 'both errors are in the attempt')
 
+    def proxy_failure(self, code, reason='Forbidden'):
+        """What http_get raises when a proxy answers CONNECT with `code`: http.client's own OSError, wrapped by urllib."""
+        import urllib.error
+        return self.http_failure(urllib.error.URLError(OSError('Tunnel connection failed: %d %s %s' % (code, reason, self.MARK))))
+
+    def test_a_proxy_that_refuses_the_tunnel_is_an_access_answer_and_never_retried(self):
+        # VERIFY-5 on the owner PC: a proxy's 401/403/429 to CONNECT was read as a dropped connection and retried.
+        transients = self.transients()
+        for code, reason in ((401, 'Unauthorized'), (403, 'Forbidden'), (429, 'Too Many Requests')):
+            denial = self.proxy_failure(code, reason)
+            with self.subTest(code=code, alone=True):
+                b, retry, _ = self.attempt_with({'jungle': denial})
+                self.assertFalse(retry)
+                self.assertEqual(pm.pred_page_status(denial), code)
+                self.assertIn('HTTP %d: ' % code + pm.PRED_FAILURE_REASONS['refused'], repr(b))
+            for transient_role, stop_role in (('jungle', 'support'), ('support', 'jungle')):
+                with self.subTest(code=code, transient_role=transient_role):
+                    b, retry, _ = self.attempt_with({transient_role: transients['HTTP 503'], stop_role: denial})
+                    self.assertFalse(retry, 'the proxy denial wins in either order')
+        for code in (502, 503):
+            with self.subTest(code=code):
+                _, retry, _ = self.attempt_with({'carry': self.proxy_failure(code, 'Service Unavailable')})
+                self.assertTrue(retry, 'a proxy server error is retried like any 5xx')
+        with self.subTest('407'):
+            _, retry, _ = self.attempt_with({'carry': self.proxy_failure(407, 'Proxy Authentication Required')})
+            self.assertFalse(retry, 'other client errors are not retried')
+
+    def test_only_the_standard_tunnel_message_supplies_a_proxy_status(self):
+        import http.client, urllib.error
+        cases = {'not at the start': (urllib.error.URLError(OSError('page says Tunnel connection failed: 403 Forbidden')), None),
+                 'text reason, not an exception': (urllib.error.URLError('Tunnel connection failed: 403 Forbidden'), None),
+                 'byte count': (urllib.error.URLError(http.client.IncompleteRead(b'x' * 403, 5)), None),
+                 'no status': (OSError('Tunnel connection failed: Forbidden'), None),
+                 'four digits': (OSError('Tunnel connection failed: 4030 Forbidden'), None),
+                 'bare, unwrapped': (OSError('Tunnel connection failed: 429 Too Many Requests'), 429),
+                 'wrapped': (urllib.error.URLError(OSError('Tunnel connection failed: 403 Forbidden')), 403)}
+        for label, (error, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(pm.tunnel_status(error), expected)
+                self.assertEqual(pm.pred_page_status(error), expected)
+
     def test_each_published_category_carries_only_its_own_retry_word(self):
         import static_publish as sp
         transient, stopping = {'timeout', 'connection'}, {'blocked', 'refused', 'paused'}
@@ -439,6 +480,7 @@ class AttachTests(unittest.TestCase):
         cases.update({'unwrapped ' + label: e for label, e in (('timeout', TimeoutError(self.MARK)), ('value error', ValueError(self.MARK)),
                                                              ('incomplete read', http.client.IncompleteRead(b'x' * 403, 5)))})
         cases.update(self.transients())
+        cases.update({'proxy %d' % code: self.proxy_failure(code) for code in (401, 403, 407, 429, 503)})
         transient, stopping = {'timeout', 'connection'}, {'blocked', 'refused', 'paused'}
         for label, error in cases.items():
             with self.subTest(label):

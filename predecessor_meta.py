@@ -210,6 +210,26 @@ PRED_TRANSIENT = re.compile(r'HTTP 5\d\d\b|' + PRED_NETWORK.pattern, re.I)
 TIMEOUT_WINERRORS = (121, 10060)
 
 
+# http.client raises OSError('Tunnel connection failed: <code> <reason>') when a proxy refuses CONNECT, and urllib wraps it
+# in URLError. Only that standard-library prefix at the very start of the OSError's own message counts, so a proxy's
+# 401/403/429 is an access answer (VERIFY-5, PR #261) while a byte count or page text naming a number never is.
+TUNNEL_FAILURE = re.compile(r'Tunnel connection failed: ([1-5]\d\d)(?:\s|$)')
+
+
+def tunnel_status(error):
+    """The status a proxy answered CONNECT with, or None. Follows a URLError's reason; reads no other text."""
+    seen = set()
+    while isinstance(error, BaseException) and id(error) not in seen:
+        seen.add(id(error))
+        if 'URLError' in {c.__name__ for c in type(error).__mro__}:
+            error = getattr(error, 'reason', None); continue
+        if isinstance(error, OSError) and error.args and isinstance(error.args[0], str):
+            m = TUNNEL_FAILURE.match(error.args[0])
+            return int(m.group(1)) if m else None
+        return None
+    return None
+
+
 def fetch_failure_category(error):
     """'timeout', 'connection' or None for an exception http_get caught, from its class and error numbers only (no
     message text), so a localized or unusual message still reads as what it is."""
@@ -269,6 +289,7 @@ def http_get(url, timeout=REQUEST_TIMEOUT, retries=0):
         except Exception as e:
             last = FetchError("%s: %s (for %s)" % (type(e).__name__, e, url))
             last.category = fetch_failure_category(e)
+            last.proxy_status = tunnel_status(e)
         if attempt < retries:
             time.sleep(1.5)
     raise last
@@ -3484,10 +3505,12 @@ PRED_FAILURE_REASONS = {
 
 def pred_page_status(error):
     """An HTTP status from a number only: the exception's own numeric code, or the status http_get puts at the very start
-    of its message ("HTTP 503 for <url>", "HTTP 429 from <url>"). Text elsewhere in a message, such as a page or server
-    body that mentions a status, never counts."""
+    of its message ("HTTP 503 for <url>", "HTTP 429 from <url>"), or a proxy's answer to CONNECT (tunnel_status). Text
+    elsewhere in a message, such as a page or server body that mentions a status, never counts."""
     status = getattr(error, 'code', None)
     if isinstance(status, int) and 100 <= status <= 599: return status   # True and False fall outside the range
+    proxy = getattr(error, 'proxy_status', None) if isinstance(error, FetchError) else tunnel_status(error)
+    if proxy: return proxy   # a proxy's answer to CONNECT, recorded from the exception itself (tunnel_status)
     m = re.match(r'HTTP ([1-5]\d\d) (?:for|from) https?://', str(error)) if isinstance(error, FetchError) else None
     return int(m.group(1)) if m else None
 
