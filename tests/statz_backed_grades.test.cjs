@@ -38,3 +38,21 @@ test('a Pred.gg-authored review is not reactivated by a Statz sample', () => {
   const r = M.create(bundle({source: null})).metaReview('strong', 'jungle');
   assert.equal(r.active, false); assert.equal(r.sample_source, 'pred');
 });
+
+test('a stale or dateless Statz sample never activates the grade (Codex review of PR 278)', () => {
+  const old = new Date(Date.now() - 30 * 24 * 3600000).toISOString();
+  const stalePages = bundle(); stalePages.sources.statz_hero_pages.fetched_at = old;
+  assert.equal(M.create(stalePages).metaReview('strong', 'jungle').active, false);
+  const staleRole = bundle(); staleRole.heroes.strong.roles.jungle.fetched_at = old;
+  assert.equal(M.create(staleRole).metaReview('strong', 'jungle').active, false);
+  const dateless = bundle(); delete dateless.sources.statz_hero_pages.fetched_at; delete dateless.heroes.strong.roles.jungle.fetched_at;
+  assert.equal(M.create(dateless).metaReview('strong', 'jungle').active, false);
+});
+
+test('a reconciled partial Statz collection keeps grades for the roles it collected', () => {
+  const partial = bundle({pages: 'partial (1 missing)'});
+  partial.sources.statz_hero_pages.coverage = {requested: 2, ok: 1, failed: 1, conflicting: 0, usable: true};
+  assert.equal(M.create(partial).metaReview('strong', 'jungle').active, true);
+  partial.sources.statz_hero_pages.coverage.usable = false;
+  assert.equal(M.create(partial).metaReview('strong', 'jungle').active, false);
+});
