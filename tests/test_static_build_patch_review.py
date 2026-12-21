@@ -19,7 +19,7 @@ class BuildPatchReviewTests(unittest.TestCase):
         # Four experimental plans were retired in the 1.18 pass on the owner's 28 Oct decision (docs/PATCH-DAY-1.18.md);
         # the 1.18 strategy review added Kaelen's first plan (8 Nov); the 21 Dec low-data review added Faith Support,
         # Kaelen Support, Kaelen Offlane and Zinx Midlane.
-        self.assertEqual(sum(review['summary'].values()),97)
+        self.assertEqual(sum(review['summary'].values()),108)
         self.assertEqual(review['patch'],'1.19')
         # The pass is bound to the live 1.19 and 1.18.2 articles and the published 1.19.1 hotfix (release date unverified);
         # the 1.18 article is no longer listed.
@@ -69,7 +69,10 @@ class BuildPatchReviewTests(unittest.TestCase):
         self.assertIn('Aegis Of Agawar',rows['greystone','offlane']['core']);self.assertIn("Giant's Ring",rows['greystone','offlane']['finish'])
         # 1.19 pass: every plan keeps its 1.18 review as the previous one, with the 1.18 parts and dates
         # (Kaelen's from the 8 Nov strategy review that gave him his first plan).
-        new={('faith','support'),('kaelen','support'),('kaelen','offlane'),('zinx','midlane')}
+        new={('faith','support'),('kaelen','support'),('kaelen','offlane'),('zinx','midlane'),
+             # After the PR 281 verification: every other hero and role a rank offers.
+             ('morigesh','offlane'),('yin','carry'),('dekker','carry'),('murdock','offlane'),('eden','jungle'),('eden','midlane'),
+             ('eden','offlane'),('howitzer','offlane'),('lt-belica','carry'),('maco','midlane'),('yurei','offlane')}
         for key,r in rows.items():
             if key in new:
                 # 21 Dec low-data review: a new plan has no earlier review to keep.

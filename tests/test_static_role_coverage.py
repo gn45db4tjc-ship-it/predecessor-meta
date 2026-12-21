@@ -18,9 +18,20 @@ class RoleReviewTests(unittest.TestCase):
         plans=self.packet['guidance']['builds']
         # 1.18 build pass (owner's 28 Oct decision): four experimental plans retired, Wraith Support promoted.
         # 1.18 strategy review (8 Nov): Kaelen Jungle added. 21 Dec low-data review: Faith Support, Kaelen Support,
-        # Kaelen Offlane and Zinx Midlane added.
-        self.assertEqual(len({(r['slug'],r['role']) for r in plans}),97)
-        self.assertEqual(sum(bool(r.get('experimental_role')) for r in plans),2)
+        # Kaelen Offlane and Zinx Midlane added; after the PR 281 verification, every other offered hero and role (Morigesh
+        # Offlane, Yin Carry and nine experimental plans; Baron Valmont Offlane joins the supplement).
+        self.assertEqual(len({(r['slug'],r['role']) for r in plans}),108)
+        self.assertEqual(sum(bool(r.get('experimental_role')) for r in plans),11)
+
+    def test_every_hero_and_role_a_rank_offers_has_a_reviewed_plan(self):
+        # Owner's standing instruction of 21 Dec 2026 (STRATEGY-REVIEW-POLICY.md): every offered hero and role has a reviewed
+        # plan. The fixture lists the pairs each rank offered (engine roles) in the 21 Dec 2026 18:19 UTC publication; the
+        # dated supplement's plans (Baron Valmont) count too. PR 281 verification found 12 pairs missing before this check.
+        offered=json.loads((Path(__file__).parent/'fixtures'/'offered-roles-2026-12-21.json').read_text(encoding='utf8'))
+        supplement=json.loads((p.base.TOOL_DIR/'patch-1.17.json').read_text(encoding='utf8'))
+        planned={r['slug']+'/'+r['role'] for r in self.packet['guidance']['builds']+supplement['plans']}
+        for rank,pairs in offered['ranks'].items():
+            with self.subTest(rank=rank):self.assertEqual(sorted(set(pairs)-planned),[])
 
     def test_missing_purchase_or_loadout_precondition_rejected(self):
         for field in ('items','perks','abilities'):

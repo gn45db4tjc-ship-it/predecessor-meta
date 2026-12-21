@@ -69,7 +69,7 @@ class GradeRecheckValidationTests(unittest.TestCase):
         self.assertFalse(any(b['slug'] == 'valmont' for b in self.packet['guidance']['builds']))
         self.assertTrue(any(e['slug'] == 'valmont' and e['role'] == 'midlane' for e in self.entries))
         m.validate_guidance_packet(self.packet, None)
-        self.entries.append({**copy.deepcopy(next(e for e in self.entries if e['slug'] == 'valmont')), 'role': 'offlane'})
+        self.entries.append({**copy.deepcopy(next(e for e in self.entries if e['slug'] == 'valmont')), 'role': 'jungle'})
         with self.assertRaisesRegex(ValueError, 'Unknown or duplicate'):
             m.validate_guidance_packet(self.packet, None)
 
@@ -105,6 +105,23 @@ class StatzSampleReviewTests(unittest.TestCase):
     def pred(self):
         # The plain (non-interim) form: graded on the packet's own patch.
         self.meta.pop('sample_patch', None); self.meta['patch'] = self.packet['patch']
+
+    def test_missing_patch_identities_are_rejected_without_a_build_pass(self):
+        # PR 281 verification: with no build pass, a missing patch must not match Python None.
+        g = self.packet['guidance']
+        q = {k: self.packet[k] for k in ('patch', 'reviewed_at', 'article_fingerprints')}
+        with self.assertRaisesRegex(ValueError, 'Capability review requires patch'):
+            m.validate_guidance_packet(dict(q, guidance={'capability_reviews': [dict(g['capability_reviews'][0], patch=None)]}), None)
+        row = g['meta_review']['entries'][0]
+        plan = next(copy.deepcopy(x) for x in g['builds'] if (x['slug'], x['role']) == (row['slug'], row['role']))
+        plan['patch'] = self.packet['patch']; plan.pop('patch_review')
+        meta = dict(g['meta_review'], entries=[row], patch=None)
+        for case in ('null', 'missing'):
+            if case == 'missing': del meta['patch']
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, 'interim meta review'):
+                m.validate_guidance_packet(dict(q, guidance={'meta_review': meta, 'builds': [plan]}), None)
+        with self.assertRaisesRegex(ValueError, 'exact patch'):
+            m.validate_guidance_packet(dict(q, guidance={'meta_review': 'not an object'}), None)
 
     def test_statz_review_citing_statz_is_valid(self):
         self.statz()

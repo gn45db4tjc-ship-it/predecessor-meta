@@ -639,6 +639,16 @@
       const pages=bundle.sources?.statz_hero_pages,obs=bundle.heroes?.[slug]?.roles?.[role],fresh=s=>['current','aging'].includes(sourceCurrency(s).state);
       return statzPagesUsable(pages)&&fresh(pages)&&obs?.status==='ok'&&fresh({status:'ok',fetched_at:obs.fetched_at||pages.fetched_at});
     }
+    // A Statz-backed grade also needs the role row to name its own cohort (PR 281 verification): its own page date, its own
+    // patch label equal to the collection's, the rank's Statz field, and the exact hero page for this rank. A row copied from
+    // another rank or patch, or one without a date, never borrows the enclosing collection's identity.
+    function statzRowMatchesCohort(slug,role){
+      const obs=bundle.heroes?.[slug]?.roles?.[role],segment=bundle.bracket?.segment,fields=bundle.bracket?.statz_ranked_field;
+      return !!obs&&typeof obs.fetched_at==='string'&&!!obs.fetched_at&&Number.isFinite(Date.parse(obs.fetched_at))&&
+        typeof obs.patch==='string'&&obs.patch===bundle.patch&&
+        (!Array.isArray(fields)||fields.includes(obs.ranked))&&
+        typeof segment==='string'&&obs.url==='https://statz.gg/predecessor/heroes/'+slug+'/build/'+role+'/'+segment;
+    }
     function metaReview(slug,role) {
       const review=bundle.guidance?.meta_review,row=review?.entries?.find(r=>r.slug===slug&&r.role===role);
       if(!row)return null;
@@ -651,7 +661,7 @@
       const statz=review.sample_source==='statz';
       const cohortOK=statz?review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.bracket?.label&&(review.patch===bundle.patch||(interim&&review.sample_patch===bundle.patch)):
         review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.scoped_statistics?.bracket_label&&review.patch===bundle.scoped_statistics?.patch&&bundle.scoped_statistics?.gameModes?.length===1&&bundle.scoped_statistics.gameModes[0]===review.mode;
-      const current=performance({slug,role},{source:statz?'statz':'pred'}),sampleOK=!!current&&(statz?statzSampleFresh(slug,role):bundle.scoped_statistics?.status==='ok')&&!current.retained&&current.played>=100,active=patchOK&&cohortOK&&sampleOK;
+      const current=performance({slug,role},{source:statz?'statz':'pred'}),sampleOK=!!current&&(statz?statzSampleFresh(slug,role)&&statzRowMatchesCohort(slug,role):bundle.scoped_statistics?.status==='ok')&&!current.retained&&current.played>=100,active=patchOK&&cohortOK&&sampleOK;
       const moved=active&&current?.played>=500&&finite(row.evidence?.winRate)&&Math.abs(current.wr-row.evidence.winRate)>=3;
       return {...row,active:active&&!moved,tier:active&&!moved?row.tier:null,reviewed_tier:row.tier,current,
         // A rechecked entry carries its own date; the full review's date stays available.

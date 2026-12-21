@@ -5856,7 +5856,8 @@ def validate_guidance_packet(packet,bundle):
     for r in capability_reviews:
         if not isinstance(r,dict) or set(r)-{'context_only'}!={'slug','augment','ability_key','ability_text','augment_description','patch','remove','add','reason'} or 'context_only' in r and r['context_only'] is not True:raise ValueError('Capability review has unsupported fields')
         # A plan added by the build pass (21 Dec 2026, low-data plans) may review its augment on the build pass patch.
-        if r['patch'] not in (packet['patch'],(packet['guidance'].get('build_patch_review') or {}).get('patch')) or any(not isinstance(r[k],str) or not r[k] for k in ('slug','augment','ability_key','ability_text','augment_description','reason')):raise ValueError('Capability review requires patch and exact evidence')
+        build_patch=(packet['guidance'].get('build_patch_review') or {}).get('patch')
+        if not isinstance(r['patch'],str) or not r['patch'] or r['patch'] not in (packet['patch'],build_patch) or any(not isinstance(r[k],str) or not r[k] for k in ('slug','augment','ability_key','ability_text','augment_description','reason')):raise ValueError('Capability review requires patch and exact evidence')
         if r['ability_key'] not in ('LMB','RMB','Q','E','R','Passive') or bundle and (r['slug'] not in bundle.get('heroes',{}) or not any(a.get('key')==r['ability_key'] for a in bundle['heroes'][r['slug']].get('abilities',[]))):raise ValueError('Unknown capability-review hero or ability')
         for field in ('remove','add'):
             if not isinstance(r[field],list) or any(not isinstance(t,str) for t in r[field]) or len(set(r[field]))!=len(r[field]) or any(t not in ('hard_cc','peel','containment','initiation','soft_cc','protection','amplifier','global','healing','ally_healing','self_shield') for t in r[field]):raise ValueError('Unsupported capability-review tag')
@@ -5882,12 +5883,14 @@ def validate_guidance_packet(packet,bundle):
     meta=packet['guidance'].get('meta_review')
     if meta is not None:
         # 20 Dec 2026 (owner's decision): a review may be authored against Statz's rank sample while Pred.gg cannot be read.
+        if not isinstance(meta,dict):raise ValueError('Meta review requires an exact patch and ranked bracket')
         statz_sample=meta.get('sample_source','pred')=='statz'
         if meta.get('sample_source','pred') not in ('pred','statz'):raise ValueError('Meta review sample source must be pred or statz')
         # 21 Dec 2026 (owner's decision): an interim review grades the build pass's patch on a Statz sample still labelled the
         # packet's patch. It names that sample patch, and only a Statz-backed review may.
-        interim='sample_patch' in meta
-        if interim and (not statz_sample or meta['sample_patch']!=packet['patch'] or meta.get('patch')!=(packet['guidance'].get('build_patch_review') or {}).get('patch') or meta.get('patch')==packet['patch']):raise ValueError('An interim meta review grades the build pass patch on a Statz sample labelled the packet patch')
+        interim=isinstance(meta,dict) and 'sample_patch' in meta
+        interim_patch=(packet['guidance'].get('build_patch_review') or {}).get('patch')
+        if interim and (not statz_sample or not isinstance(interim_patch,str) or not interim_patch or not isinstance(meta.get('patch'),str) or meta['sample_patch']!=packet['patch'] or meta.get('patch')!=interim_patch or meta.get('patch')==packet['patch']):raise ValueError('An interim meta review grades the build pass patch on a Statz sample labelled the packet patch')
         if not isinstance(meta,dict) or (meta.get('patch')!=packet['patch'] and not interim) or meta.get('bracket') not in BRACKETS or not meta.get('bracket_label') or meta.get('mode')!='RANKED':raise ValueError('Meta review requires an exact patch and ranked bracket')
         if not meta.get('reviewed_at') or not meta.get('author') or not meta.get('method') or set(meta.get('tier_definitions',{}))!={'S','A','B','C'}:raise ValueError('Meta review requires its author, date, method and grade definitions')
         entries=meta.get('entries');seen=set();plans={(x.get('slug'),x.get('role')) for x in packet['guidance'].get('builds',[])}

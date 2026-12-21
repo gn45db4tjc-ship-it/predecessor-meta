@@ -6,9 +6,10 @@
 const test = require('node:test'), assert = require('node:assert/strict'), M = require('../engine.js');
 const recent = new Date(Date.now() - 2 * 3600000).toISOString();
 function bundle({source = 'statz', statzPatch = '1.19', played = 1200, pages = 'ok', segment = 'gold', label = 'Gold+'} = {}) {
-  return {schema: 3, generated_at: recent, patch: statzPatch, bracket: {segment, label},
+  const ranked = segment[0].toUpperCase() + segment.slice(1);
+  return {schema: 3, generated_at: recent, patch: statzPatch, bracket: {segment, label, statz_ranked_field: [ranked]},
     heroes: {strong: {slug: 'strong', display_name: 'strong', roles_order: ['jungle'],
-      roles: {jungle: {status: 'ok', winRate: 53, playedGames: played, fetched_at: recent, url: 'https://statz.gg/predecessor/heroes/strong/build/jungle/gold'}}}},
+      roles: {jungle: {status: 'ok', winRate: 53, playedGames: played, fetched_at: recent, patch: statzPatch, ranked, url: 'https://statz.gg/predecessor/heroes/strong/build/jungle/' + segment}}}},
     official: {status: 'verified', live: {version: '1.19'}},
     sources: {statz_hero_pages: {status: pages, fetched_at: recent}, pred_scoped: {status: 'failed'}},
     scoped_statistics: {status: 'failed', patch: null, roles: {}},
@@ -88,4 +89,22 @@ test('an interim review never activates on another sample label, an unready buil
   assert.equal(M.create(pred).metaReview('strong', 'jungle').active, false);
   const plain = bundle({statzPatch: '1.18'}); plain.guidance.patch = '1.18';
   assert.equal(M.create(plain).metaReview('strong', 'jungle').active, false);
+});
+
+// PR 281 verification: the role row must carry its own cohort. A row copied from another rank, labelled with a third
+// patch, or without its own date never borrows the enclosing collection's identity.
+test('a Statz-backed grade is withheld when the role row names another rank, patch or no date', () => {
+  for (const make of [bundle, interim]) {
+    assert.equal(M.create(make()).metaReview('strong', 'jungle').active, true);
+    const silver = make(); Object.assign(silver.heroes.strong.roles.jungle, {ranked: 'Silver', url: 'https://statz.gg/predecessor/heroes/strong/build/jungle/silver', playedGames: 3357});
+    assert.equal(M.create(silver).metaReview('strong', 'jungle').active, false);
+    const silverUrl = make(); silverUrl.heroes.strong.roles.jungle.url = 'https://statz.gg/predecessor/heroes/strong/build/jungle/silver';
+    assert.equal(M.create(silverUrl).metaReview('strong', 'jungle').active, false);
+    const third = make(); third.heroes.strong.roles.jungle.patch = '1.20';
+    assert.equal(M.create(third).metaReview('strong', 'jungle').active, false);
+    const unlabelled = make(); delete unlabelled.heroes.strong.roles.jungle.patch;
+    assert.equal(M.create(unlabelled).metaReview('strong', 'jungle').active, false);
+    const undated = make(); delete undated.heroes.strong.roles.jungle.fetched_at;
+    assert.equal(M.create(undated).metaReview('strong', 'jungle').active, false);
+  }
 });
