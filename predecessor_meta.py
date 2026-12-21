@@ -5014,7 +5014,12 @@ def review_saved_sources(bundle):
         # source reconstruction, fresh-fetch claim or observation update is needed.
         b=copy.deepcopy(bundle)
         patch_support.prepare(b)
-        validate_guidance_packet(packet,b)
+        try:
+            validate_guidance_packet(packet,b)
+        except (ValueError,KeyError,TypeError,AttributeError) as error:
+            # As with the full replay above, a bundle the packet cannot validate against keeps the review it has (21 Dec 2026).
+            log('Build review replay skipped for '+str((bundle.get('bracket') or {}).get('segment'))+': '+str(error)[:200])
+            return bundle
         b.setdefault('guidance',{})['builds']=copy.deepcopy(packet['guidance']['builds'])
         b['guidance']['build_patch_review']=copy.deepcopy(build_pass)
         # A replayed plan's role is selectable, as after a fresh collection; no sample is created.
@@ -5880,7 +5885,9 @@ def validate_guidance_packet(packet,bundle):
         supplement=patch_support.load() if patch_support.PATH.exists() else {}
         packet_plans=set(plans)
         # A supplement plan re-reviewed for a later patch (the 1.17.2 build pass) counts on that patch too (17 Oct 2026).
-        plans|={(x.get('slug'),x.get('role')) for x in supplement.get('plans',[]) if packet.get('patch') in (supplement.get('patch'),x.get('patch'))}
+        # A supplement plan carried forward by a later build pass (1.19, 21 Dec 2026) keeps the grade authored on the packet's patch.
+        build_patch=(packet['guidance'].get('build_patch_review') or {}).get('patch')
+        plans|={(x.get('slug'),x.get('role')) for x in supplement.get('plans',[]) if packet.get('patch') in (supplement.get('patch'),x.get('patch')) or (build_patch and x.get('patch')==build_patch)}
         if not isinstance(entries,list) or not entries:raise ValueError('Meta review has no entries')
         for row in entries:
             identity=(row.get('slug'),row.get('role'))

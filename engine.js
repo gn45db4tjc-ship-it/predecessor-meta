@@ -1061,13 +1061,15 @@
       const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameValue(a[k],b[k]));
     }
     // Build reviews can advance independently of tiers, pair explanations and compositions.
+    // A published article whose release date the notes never state ('release date unverified', such as the 1.19.1 hotfix)
+    // must be fingerprinted like a live one (below), so it can also be one of the reviewed articles; an announced one cannot.
     // A targeted pass cannot mark the entire strategy packet as current.
     function buildPatchReady(patch){
       const r=bundle.guidance?.build_patch_review,articles=bundle.official?.articles||[];
       return verificationCurrent()&&r?.patch===patch&&patch===bundle.official?.live?.version&&
         Number.isFinite(Date.parse(r.reviewed_at))&&Date.parse(r.reviewed_at)<=Date.now()&&
         Object.keys(r.article_fingerprints||{}).length>0&&
-        Object.entries(r.article_fingerprints).every(([v,h])=>articles.some(a=>a.status==='live'&&a.version===v&&a.fingerprint===h))&&
+        Object.entries(r.article_fingerprints).every(([v,h])=>articles.some(a=>a.status!=='announced'&&a.version===v&&a.fingerprint===h))&&
         articles.filter(a=>a.status!=='announced').every(a=>r.article_fingerprints[a.version]===a.fingerprint);
     }
     function buildLoadoutDefinition(name){

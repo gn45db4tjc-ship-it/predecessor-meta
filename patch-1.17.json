@@ -317,54 +317,55 @@
     "Sanguine Banquet": {
       "description": "Gain 2% (+0.35% Bonus Mana) Omnivamp. Minions killed by Valmont increase Valmont's Maximum Mana by 2. Hero deaths increase it by 20.",
       "slot": "HERO_SPECIFIC_1",
+      "hero": null,
       "sources": [
         {
-          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/bronze-5ca5323216e1a9c4b9288729b1ab65953bc5ff92e695ed4e19a4a9ed1653197c.json",
-          "sha256": "5ca5323216e1a9c4b9288729b1ab65953bc5ff92e695ed4e19a4a9ed1653197c",
+          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/bronze-877cbf5e65a6bb54c76beebc855972bf5d3baec4aa006b812539adc7aef93a36.json",
+          "sha256": "877cbf5e65a6bb54c76beebc855972bf5d3baec4aa006b812539adc7aef93a36",
           "upstream": "https://statz.gg/predecessor",
           "bracket": "bronze",
           "dataset": "1.18",
-          "fetched_at": "2026-11-07T21:57:55-06:00"
+          "fetched_at": "2026-12-20T23:32:52+00:00"
         },
         {
-          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/silver-a0ace4637407655880b5d4796fffc44b191df5c50392bde311cf3e12161bf02c.json",
-          "sha256": "a0ace4637407655880b5d4796fffc44b191df5c50392bde311cf3e12161bf02c",
+          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/silver-8b3012da6977cdb341b54065476da927e52d0fb8fe324a3975cb2f0c4f663b79.json",
+          "sha256": "8b3012da6977cdb341b54065476da927e52d0fb8fe324a3975cb2f0c4f663b79",
           "upstream": "https://statz.gg/predecessor",
           "bracket": "silver",
           "dataset": "1.18",
-          "fetched_at": "2026-11-07T22:01:11-06:00"
+          "fetched_at": "2026-12-20T23:33:15+00:00"
         },
         {
-          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/gold-50e1873afb44d362a382e0fa081e58a57522876840c19fc1d4632a66d633c3e8.json",
-          "sha256": "50e1873afb44d362a382e0fa081e58a57522876840c19fc1d4632a66d633c3e8",
+          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/gold-e8bc2595b3b0f640ab6cd1fb5ce3b6442272d61ceec9ae1bdae73fd9ba12327d.json",
+          "sha256": "e8bc2595b3b0f640ab6cd1fb5ce3b6442272d61ceec9ae1bdae73fd9ba12327d",
           "upstream": "https://statz.gg/predecessor",
           "bracket": "gold",
           "dataset": "1.18",
-          "fetched_at": "2026-11-07T21:54:35-06:00"
+          "fetched_at": "2026-12-20T23:32:28+00:00"
         },
         {
-          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/platinum-cdac6b6dda942951cb6b347c26deb1cf09796e8254ce3c57db65d3610d642634.json",
-          "sha256": "cdac6b6dda942951cb6b347c26deb1cf09796e8254ce3c57db65d3610d642634",
+          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/platinum-0a58dd579a82973a2bab8f67c6e2433dad0f436ae994ec46fd7f557cfac0947c.json",
+          "sha256": "0a58dd579a82973a2bab8f67c6e2433dad0f436ae994ec46fd7f557cfac0947c",
           "upstream": "https://statz.gg/predecessor",
           "bracket": "platinum",
           "dataset": "1.18",
-          "fetched_at": "2026-11-07T22:04:33-06:00"
+          "fetched_at": "2026-12-20T23:33:37+00:00"
         },
         {
-          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/diamond-2aedeb99a18d9d2c301ae838e9b0e9be31eb21c5ce252dd26fa91f6959bf4152.json",
-          "sha256": "2aedeb99a18d9d2c301ae838e9b0e9be31eb21c5ce252dd26fa91f6959bf4152",
+          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/diamond-318d2ff29ede185017cc4f1ced1384a0127d5bba9903281e18e120a1cc1d05be.json",
+          "sha256": "318d2ff29ede185017cc4f1ced1384a0127d5bba9903281e18e120a1cc1d05be",
           "upstream": "https://statz.gg/predecessor",
           "bracket": "diamond",
           "dataset": "1.18",
-          "fetched_at": "2026-11-07T22:07:43-06:00"
+          "fetched_at": "2026-12-20T23:34:01+00:00"
         },
         {
-          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/paragon-51a8f15d3121d19b471c286c87297978f22465f44a54dc1877626f7825c2aac6.json",
-          "sha256": "51a8f15d3121d19b471c286c87297978f22465f44a54dc1877626f7825c2aac6",
+          "url": "https://gn45db4tjc-ship-it.github.io/predecessor-meta/bundles/master-5fe8384e144ad7a41b3d98b6f02c6cabc2a715dd74bc7746d7023dfbbf94f898.json",
+          "sha256": "5fe8384e144ad7a41b3d98b6f02c6cabc2a715dd74bc7746d7023dfbbf94f898",
           "upstream": "https://statz.gg/predecessor",
-          "bracket": "paragon",
+          "bracket": "master",
           "dataset": "1.18",
-          "fetched_at": "2026-11-04T05:34:11-06:00"
+          "fetched_at": "2026-12-20T23:34:27+00:00"
         }
       ]
     }
@@ -399,21 +400,26 @@
         "Alternate"
       ],
       "author": "Claude, 1.18 strategy review",
-      "reviewed_at": "2026-11-08T17:00:00+00:00",
-      "patch": "1.18",
+      "reviewed_at": "2026-12-21T04:40:00+00:00",
+      "patch": "1.19",
       "why": "Azure Core supports mana and a farming phase; Megacosm rewards repeated ability contact; Dreambinder adds health and a slow to help remain in useful range. This spell-focused opening does not require Lilith to trigger item on-hits. Add penetration against magic armor, ultimate sustain for extended fights, and expensive power last.",
       "caution": "1.18 Gold+ sample: 51.4% over 138 games (7 Nov); treat this as a reasoned starting plan. Mana drain rises throughout Exsanguinate; toggle off between real fights. Anti-heal reduces recovery, crowd control on Valmont breaks the bind, and there is no dash. Buy defense earlier when survival prevents sustained casting.",
       "rune_note": "Sanguine Banquet and Azure Core require actual farming before their mana payoff. Vesh rewards ability contact; Tithe of Death needs a takedown. Phylactery has a 20-second cooldown, so toggling Exsanguinate does not repeatedly grant its shield. Vein Splitter is a group-pressure alternative but removes Ground; Rupturing Fangs trades early damage for finishing power.",
       "sources": [
         {
-          "title": "Official 1.18 Frostbite patch notes (live)",
-          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
-          "fetched_at": "2026-11-08T09:54:45+00:00"
+          "title": "Official 1.19 Crown of Winter patch notes (live)",
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+          "fetched_at": "2026-12-20T23:32:10+00:00"
         },
         {
-          "title": "Official 1.17.2 balance changes (live)",
-          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.17.2",
-          "fetched_at": "2026-11-08T09:54:47+00:00"
+          "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+          "fetched_at": "2026-12-20T23:32:08+00:00"
+        },
+        {
+          "title": "Official 1.18.2 balance patch notes (live)",
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+          "fetched_at": "2026-12-20T23:32:11+00:00"
         },
         {
           "title": "Pred.gg 1.18 Gold+ role item, crest and loadout samples",
@@ -433,36 +439,31 @@
       ],
       "patch_review": {
         "result": "checked and retained",
-        "reviewed_at": "2026-11-08T17:00:00+00:00",
-        "reviewer": "Claude, 1.18 strategy review",
-        "reason": "1.18 trimmed Exsanguinate's damage and hero healing, Hemophagia's mana return and Sanguine Banquet's omnivamp scaling, and raised Rupture's scaling. The plan never relied on the trimmed numbers for its order: Azure Core and Sanguine Banquet still pay mana back for farming, and Megacosm still rewards repeated Rupture and Exsanguinate hits, so the plan stands. Pred.gg 1.18 Gold+ midlane: 51.4% over 138 games (collected 7 Nov). Watch, in that sample: first item Azure Core 48 games 54.2% vs Entropy 45 games 48.9%; crest Soulbearer 81 games 51.9% vs Epoch 45 games 53.3%; augment Sanguine Banquet 127 games 52.8%; Eternal Vesh 107 games 54.2%; second blessing Phylactery 53 games 54.7% vs Mind Rot 43 games 53.5%. None separates the plan's choices from the alternatives by more than chance.",
+        "reviewed_at": "2026-12-21T04:40:00+00:00",
+        "reviewer": "Claude, 1.19 patch-targeted build pass",
+        "reason": "Official changes since the 1.18 review: Valmont (1.18.2 General; 1.19 Rupture, Blood Bound, Arterial Grip); Azure Core (1.18.2 Spirit Shield Max Mana Scaling; 1.19 Ability Haste); Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste); Caustica (1.19 Magical Power; 1.19.1 Magical Power); Soulbearer (1.18.2 Anima Shield, Anima Shield Magical Power Scaling, Anima Shield Max Mana Scaling); Phylactery (1.18.2 Phylactery). Every other listed change is a numeric adjustment (values, scalings, durations, base stats, costs) or CC buffering, which leaves the plan's item and ability interactions intact, so the plan holds. Statz Gold+ midlane (labelled patch 1.18): 48.3% over 3422 games (collected 2026-12-20).",
         "alternative": "From the 1.17 review: Magnify fourth against magic-armour stacking. Epoch is the most-played other crest.",
-        "limitation": "Re-reviewed in the 1.18 strategy review (8 Nov 2026), after the 7 Nov build pass held it: mechanics, the official 1.18 changes and Gold+ 1.18 slot samples were checked; item order, skill order and the other ranks were not re-reviewed. Its loadout definitions now cite the six live checksum bundles (Pred.gg 170 text) instead of the official 1.17 article. About four days of 1.18 data; no in-game test.",
+        "limitation": "Patch-targeted pass from the official notes: no source this app reads publishes 1.19 kit or item text yet (Statz and the retained Pred.gg text are still 1.18.2 or earlier), so the 1.19 and 1.19.1 numbers come from the official notes and the preconditions pin the current source text. Statz still labels its sample 1.18, so no part was chosen on win rate. Item order, skill order and the other ranks were not re-reviewed. No in-game test. From the 1.18 review: Re-reviewed in the 1.18 strategy review (8 Nov 2026), after the 7 Nov build pass held it: mechanics, the official 1.18 changes and Gold+ 1.18 slot samples were checked; item order, skill order and the other ranks were not re-reviewed. Its loadout definitions now cite the six live checksum bundles (Pred.gg 170 text) instead of the official 1.17 article. About four days of 1.18 data; no in-game test.",
         "sources": [
           {
-            "title": "Official 1.18 Frostbite patch notes (live)",
-            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
-            "fetched_at": "2026-11-08T09:54:45+00:00"
+            "title": "Official 1.19 Crown of Winter patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+            "fetched_at": "2026-12-20T23:32:10+00:00"
           },
           {
-            "title": "Official 1.17.2 balance changes (live)",
-            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.17.2",
-            "fetched_at": "2026-11-08T09:54:47+00:00"
+            "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+            "fetched_at": "2026-12-20T23:32:08+00:00"
           },
           {
-            "title": "Pred.gg 1.18 Gold+ role item, crest and loadout samples",
-            "url": "https://pred.gg/heroes/valmont/items?versions=170&gameMode=RANKED&ranks=43%2C44%2C45%2C46%2C47%2C48%2C49%2C50%2C51%2C53&role=MIDLANE",
-            "fetched_at": "2026-11-07T21:52:57-06:00"
+            "title": "Official 1.18.2 balance patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+            "fetched_at": "2026-12-20T23:32:11+00:00"
           },
           {
-            "title": "Pred.gg public kit (1.18, version 170)",
-            "url": "https://pred.gg/heroes/valmont/hero?versions=170&gameMode=RANKED&ranks=43%2C44%2C45%2C46%2C47%2C48%2C49%2C50%2C51%2C53",
-            "fetched_at": "2026-11-07T15:52:33-06:00"
-          },
-          {
-            "title": "Pred.gg public item definitions (1.18, version 170)",
-            "url": "https://pred.gg/items?version=170",
-            "fetched_at": "2026-11-08T09:55:06+00:00"
+            "title": "Statz Gold+ hero build page (sample labelled 1.18)",
+            "url": "https://statz.gg/predecessor/heroes/valmont/build/midlane/gold",
+            "fetched_at": "2026-12-20T23:32:28+00:00"
           }
         ]
       },
@@ -478,23 +479,23 @@
         "items": {
           "Azure Core": {
             "stats": {
+              "Ability haste": "10.0",
               "Magical power": "70.0",
-              "Mana": "450.0",
-              "Ability haste": "10.0"
+              "Mana": "450.0"
             },
             "effects": [
               {
-                "name": "Spirit Shield",
                 "active": false,
-                "cooldown": "90s",
                 "condition": "On going below 40% Health:",
-                "text": "• Gain a 100 (+12% mana) Shield for 5s."
+                "cooldown": "90s",
+                "name": "Spirit Shield",
+                "text": "• Gain a 100 (+10% mana) Shield for 5s."
               },
               {
-                "name": "Font",
                 "active": false,
-                "cooldown": null,
                 "condition": "On Killing any Unit:",
+                "cooldown": null,
+                "name": "Font",
                 "text": "• Gain 5 Max Mana.\n• Camp Leaders grant 15.\n• Stacks up to 400.\n• At 400, gain (+3.5% mana) Magical Power."
               }
             ],
@@ -502,46 +503,46 @@
           },
           "Megacosm": {
             "stats": {
-              "Magical power": "65.0",
+              "Ability haste": "10.0",
               "Health": "250.0",
-              "Ability haste": "10.0"
+              "Magical power": "65.0"
             },
             "effects": [
               {
-                "name": "Disintegrate",
                 "active": false,
-                "cooldown": null,
                 "condition": "On dealing Ability Damage:",
-                "text": "• Deal 2.5% of Target's Max Health as magical damage over 3s.\n• Additional applications refresh the duration."
+                "cooldown": null,
+                "name": "Disintegrate",
+                "text": "• Deal 2.5% of Target's Max Health as Damage over 3s.\n• Additional applications refresh the duration."
               },
               {
-                "name": "Star Killer",
                 "active": false,
-                "cooldown": null,
                 "condition": "On dealing Ability Damage to Heroes:",
-                "text": "• Deal 6% of Target's Bonus Health as magical damage over 3s."
+                "cooldown": null,
+                "name": "Star Killer",
+                "text": "• Deal 6% of Target's Bonus Health as Damage over 3s."
               }
             ],
             "completed_item": true
           },
           "Dreambinder": {
             "stats": {
-              "Magical power": "70.0",
-              "Health": "325.0"
+              "Health": "325.0",
+              "Magical power": "70.0"
             },
             "effects": [
               {
-                "name": "Chilling Spells",
                 "active": false,
-                "cooldown": null,
                 "condition": "On dealing Ability Damage:",
+                "cooldown": null,
+                "name": "Chilling Spells",
                 "text": "• Slows by 30% for 1s.\n• Reduced to 20% for DoT Abilities."
               },
               {
-                "name": "",
                 "active": false,
-                "cooldown": null,
                 "condition": "",
+                "cooldown": null,
+                "name": "",
                 "text": "Restriction: Does not apply with Proc Damage."
               }
             ],
@@ -549,39 +550,39 @@
           },
           "Caustica": {
             "stats": {
-              "Magical power": "75.0",
-              "Base mana regeneration": "100.0%"
+              "Base mana regeneration": "100.0%",
+              "Magical power": "75.0"
             },
             "effects": [
               {
-                "name": "Magus",
                 "active": false,
-                "cooldown": null,
                 "condition": "",
+                "cooldown": null,
+                "name": "Magus",
                 "text": "• Ignore 35% of Magical Armor."
               },
               {
-                "name": "Arcane Might",
                 "active": false,
-                "cooldown": null,
                 "condition": "On dealing Ability Damage to a Hero:",
-                "text": "• While they are above 50% Health.\n• For every point of Bonus Magical Armor they possess.\n• Deal 0.2% more magical damage."
+                "cooldown": null,
+                "name": "Arcane Might",
+                "text": "• While they are above 50% Health.\n• For every point of Bonus Magical Armor they possess.\n• Deal 0.2% more Damage."
               }
             ],
             "completed_item": true
           },
           "Overseer": {
             "stats": {
-              "Magical power": "85.0",
+              "Magical lifesteal": "7.0%",
               "Magical penetration": "8.0",
-              "Magical lifesteal": "7.0%"
+              "Magical power": "85.0"
             },
             "effects": [
               {
-                "name": "Exalted",
                 "active": false,
-                "cooldown": null,
                 "condition": "Enhance your Ultimate Ability:",
+                "cooldown": null,
+                "name": "Exalted",
                 "text": "• Deals 15% more damage. \n• Heals you for 25% of the damage dealt to Heroes."
               }
             ],
@@ -593,10 +594,10 @@
             },
             "effects": [
               {
-                "name": "Eradicate",
                 "active": false,
-                "cooldown": null,
                 "condition": "",
+                "cooldown": null,
+                "name": "Eradicate",
                 "text": "• Increase your Magical Power by 25%."
               }
             ],
@@ -604,17 +605,17 @@
           },
           "Soulbearer": {
             "stats": {
+              "Ability haste": "8.0",
               "Magical power": "30.0",
-              "Mana": "200.0",
-              "Ability haste": "8.0"
+              "Mana": "200.0"
             },
             "effects": [
               {
-                "name": "Anima",
                 "active": true,
-                "cooldown": "120s",
                 "condition": "",
-                "text": "• Gain a 100 (+35 magical power) (+6% mana) Shield for 8s.\n• Gain 20% Magical Lifesteal and 10% Movement Speed for 8s."
+                "cooldown": "120s",
+                "name": "Anima",
+                "text": "• Gain a 80 (+30 magical power) (+5% mana) Shield for 8s.\n• Gain 20% Magical Lifesteal and 10% Movement Speed for 8s."
               }
             ],
             "completed_item": false
@@ -624,7 +625,7 @@
           "Sanguine Banquet": "Gain 2% (+0.35% Bonus Mana) Omnivamp. Minions killed by Valmont increase Valmont's Maximum Mana by 2. Hero deaths increase it by 20.",
           "Vesh": "Ability Damage dealt to Enemy Heroes deals +7% (+0.35% per Minute) of that Damage as a 3s DoT.",
           "Tithe of Death": "Takedowns restore 15% Max Mana and permanently grant 2 Ability Haste. (Max: 30 Ability Haste).",
-          "Phylactery": "Casting your Ultimate grants a 15% Max Mana Shield and 75% Cooldown Progression for 4s. (20s CD)."
+          "Phylactery": "Casting your Ultimate grants a 12% Max Mana Shield and 75% Cooldown Progression for 4s. (20s CD)."
         }
       },
       "item_notes": [
@@ -700,9 +701,9 @@
           "Alternate",
           "Alternate"
         ],
-        "reviewed_at": "2026-11-08T17:00:00+00:00",
-        "patch": "1.18",
-        "reason": "Rupture first supplies five area hits for lane farming; Bloodbound second supplies ranged placement and another hit; Arterial Grip third supplies control. Max Rupture at 1/4/5/7/9, Bloodbound at 2/8/10/12/13, then Grip at 3/14/15/17/18; Exsanguinate at 6/11/16. Bloodbound ranks also increase Lilith damage. Grip at level two is the defensive alternative into an early threat. This is a reasoned launch default, not a measured optimal allocation. 1.17.2 recheck (17 Oct 2026): Rupture's damage fell to 20-52 and Exsanguinate's to 40-90, and Pred.gg's own text now describes Bloodbound's rank bonus as +8 Hemophagia strike damage per rank. Rupture's five area hits still lead lane farming and Bloodbound ranks still raise Lilith's damage, so the order stands. 1.18 recheck (8 Nov 2026): Rupture's scaling rose to 16% and Exsanguinate's damage fell to 40-84; Rupture's five area hits still lead lane farming and Bloodbound ranks still raise Lilith's damage, so the order stands.",
+        "reviewed_at": "2026-12-21T04:40:00+00:00",
+        "patch": "1.19",
+        "reason": "Rupture first supplies five area hits for lane farming; Bloodbound second supplies ranged placement and another hit; Arterial Grip third supplies control. Max Rupture at 1/4/5/7/9, Bloodbound at 2/8/10/12/13, then Grip at 3/14/15/17/18; Exsanguinate at 6/11/16. Bloodbound ranks also increase Lilith damage. Grip at level two is the defensive alternative into an early threat. This is a reasoned launch default, not a measured optimal allocation. 1.17.2 recheck (17 Oct 2026): Rupture's damage fell to 20-52 and Exsanguinate's to 40-90, and Pred.gg's own text now describes Bloodbound's rank bonus as +8 Hemophagia strike damage per rank. Rupture's five area hits still lead lane farming and Bloodbound ranks still raise Lilith's damage, so the order stands. 1.18 recheck (8 Nov 2026): Rupture's scaling rose to 16% and Exsanguinate's damage fell to 40-84; Rupture's five area hits still lead lane farming and Bloodbound ranks still raise Lilith's damage, so the order stands. 1.19 recheck (21 Dec 2026): the official 1.18.2, 1.19 and 1.19.1 changes to these abilities are numeric (damage, scalings, durations, radii) or add CC buffering, so the order and its reasons hold.",
         "sources": [
           {
             "title": "Official 1.18 Frostbite patch notes (live)",
@@ -727,7 +728,7 @@
           "R": "Unleash up to 3 swarms of bats, dealing 40/62/84 (+20% magical power) magical damage.\nUpon hitting the Enemy, bats return to Valmont, restoring 2/4.25/6.5 (+2.5% magical power) health.\nWhen hitting Heroes 8x the amount of health is restored instead.\nExsanguinate costs 5 Mana more for every Second it is active."
         }
       },
-      "review_scope": "1.18 strategy review (8 Nov 2026): supporting mechanics against Pred.gg 1.18 (version 170) and the official 1.18 and 1.17.2 notes, and Pred.gg 1.18 Gold+ item, crest and loadout samples, checked against the 1.17.2 plan, together with the grade, hero note and counters.",
+      "review_scope": "1.19 patch-targeted build review (21 Dec 2026): supporting mechanics against the official 1.18.2, 1.19 and 1.19.1 notes, with preconditions pinned to the current Statz and retained Pred.gg text. Tier, composition and strategy guidance were not reviewed and keep their dates.",
       "previous_review": {
         "slug": "valmont",
         "role": "midlane",
@@ -757,36 +758,36 @@
           "Alternate"
         ],
         "why": "Azure Core supports mana and a farming phase; Megacosm rewards repeated ability contact; Dreambinder adds health and a slow to help remain in useful range. This spell-focused opening does not require Lilith to trigger item on-hits. Add penetration against magic armor, ultimate sustain for extended fights, and expensive power last.",
-        "caution": "1.17.2 Gold+ sample: 53.8% over 433 games (16 Oct); treat this as a reasoned starting plan. Mana drain rises throughout Exsanguinate; toggle off between real fights. Anti-heal reduces recovery, crowd control on Valmont breaks the bind, and there is no dash. Buy defense earlier when survival prevents sustained casting.",
+        "caution": "1.18 Gold+ sample: 51.4% over 138 games (7 Nov); treat this as a reasoned starting plan. Mana drain rises throughout Exsanguinate; toggle off between real fights. Anti-heal reduces recovery, crowd control on Valmont breaks the bind, and there is no dash. Buy defense earlier when survival prevents sustained casting.",
         "sources": [
+          {
+            "title": "Official 1.18 Frostbite patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.18",
+            "fetched_at": "2026-11-08T09:54:45+00:00"
+          },
           {
             "title": "Official 1.17.2 balance changes (live)",
             "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.17.2",
-            "fetched_at": "2026-10-16T19:16:10-05:00"
+            "fetched_at": "2026-11-08T09:54:47+00:00"
           },
           {
-            "title": "Official 1.17 balance changes with Hotfix 1.17.1 (live)",
-            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.17",
-            "fetched_at": "2026-10-16T19:16:11-05:00"
+            "title": "Pred.gg 1.18 Gold+ role item, crest and loadout samples",
+            "url": "https://pred.gg/heroes/valmont/items?versions=170&gameMode=RANKED&ranks=43%2C44%2C45%2C46%2C47%2C48%2C49%2C50%2C51%2C53&role=MIDLANE",
+            "fetched_at": "2026-11-07T21:52:57-06:00"
           },
           {
-            "title": "Pred.gg 1.17.2 Gold+ role item, crest and loadout samples",
-            "url": "https://pred.gg/heroes/valmont/items?versions=169&gameMode=RANKED&ranks=27%2C28%2C29%2C30%2C31%2C32%2C33%2C34%2C35%2C36&role=MIDLANE",
-            "fetched_at": "2026-10-16T19:19:49-05:00"
+            "title": "Pred.gg public kit (1.18, version 170)",
+            "url": "https://pred.gg/heroes/valmont/hero?versions=170&gameMode=RANKED&ranks=43%2C44%2C45%2C46%2C47%2C48%2C49%2C50%2C51%2C53",
+            "fetched_at": "2026-11-07T15:52:33-06:00"
           },
           {
-            "title": "Pred.gg public kit (1.17.2, version 169)",
-            "url": "https://pred.gg/heroes/valmont/hero?versions=169&gameMode=RANKED&ranks=27%2C28%2C29%2C30%2C31%2C32%2C33%2C34%2C35%2C36",
-            "fetched_at": "2026-10-16T13:19:36-05:00"
-          },
-          {
-            "title": "Pred.gg public item definitions (1.17.2, version 169)",
-            "url": "https://pred.gg/items?version=169",
-            "fetched_at": "2026-10-16T13:17:42-05:00"
+            "title": "Pred.gg public item definitions (1.18, version 170)",
+            "url": "https://pred.gg/items?version=170",
+            "fetched_at": "2026-11-08T09:55:06+00:00"
           }
         ],
-        "patch": "1.17.2",
-        "reviewed_at": "2026-10-17T08:58:00-05:00",
+        "patch": "1.18",
+        "reviewed_at": "2026-11-08T17:00:00+00:00",
         "active": false,
         "status": "historical review"
       }
