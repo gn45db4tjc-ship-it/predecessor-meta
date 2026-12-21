@@ -41,3 +41,13 @@ test('a missing item or incompatible blessing still prevents the independent bui
 test('editing a published plan in the same engine inputs never reuses an obsolete review result',()=>{
  const b=fixture(),e=Meta.create(b);assert.equal(e.buildReview('hero','jungle').active,true);b.official.articles[1].fingerprint='new-hotfix';assert.equal(e.buildReview('hero','jungle').active,false);
 });
+test('21 Dec 2026: a published hotfix whose release date is unverified can be a reviewed article, and must be one',()=>{
+ const b=fixture();b.official.articles.unshift({version:'1.17.1',status:'release date unverified',fingerprint:'hotfix'});
+ assert.equal(Meta.create(b).buildReview('hero','jungle').active,false,'an unreviewed published hotfix withholds endorsement');
+ b.guidance.build_patch_review.article_fingerprints['1.17.1']='hotfix';
+ assert.equal(Meta.create(b).buildReview('hero','jungle').active,true);
+ b.official.articles[0].fingerprint='edited';
+ assert.equal(Meta.create(b).buildReview('hero','jungle').active,false,'an edited hotfix article withholds endorsement');
+ const c=fixture();c.official.articles.unshift({version:'1.17.1',status:'announced',fingerprint:'hotfix'});c.guidance.build_patch_review.article_fingerprints['1.17.1']='hotfix';
+ assert.equal(Meta.create(c).buildReview('hero','jungle').active,false,'an announced article is never a reviewed one');
+});

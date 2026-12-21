@@ -84,3 +84,36 @@ class GradeRecheckValidationTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class StatzSampleReviewTests(unittest.TestCase):
+    """20 Dec 2026 (owner's decision): a meta review may be authored against Statz's rank sample while Pred.gg cannot be
+    read. Its reference samples must then cite Statz hero pages, and a Pred.gg review must still cite Pred.gg."""
+
+    def setUp(self):
+        self.packet = json.loads((Path(m.__file__).parent / 'reviewed_guidance.json').read_text(encoding='utf8'))
+        self.meta = self.packet['guidance']['meta_review']
+
+    def statz(self):
+        self.meta['sample_source'] = 'statz'
+        for e in self.meta['entries']:
+            e['evidence']['url'] = 'https://statz.gg/predecessor/heroes/%s/build/%s/gold' % (e['slug'], e['role'])
+
+    def test_statz_review_citing_statz_is_valid(self):
+        self.statz()
+        m.validate_guidance_packet(self.packet, None)
+
+    def test_statz_review_citing_pred_is_rejected(self):
+        self.meta['sample_source'] = 'statz'
+        with self.assertRaisesRegex(ValueError, 'source and fetch date'):
+            m.validate_guidance_packet(self.packet, None)
+
+    def test_pred_review_citing_statz_is_rejected(self):
+        self.statz(); del self.meta['sample_source']
+        with self.assertRaisesRegex(ValueError, 'source and fetch date'):
+            m.validate_guidance_packet(self.packet, None)
+
+    def test_unknown_sample_source_is_rejected(self):
+        self.meta['sample_source'] = 'omeda'
+        with self.assertRaisesRegex(ValueError, 'sample source'):
+            m.validate_guidance_packet(self.packet, None)
