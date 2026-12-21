@@ -75,7 +75,10 @@ class GradeRecheckValidationTests(unittest.TestCase):
 
     def test_supplement_tier_is_inert_where_the_supplement_hero_is_absent(self):
         # Before 1.17 is verified, patch_support adds no Valmont; his tier must not invalidate the packet.
-        heroes = {e['slug']: {'abilities': [{'key': k} for k in ('LMB', 'RMB', 'Q', 'E', 'R', 'Passive')]} for e in self.entries if e['slug'] != 'valmont'}
+        slugs = {e['slug'] for e in self.entries} | {p['slug'] for p in self.packet['guidance']['builds']}
+        heroes = {s: {'abilities': [{'key': k} for k in ('LMB', 'RMB', 'Q', 'E', 'R', 'Passive')]} for s in slugs if s != 'valmont'}
+        # Faith (official additions) carries the official kit source her counterplay cites.
+        heroes['faith']['official_kit'] = {'source': self.packet['guidance']['strategic_review']['heroes']['faith']['source']}
         m.validate_guidance_packet(self.packet, {'heroes': heroes})
 
     def test_recheck_must_be_a_date(self):
@@ -99,18 +102,43 @@ class StatzSampleReviewTests(unittest.TestCase):
         for e in self.meta['entries']:
             e['evidence']['url'] = 'https://statz.gg/predecessor/heroes/%s/build/%s/gold' % (e['slug'], e['role'])
 
+    def pred(self):
+        # The plain (non-interim) form: graded on the packet's own patch.
+        self.meta.pop('sample_patch', None); self.meta['patch'] = self.packet['patch']
+
     def test_statz_review_citing_statz_is_valid(self):
         self.statz()
+        m.validate_guidance_packet(self.packet, None)
+        self.pred()
         m.validate_guidance_packet(self.packet, None)
 
     def test_statz_review_citing_pred_is_rejected(self):
         self.meta['sample_source'] = 'statz'
+        for e in self.meta['entries']:
+            e['evidence']['url'] = 'https://pred.gg/heroes?role=%s' % e['role'].upper()
         with self.assertRaisesRegex(ValueError, 'source and fetch date'):
             m.validate_guidance_packet(self.packet, None)
 
     def test_pred_review_citing_statz_is_rejected(self):
-        self.statz(); del self.meta['sample_source']
+        self.statz(); self.pred(); del self.meta['sample_source']
         with self.assertRaisesRegex(ValueError, 'source and fetch date'):
+            m.validate_guidance_packet(self.packet, None)
+
+    # 21 Dec 2026 (owner's decision): the committed review is an interim one, grading the build pass's patch (1.19) on
+    # Statz's sample still labelled the packet's patch (1.18). Only that exact form is accepted.
+    def test_committed_review_is_the_interim_form(self):
+        self.assertEqual((self.meta['sample_source'], self.meta['sample_patch'], self.meta['patch']), ('statz', self.packet['patch'], self.packet['guidance']['build_patch_review']['patch']))
+
+    def test_interim_review_needs_statz_and_the_exact_patches(self):
+        for change in (lambda: self.meta.pop('sample_source'), lambda: self.meta.update(sample_patch='1.17.2'),
+                       lambda: self.meta.update(patch='1.20'), lambda: self.meta.update(patch=self.packet['patch'])):
+            self.setUp(); change()
+            with self.subTest(), self.assertRaisesRegex(ValueError, 'interim meta review'):
+                m.validate_guidance_packet(self.packet, None)
+
+    def test_interim_patch_is_rejected_without_a_sample_patch(self):
+        self.meta.pop('sample_patch')
+        with self.assertRaisesRegex(ValueError, 'exact patch'):
             m.validate_guidance_packet(self.packet, None)
 
     def test_unknown_sample_source_is_rejected(self):

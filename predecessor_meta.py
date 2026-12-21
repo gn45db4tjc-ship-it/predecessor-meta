@@ -5802,11 +5802,16 @@ def validate_guidance_packet(packet,bundle):
     if strategy is not None:
         if not isinstance(strategy,dict) or set(strategy)!={'patch','reviewed_at','method','heroes','counter_picks','build_adaptations'} or strategy['patch']!=packet['patch'] or any(not isinstance(strategy[k],str) or not strategy[k].strip() for k in ('reviewed_at','method')):raise ValueError('Invalid strategic review')
         plans={(r['slug'],r['role']):r for r in packet['guidance'].get('builds',[])}
+        # A hero known only from the official notes (official-additions.json, Faith in 1.19) has no Pred.gg page, so her
+        # counterplay may cite the official kit source that the roster recorded for her (21 Dec 2026).
+        def official_kit_source(slug,source):
+            kit=((bundle.get('heroes',{}).get(slug) or {}).get('official_kit') or {}) if bundle else next((h.get('official_kit') or {} for e in patch_support.load_additions().get('additions',[]) for s,h in e.get('heroes',{}).items() if s==slug),{})
+            return bool(kit.get('source')) and source==kit['source'] and source.startswith(OFFICIAL_ORIGIN+'/en-US/news/patch-notes/')
         def ability_texts(slug,texts):
             return isinstance(texts,dict) and bool(texts) and all(k in ('LMB','RMB','Q','E','R','Passive') and isinstance(t,str) and t.strip() for k,t in texts.items()) and (not bundle or slug in bundle.get('heroes',{}))
         if not isinstance(strategy['heroes'],dict) or set(strategy['heroes'])!={s for s,r in plans}:raise ValueError('Strategic review must cover every planned hero')
         for slug,r in strategy['heroes'].items():
-            if not isinstance(r,dict) or set(r)!={'pick_when','counterplay','source_abilities','source','source_fetched_at'} or not ability_texts(slug,r['source_abilities']) or any(not isinstance(r[k],str) or not r[k].strip() for k in ('pick_when','counterplay','source','source_fetched_at')) or not r['source'].startswith('https://pred.gg/heroes/'+slug+'/hero'):raise ValueError('Counterplay needs exact named ability evidence and dates')
+            if not isinstance(r,dict) or set(r)!={'pick_when','counterplay','source_abilities','source','source_fetched_at'} or not ability_texts(slug,r['source_abilities']) or any(not isinstance(r[k],str) or not r[k].strip() for k in ('pick_when','counterplay','source','source_fetched_at')) or not (r['source'].startswith('https://pred.gg/heroes/'+slug+'/hero') or official_kit_source(slug,r['source'])):raise ValueError('Counterplay needs exact named ability evidence and dates')
         seen=set()
         if not isinstance(strategy['counter_picks'],list):raise ValueError('Counter picks must be a list')
         for r in strategy['counter_picks']:
@@ -5850,7 +5855,8 @@ def validate_guidance_packet(packet,bundle):
     seen_capability_reviews=set()
     for r in capability_reviews:
         if not isinstance(r,dict) or set(r)-{'context_only'}!={'slug','augment','ability_key','ability_text','augment_description','patch','remove','add','reason'} or 'context_only' in r and r['context_only'] is not True:raise ValueError('Capability review has unsupported fields')
-        if r['patch']!=packet['patch'] or any(not isinstance(r[k],str) or not r[k] for k in ('slug','augment','ability_key','ability_text','augment_description','reason')):raise ValueError('Capability review requires patch and exact evidence')
+        # A plan added by the build pass (21 Dec 2026, low-data plans) may review its augment on the build pass patch.
+        if r['patch'] not in (packet['patch'],(packet['guidance'].get('build_patch_review') or {}).get('patch')) or any(not isinstance(r[k],str) or not r[k] for k in ('slug','augment','ability_key','ability_text','augment_description','reason')):raise ValueError('Capability review requires patch and exact evidence')
         if r['ability_key'] not in ('LMB','RMB','Q','E','R','Passive') or bundle and (r['slug'] not in bundle.get('heroes',{}) or not any(a.get('key')==r['ability_key'] for a in bundle['heroes'][r['slug']].get('abilities',[]))):raise ValueError('Unknown capability-review hero or ability')
         for field in ('remove','add'):
             if not isinstance(r[field],list) or any(not isinstance(t,str) for t in r[field]) or len(set(r[field]))!=len(r[field]) or any(t not in ('hard_cc','peel','containment','initiation','soft_cc','protection','amplifier','global','healing','ally_healing','self_shield') for t in r[field]):raise ValueError('Unsupported capability-review tag')
@@ -5875,10 +5881,14 @@ def validate_guidance_packet(packet,bundle):
             if not isinstance(r['reason'],str) or not r['reason'] or not isinstance(r['source'],str) or not r['source'].startswith('https://pred.gg/heroes/'+slug+'/hero'):raise ValueError('Damage review requires reasoning and the exact hero source')
     meta=packet['guidance'].get('meta_review')
     if meta is not None:
-        if not isinstance(meta,dict) or meta.get('patch')!=packet['patch'] or meta.get('bracket') not in BRACKETS or not meta.get('bracket_label') or meta.get('mode')!='RANKED':raise ValueError('Meta review requires an exact patch and ranked bracket')
         # 20 Dec 2026 (owner's decision): a review may be authored against Statz's rank sample while Pred.gg cannot be read.
         statz_sample=meta.get('sample_source','pred')=='statz'
         if meta.get('sample_source','pred') not in ('pred','statz'):raise ValueError('Meta review sample source must be pred or statz')
+        # 21 Dec 2026 (owner's decision): an interim review grades the build pass's patch on a Statz sample still labelled the
+        # packet's patch. It names that sample patch, and only a Statz-backed review may.
+        interim='sample_patch' in meta
+        if interim and (not statz_sample or meta['sample_patch']!=packet['patch'] or meta.get('patch')!=(packet['guidance'].get('build_patch_review') or {}).get('patch') or meta.get('patch')==packet['patch']):raise ValueError('An interim meta review grades the build pass patch on a Statz sample labelled the packet patch')
+        if not isinstance(meta,dict) or (meta.get('patch')!=packet['patch'] and not interim) or meta.get('bracket') not in BRACKETS or not meta.get('bracket_label') or meta.get('mode')!='RANKED':raise ValueError('Meta review requires an exact patch and ranked bracket')
         if not meta.get('reviewed_at') or not meta.get('author') or not meta.get('method') or set(meta.get('tier_definitions',{}))!={'S','A','B','C'}:raise ValueError('Meta review requires its author, date, method and grade definitions')
         entries=meta.get('entries');seen=set();plans={(x.get('slug'),x.get('role')) for x in packet['guidance'].get('builds',[])}
         # A new hero's reviewed plan can live in the dated patch supplement for the same patch (Valmont, 1.17).

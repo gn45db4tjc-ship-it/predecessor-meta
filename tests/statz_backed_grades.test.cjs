@@ -56,3 +56,36 @@ test('a reconciled partial Statz collection keeps grades for the roles it collec
   partial.sources.statz_hero_pages.coverage.usable = false;
   assert.equal(M.create(partial).metaReview('strong', 'jungle').active, false);
 });
+
+// 21 Dec 2026 (owner's decision-card pick "Yes, grade from notes + 1.18 sample"): an interim review grades the build
+// pass's patch (1.19) on Statz's sample still labelled 1.18. It follows the build pass's readiness, not the 1.18 packet's.
+function interim({statzPatch = '1.18', samplePatch = '1.18', fingerprint = 'a'.repeat(64), reviewedAt = recent} = {}) {
+  const b = bundle({statzPatch});
+  b.guidance.patch = '1.18';
+  Object.assign(b.guidance.meta_review, {patch: '1.19', sample_patch: samplePatch});
+  b.guidance.build_patch_review = {patch: '1.19', reviewed_at: reviewedAt, article_fingerprints: {'1.19': 'a'.repeat(64)}};
+  b.official.articles = [{version: '1.19', status: 'live', fingerprint}];
+  return b;
+}
+
+test('an interim review is active on its 1.18-labelled Statz sample while the 1.19 build pass is ready', () => {
+  const r = M.create(interim()).metaReview('strong', 'jungle');
+  assert.equal(r.active, true); assert.equal(r.tier, 'A'); assert.equal(r.sample_patch, '1.18'); assert.equal(r.patch, '1.19');
+});
+
+test('an interim review stays active once Statz labels the live patch, and the move rule still applies', () => {
+  assert.equal(M.create(interim({statzPatch: '1.19'})).metaReview('strong', 'jungle').active, true);
+  const moved = interim({statzPatch: '1.19'}); moved.heroes.strong.roles.jungle.winRate = 57;
+  const r = M.create(moved).metaReview('strong', 'jungle');
+  assert.equal(r.active, false); assert.equal(r.evidenceMoved, true);
+});
+
+test('an interim review never activates on another sample label, an unready build pass or a Pred.gg sample', () => {
+  assert.equal(M.create(interim({statzPatch: '1.17'})).metaReview('strong', 'jungle').active, false);
+  assert.equal(M.create(interim({fingerprint: 'b'.repeat(64)})).metaReview('strong', 'jungle').active, false);
+  assert.equal(M.create(interim({reviewedAt: new Date(Date.now() + 3600000).toISOString()})).metaReview('strong', 'jungle').active, false);
+  const pred = interim(); delete pred.guidance.meta_review.sample_source;
+  assert.equal(M.create(pred).metaReview('strong', 'jungle').active, false);
+  const plain = bundle({statzPatch: '1.18'}); plain.guidance.patch = '1.18';
+  assert.equal(M.create(plain).metaReview('strong', 'jungle').active, false);
+});

@@ -17,14 +17,19 @@ class BuildPatchReviewTests(unittest.TestCase):
         self.assertNotEqual(self.packet['reviewed_at'],self.packet['guidance']['build_patch_review']['reviewed_at'])
         review=self.packet['guidance']['build_patch_review']
         # Four experimental plans were retired in the 1.18 pass on the owner's 28 Oct decision (docs/PATCH-DAY-1.18.md);
-        # the 1.18 strategy review added Kaelen's first plan (8 Nov).
-        self.assertEqual(sum(review['summary'].values()),93)
+        # the 1.18 strategy review added Kaelen's first plan (8 Nov); the 21 Dec low-data review added Faith Support,
+        # Kaelen Support, Kaelen Offlane and Zinx Midlane.
+        self.assertEqual(sum(review['summary'].values()),97)
         self.assertEqual(review['patch'],'1.19')
         # The pass is bound to the live 1.19 and 1.18.2 articles and the published 1.19.1 hotfix (release date unverified);
         # the 1.18 article is no longer listed.
         self.assertEqual(set(review['article_fingerprints']),{'1.19','1.18.2','1.19.1'})
-        # Owner's 28 Oct 2026 decision: Akeron Support and Wukong Offlane stay parked.
-        self.assertEqual(review['summary']['unresolved'],2)
+        # The owner's 28 Oct 2026 parking of Akeron Support and Wukong Offlane was superseded by the 21 Dec standing
+        # instruction (reviewed builds for every hero, especially low-data ones): both are resolved and stay experimental.
+        self.assertEqual(review['summary']['unresolved'],0)
+        rows={(r['slug'],r['role']):r for r in self.packet['guidance']['builds']}
+        for key in (('akeron','support'),('wukong','offlane')):
+            self.assertEqual(rows[key]['patch_review']['result'],'checked and retained');self.assertTrue(rows[key]['experimental_role'])
         self.assertNotIn('next_weekly_review',self.packet['guidance']['maintenance_review'])
     def test_missing_fingerprints_or_mechanics_cannot_be_approved(self):
         for mutate in (lambda p:p['guidance']['build_patch_review']['article_fingerprints'].clear(),lambda p:p['guidance']['builds'][0].pop('source_preconditions')):
@@ -64,7 +69,11 @@ class BuildPatchReviewTests(unittest.TestCase):
         self.assertIn('Aegis Of Agawar',rows['greystone','offlane']['core']);self.assertIn("Giant's Ring",rows['greystone','offlane']['finish'])
         # 1.19 pass: every plan keeps its 1.18 review as the previous one, with the 1.18 parts and dates
         # (Kaelen's from the 8 Nov strategy review that gave him his first plan).
+        new={('faith','support'),('kaelen','support'),('kaelen','offlane'),('zinx','midlane')}
         for key,r in rows.items():
+            if key in new:
+                # 21 Dec low-data review: a new plan has no earlier review to keep.
+                self.assertNotIn('previous_review',r);self.assertEqual(r['patch_review']['result'],'changed');self.assertEqual(r['patch'],'1.19');continue
             prev=r['previous_review']
             self.assertEqual(prev['patch'],'1.18');self.assertFalse(prev['active']);self.assertEqual(prev['status'],'historical review')
             self.assertTrue(prev['reviewed_at'].startswith('2026-11-08' if key==('kaelen','jungle') else '2026-11-07'))
