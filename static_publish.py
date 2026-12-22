@@ -110,6 +110,11 @@ def state_problem(state):
     # of PR #241, VERIFY-7 c): it is repaired to '*', so the live manifest is read again.
     if 'live_recovery' in state and not isinstance(state['live_recovery'].get('pending'), dict):
         return 'live_recovery pending has the wrong type'
+    # The record is removed once nothing is pending, so an empty map, or a name that is no rank, says only that the
+    # list was lost (Muse review of PR #241 at 7089622: held_ranks ignored both, and the site deployed with no hold).
+    if 'live_recovery' in state and (not state['live_recovery']['pending']
+                                     or any(r != '*' and r not in CONFIG['brackets'] for r in state['live_recovery']['pending'])):
+        return 'live_recovery pending names no usable rank'
     # held_ranks and replaced() compare each pending rank's date: one that is not a readable time never compares.
     for rank, at in ((state.get('live_recovery') or {}).get('pending') or {}).items():
         if at is not None and nested_problem({'at': at}, {'at': TIME}):
@@ -140,7 +145,7 @@ def repaired_recovery(state):
         except (AttributeError, TypeError, ValueError, OverflowError):
             return False
     raw = record.get('pending')
-    pending, unsure = {}, not isinstance(raw, dict)
+    pending, unsure = {}, not isinstance(raw, dict) or not raw
     for rank, at in (raw.items() if isinstance(raw, dict) else ()):
         if isinstance(rank, str) and (rank == '*' or rank in CONFIG['brackets']) and (at is None or readable(at)):
             pending[rank] = at

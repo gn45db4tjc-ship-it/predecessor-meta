@@ -159,13 +159,18 @@ def graphql(query, variables=None, *, token=None, post=None):
     if status != 200:
         raise PredApiError('Pred.gg API returned HTTP ' + str(status), status=status)
     payload = json.loads(raw)
+    if not isinstance(payload, dict):
+        raise PredApiError('Pred.gg API: response is not an object')
     # HTTP 200 is not success: GraphQL reports refusals in the body. Any "Forbidden" is a denial, even beside other
     # errors (Rocket, 2 Oct 2026: hero.generalStatistic null with "Forbidden" under HTTP 200). Stop on denied fields.
     errors = payload.get('errors') or []
     if errors:
-        if any('forbidden' in str(e.get('message', '')).lower() for e in errors):
+        # An entry, or the whole field, of another shape is still an error, never a crash (Muse review of PR #241).
+        errors = errors if isinstance(errors, list) else [errors]
+        messages = [str(e.get('message', '')) if isinstance(e, dict) else str(e) for e in errors]
+        if any('forbidden' in message.lower() for message in messages):
             raise PredApiUnauthorized('Pred.gg API: statistics need an authorized application (' + str(len(errors)) + ' fields refused)')
-        raise PredApiError('Pred.gg API: ' + str(errors[0].get('message')))
+        raise PredApiError('Pred.gg API: ' + messages[0])
     if not isinstance(payload.get('data'), dict):
         raise PredApiError('Pred.gg API: response has no data')
     denied = sorted(_null_statistics(payload['data']))

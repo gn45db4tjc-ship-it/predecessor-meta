@@ -79,6 +79,19 @@ class DenialIsRemembered(unittest.TestCase):
                 self.assertEqual(bool(m.pred_source_fetch({'PRED_API_TOKEN': 'set-c'}).api_failed), denied, saved)
 
 
+class MalformedAnswers(unittest.TestCase):
+    def test_an_api_answer_of_the_wrong_shape_falls_back_and_is_recorded(self):
+        # Muse review of PR #241 at 7089622: a list, or a text error, raised AttributeError past the fallback.
+        for body in ([1], 'x', None, {'errors': ['text']}, {'errors': 'text'}, {'errors': {'message': 'x'}}, {'data': []}, {'data': {'heroes': 5}}, {'data': {'heroes': [5]}}):
+            with self.subTest(body=body), patch.object(m, 'pred_api_approved', return_value=True), tempfile.TemporaryDirectory() as d, \
+                    patch.object(m, 'DATA_DIR', Path(d)), patch.object(pred_api, '_post', lambda payload, headers, **kw: (200, json.dumps(body).encode())), \
+                    patch.object(m, 'http_get', return_value=('<html></html>', 200, 0.1)) as public:
+                fetch = m.pred_source_fetch({'PRED_API_TOKEN': TOKEN})
+                self.assertEqual(fetch('https://pred.gg/heroes')[0], '<html></html>')
+                self.assertEqual((public.call_count, len(fetch.api_failed)), (1, 1))
+                self.assertIsNotNone(m.pred_api_health(fetch))
+
+
 class PublicPageErrors(unittest.TestCase):
     def test_server_text_in_an_embedded_answer_is_never_repeated(self):
         # Codex verify of PR #241 (VERIFY-7 e): these messages reach the public bundle's errors.

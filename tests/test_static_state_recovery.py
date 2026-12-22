@@ -257,7 +257,7 @@ class PartialRecovery(unittest.TestCase):
 
     def test_a_null_pending_map_is_repaired_and_the_live_site_read_again(self):
         # Codex verify of PR #241 (VERIFY-7 c): null passed the state check and read as "nothing pending".
-        for record in ({'pending': None}, {}):
+        for record in ({'pending': None}, {}, {'pending': {}}, {'pending': {'bogus': SILVER_AT}}):
             with self.subTest(record=record):
                 folder = Path(tempfile.mkdtemp())
                 (folder / 'publication.json').write_text(json.dumps({'schema': 1, 'attempts': {}, 'live_recovery': record}), encoding='utf8')

@@ -3804,7 +3804,8 @@ def pred_source_fetch(environ=None):
                 kept=[r for r in pred_api_denied(stop) if r['fingerprint']!=fingerprint]
                 try:atomic_write(stop,json.dumps(dict(record,denied=(kept+[record])[-20:])))
                 except OSError:pass
-            except (pred_api.PredApiError,urllib.error.URLError,OSError,ValueError) as e:
+            # AttributeError, TypeError and LookupError: an answer of an unexpected shape is an API failure too.
+            except (pred_api.PredApiError,urllib.error.URLError,OSError,ValueError,AttributeError,TypeError,LookupError) as e:
                 failed.append(type(e).__name__);details.append(api_failure_detail(e))
         return public(url)
     fetch.api_failed=failed

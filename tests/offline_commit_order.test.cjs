@@ -454,3 +454,19 @@ test('F16: with Web Locks, commitPublication runs under the shared lock as a loc
     assert.equal(shared.entries.has(SITE + older.entry.url), !locks, 'only a locked commit removes the older bundle');
   }
 });
+
+test('F16: without Web Locks, commitPublication itself runs one commit at a time', async () => {
+  // Muse review of #241 at 7089622: the earlier test called serialCommit directly, not the path the page uses.
+  const first = publication('2026-11-27T08:23:00Z', 'a'), second = publication('2026-11-27T09:23:00Z', 'b'), shared = store(), writes = [];
+  let reached, go;
+  const held = new Promise(resolve => { reached = resolve; }), resume = new Promise(resolve => { go = resolve; });
+  const tab = client(shared, second.manifest, async url => { writes.push(url); if (writes.length === 1) { reached(); await resume; } });
+  const save = value => tab.commitPublication(value.manifest, 'gold', value.entry, value.loaded);
+  const runs = [save(first), save(second)];
+  await held;
+  for (let turn = 0; turn < 20; turn++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(writes.length, 1, 'the second commit waits while the first is held');
+  go();
+  await Promise.all(runs);
+  assert.equal(standing(shared), second.manifest.published_at);
+});
