@@ -49,6 +49,18 @@ class YearResolution(unittest.TestCase):
         a = parse(article('Update 1.18 launches on 3rd November 2026.', published=None), at(2027, 1, 1))
         self.assertEqual((a['status'], a['release_date']), ('live', '2026-11-03'))
 
+    def test_the_day_of_the_month_may_be_written_with_of(self):
+        # Codex verify of PR #241 (VERIFY-7 a): "the 3rd of December" was read as no date.
+        for text, published, expected in (('Tuesday the 3rd of December', 'Dec 1, 2024', '2024-12-03'),
+                                          ('Thursday the 3rd of December 2026', 'Dec 1, 2026', '2026-12-03'),
+                                          ('3 of December, 2026', 'Dec 1, 2026', '2026-12-03'),
+                                          ('Friday the 3rd of December 2026', 'Dec 1, 2026', None)):
+            with self.subTest(text):
+                self.assertEqual(parse(article('It launches on %s.' % text, published=published), at(2026, 12, 20))['release_date'], expected)
+        for text in ('24th of November 2026',):
+            fixed = parse(article('It launches on 3rd November.', hotfix=text), at(2026, 12, 20))
+            self.assertEqual(fixed['hotfixes'][0]['release_date'], '2026-11-24')
+
     def test_a_december_article_announcing_january_takes_the_next_year(self):
         a = parse(article('Update 1.19 launches on 5th January.', published='Dec 20, 2026'), at(2026, 12, 21))
         self.assertEqual((a['status'], a['release_date']), ('announced', '2027-01-05'))

@@ -67,6 +67,29 @@ class OverflowingTimes(unittest.TestCase):
         self.assertEqual([m['hours'] for m in new['misses'] if m['event'] == 'cleared'], [None])
 
 
+class UnusableTimes(unittest.TestCase):
+    """Codex verify of PR #241 (VERIFY-7 g)."""
+    def test_an_open_record_with_an_unusable_first_seen_still_opens_its_issue(self):
+        for value in (['bad'], 'x', '0001-01-01T00:00:00+05:00', '9999-12-31T23:59:59Z', '2099-01-01T00:00:00Z'):
+            with self.subTest(value=value):
+                state, notes = watchdog.clean_state({'open': {'queue-overdue': {'first_seen': value}}})
+                self.assertEqual(bool(notes), value != '2099-01-01T00:00:00Z')
+                api = FakeIssues([])
+                for now in (NOW, NOW + dt.timedelta(hours=2)):
+                    found = [p for p in watchdog.check(manifest(), OVERDUE, now) if p['id'] == 'queue-overdue']
+                    state, _ = watchdog.clean_state(watchdog.next_state(state, found, {'dispatch': False}, now))
+                    watchdog.sync_issues(found, state, {'dispatch': False}, api, now)
+                self.assertEqual(len(api.issues), 1)
+
+    def test_a_retry_time_at_the_end_of_the_calendar_never_stops_the_check(self):
+        live = manifest(required_retry={'pending': True, 'attempts': 1, 'limit': 2, 'next_at': '9999-12-31T23:59:59Z'})
+        live['cohorts']['gold'] = {'status': 'unavailable'}
+        self.assertFalse(watchdog.retry_missed(live, NOW))
+        found = watchdog.check(live, {'rechecks': []}, NOW)
+        state = {'open': {p['id']: {'first_seen': iso(2)} for p in found}}
+        self.assertFalse(watchdog.refresh_decision(live, found, state, NOW)['dispatch'])
+
+
 class WrongShapedState(unittest.TestCase):
     def run_main(self, text):
         folder = Path(tempfile.mkdtemp())
@@ -195,6 +218,21 @@ class ExpiredRecoveryHold(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn('the live manifest still not restored', found[0]['summary'])
         self.assertNotIn('*', found[0]['summary'])
+
+    def test_a_rank_the_alert_names_is_never_refreshed_as_missing(self):
+        # Codex verify of PR #241 (VERIFY-7 d): the same rank was also reported missing, which asked for a refresh.
+        for named, missing, dispatch in ((['silver'], ['silver'], False), (['*'], ['silver'], False), (['silver'], ['silver', 'gold'], True), (None, ['silver'], True)):
+            with self.subTest(named=named, missing=missing):
+                live = manifest()
+                live['local_collector'] = {'status': 'connected', 'checked_at': iso(5)}
+                for rank in missing:
+                    live['cohorts'][rank] = {'status': 'unavailable'}
+                if named:
+                    live['recovery_expired'] = {'ranks': named, 'since': iso(26), 'hold_hours': 24, 'reason': 'x'}
+                found = watchdog.check(live, {'rechecks': []}, NOW)
+                self.assertIn('rank-missing', ids(found))
+                state = {'open': {p['id']: {'first_seen': iso(2)} for p in found}}
+                self.assertEqual(watchdog.refresh_decision(live, found, state, NOW)['dispatch'], dispatch)
 
     def test_no_alert_without_an_expired_hold(self):
         for extra in ({}, {'recovery_expired': {}}, {'recovery_expired': {'ranks': []}}, {'recovery_expired': 'x'}):

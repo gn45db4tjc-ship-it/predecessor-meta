@@ -106,6 +106,10 @@ def state_problem(state):
         problem = nested_problem(state.get(key) or {}, fields)
         if problem:
             return key + ' ' + problem
+    # nested_problem allows a null, but a recovery record without its pending map is not "nothing pending" (Codex verify
+    # of PR #241, VERIFY-7 c): it is repaired to '*', so the live manifest is read again.
+    if 'live_recovery' in state and not isinstance(state['live_recovery'].get('pending'), dict):
+        return 'live_recovery pending has the wrong type'
     # held_ranks and replaced() compare each pending rank's date: one that is not a readable time never compares.
     for rank, at in ((state.get('live_recovery') or {}).get('pending') or {}).items():
         if at is not None and nested_problem({'at': at}, {'at': TIME}):
@@ -227,7 +231,7 @@ def waits_for_local_collector(state, now):
     collector = state.get('local_collector') or {}
     try:
         checked = utc_time(collector['checked_at'])
-    except (KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
         return False
     recent = dt.timedelta(hours=CONFIG.get('local_collector_recent_hours', 4))
     grace = dt.timedelta(hours=CONFIG.get('local_collector_daily_grace_hours', 5))
@@ -735,6 +739,16 @@ def replaced(bundle, live_generated_at):
         return False
 
 
+def unreplaced(folder, ranks, since):
+    """The pending ranks no stored bundle replaces. '*' (the live manifest could not be read, so which ranks it had is
+    unknown) counts as replaced once every rank has a bundle collected since the hold began: that set is complete and
+    newer than anything the live site had then (Muse review of PR #241 at 3c4d452)."""
+    if '*' in ranks:
+        fresh = since is not None and all(replaced(load_publication(folder, r), base.iso(since)) for r in CONFIG['brackets'])
+        return [] if fresh else ['*']
+    return [r for r in sorted(ranks) if r in CONFIG['brackets'] and not replaced(load_publication(folder, r), ranks[r])]
+
+
 def held_ranks(folder, state, now=None):
     """Ranks the live site had available that this state has no validated bundle for (none, or only an older one),
     while the recovery hold lasts (`live_recovery_hold_hours`, 24 by default). '*' means the live manifest itself
@@ -753,9 +767,7 @@ def held_ranks(folder, state, now=None):
     # hold at once). restore_from_live gives it a start time on its next pass, so the window still ends.
     if since is not None and now - since > dt.timedelta(hours=CONFIG.get('live_recovery_hold_hours', 24)):
         return []
-    if '*' in ranks:
-        return ['*']
-    return [r for r in sorted(ranks) if r in CONFIG['brackets'] and not replaced(load_publication(folder, r), ranks[r])]
+    return unreplaced(folder, ranks, since)
 
 
 def expired_hold(folder, state, now=None):
@@ -773,7 +785,7 @@ def expired_hold(folder, state, now=None):
     hours = CONFIG.get('live_recovery_hold_hours', 24)
     if (now or base.now_utc()) - since <= dt.timedelta(hours=hours):
         return {}
-    left = ['*'] if '*' in ranks else [r for r in sorted(ranks) if r in CONFIG['brackets'] and not replaced(load_publication(folder, r), ranks[r])]
+    left = unreplaced(folder, ranks, since)
     if not left:
         return {}
     return {'ranks': left, 'since': recovery.get('since'), 'hold_hours': hours, 'reason': recovery.get('reason')}

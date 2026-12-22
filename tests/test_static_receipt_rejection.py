@@ -33,7 +33,9 @@ class Rejection(unittest.TestCase):
 
     def test_each_wrong_shape_is_refused_with_its_reason_and_nothing_else_moves(self):
         base = {'schema': 1, 'checked_at': '2026-11-27T08:00:00+00:00', 'bundles': {}}
-        cases = {'bundles list': dict(base, bundles=[]), 'not JSON': '{"schema": 1, "bun',
+        cases = {'bundles list': dict(base, bundles=[]),
+                 # Codex verify of PR #241 (VERIFY-7 b): True == 1, and an explicit null was read as "no attempts".
+                 'schema true': dict(base, schema=True), 'schema 1.0': dict(base, schema=1.0), 'attempts null': dict(base, attempts=None), 'not JSON': '{"schema": 1, "bun',
                  'not an object': [1], 'row not object': dict(base, bundles={'gold': 'gold.json'}),
                  'attempts list': dict(base, attempts=[1]), 'attempt not object': dict(base, attempts={'gold': 3}),
                  'errors not list': dict(base, attempts={'gold': {'errors': 'x'}}),

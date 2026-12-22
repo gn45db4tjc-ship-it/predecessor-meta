@@ -12,7 +12,8 @@ def reply(value):
 
 class OmedaItems(unittest.TestCase):
     def test_a_list_of_empty_rows_fails(self):
-        for value in ([{}], [{'id': 1}], [{'id': 1, 'slug': '', 'display_name': 'x'}], ['item'], [None]):
+        for value in ([{}], [{'id': 1}], [{'id': 1, 'slug': '', 'display_name': 'x'}],
+                      [{'id': 7, 'slug': '   ', 'display_name': '   '}], [{'id': 7, 'slug': 'x', 'display_name': ' '}], ['item'], [None]):
             with self.subTest(value=value), reply(value), self.assertRaises(m.OmedaParseError):
                 m.omeda_fetch_items()
 

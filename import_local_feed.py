@@ -84,15 +84,15 @@ def receipt_problem(receipt):
     """Why a parsed collector.json cannot be imported, or None. The whole receipt is checked before anything is read
     from it, so a wrong-shaped field (bundles as a list, an attempt that is not an object) is one rejection with its
     reason, never an exception halfway through the brackets (audit #239 F3)."""
-    if not isinstance(receipt,dict) or receipt.get('schema')!=1 or not isinstance(receipt.get('bundles'),dict):
+    if not isinstance(receipt,dict) or type(receipt.get('schema')) is not int or receipt['schema']!=1 or not isinstance(receipt.get('bundles'),dict):
         return 'Local collector receipt schema changed'
     if not readable_time(receipt.get('checked_at')):
         # A receipt without a readable check time is invalid, refused like a changed schema.
         return 'Local collector receipt time is unreadable'
     if not all(isinstance(row,dict) for row in receipt['bundles'].values()):
         return 'Local collector receipt has a bundle row that is not an object'
+    # The producer always writes a map; an explicit null is a wrong shape, not "no attempts" (VERIFY-7 b).
     attempts=receipt.get('attempts',{})
-    if attempts is None: attempts={}
     if not isinstance(attempts,dict) or not all(isinstance(a,dict) for a in attempts.values()):
         return 'Local collector receipt attempts are not objects'
     for attempt in attempts.values():

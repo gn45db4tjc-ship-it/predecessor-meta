@@ -59,7 +59,9 @@ def utc(value):
     # PR #241, VERIFY-4 g: one such entry in the dispatch history stopped the watchdog).
     try:
         parsed = dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
-        return (parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)).astimezone(dt.timezone.utc)
+        when = (parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)).astimezone(dt.timezone.utc)
+        # Year 9999 is no real date, and adding an hour to it overflows in first_slot (VERIFY-7 g).
+        return when if when.year < 9999 else None
     except (ValueError, OverflowError):
         return None
 
@@ -181,8 +183,9 @@ def check(manifest, review_index, now, release=None):
 
     # Will's decision of 28 Nov 2026 (PR #241): the publisher keeps its 24-hour recovery hold, and when the hold ends
     # with a rank still not restored or replaced it publishes anyway and names that rank here, so this alert opens.
-    expired = manifest.get('recovery_expired')
+    expired, alerted = manifest.get('recovery_expired'), []
     if isinstance(expired, dict) and isinstance(expired.get('ranks'), list) and expired['ranks']:
+        alerted = expired['ranks']
         named = 'the live manifest' if expired['ranks'] == ['*'] else ', '.join(str(r) for r in expired['ranks'])
         problems.append(problem(
             'recovery-expired', 'A rank the live site had is still missing after the recovery hold',
@@ -199,7 +202,9 @@ def check(manifest, review_index, now, release=None):
             'No available publication for ' + ', '.join(label(r, cohorts.get(r)) for r in missing) + '.',
             [label(r, cohorts.get(r)) + ': ' + ('not in the manifest' if r not in cohorts
                                                  else 'status ' + str(cohorts[r].get('status'))) for r in missing],
-            next_scheduled(manifest, now), True))
+            # A rank the expired recovery hold already names is alerted, never refreshed (Will's decision above; Codex
+            # verify of PR #241, VERIFY-7 d). '*' names no rank, so it covers every missing one.
+            next_scheduled(manifest, now), '*' not in alerted and any(r not in alerted for r in missing)))
 
     late, lines = [], []
     for rank in ranks:
@@ -372,6 +377,12 @@ def clean_state(raw):
     good = {k: v for k, v in (opened or {}).items() if isinstance(k, str) and isinstance(v, dict)}
     if opened and len(good) != len(opened):
         notes.append('%d open record(s) were not objects' % (len(opened) - len(good)))
+    # An unreadable first_seen would never count as persistent, so its issue would never open (VERIFY-7 g): the record
+    # stays open and its clock restarts at this check (next_state).
+    undated = [k for k, v in good.items() if v.get('first_seen') is not None and utc(v['first_seen']) is None]
+    if undated:
+        notes.append('%d open record(s) had an unreadable first_seen' % len(undated))
+        good = {k: {f: x for f, x in v.items() if k not in undated or f != 'first_seen'} for k, v in good.items()}
     state['open'] = good
     for key in ('dispatches', 'misses'):
         value = state.get(key)
@@ -442,7 +453,9 @@ def next_state(state, problems, decision, now, unknown=(), notes=()):
         if pid in previous and pid not in {p['id'] for p in problems}:
             opened[pid] = dict(previous[pid], unknown_since=previous[pid].get('unknown_since') or stamp)
     for p in problems:
-        opened[p['id']] = {'first_seen': (previous.get(p['id']) or {}).get('first_seen') or stamp}
+        first = (previous.get(p['id']) or {}).get('first_seen')
+        # An unreadable or future first_seen would never become persistent; its clock starts now.
+        opened[p['id']] = {'first_seen': first if (when := utc(first)) and when <= now else stamp}
         if p['id'] not in previous:
             misses.append({'id': p['id'], 'event': 'started', 'at': stamp, 'summary': p['summary']})
     for pid, record in previous.items():

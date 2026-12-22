@@ -1249,7 +1249,7 @@ def omeda_fetch_items():
     # The id must work as the item index's key (Codex verify of PR #241: a list or object id passed here and was then
     # dropped from the index, leaving a fresh "ok" with no items): a whole number or non-empty text, never a boolean.
     usable = [it for it in data if isinstance(it, dict) and omeda_item_id_ok(it.get("id"))
-              and isinstance(it.get("slug"), str) and it["slug"] and isinstance(it.get("display_name"), str) and it["display_name"]]
+              and all(isinstance(it.get(k), str) and it[k].strip() for k in ("slug", "display_name"))]
     if not usable:
         raise OmedaParseError("items.json: no usable item (each needs id, slug and display_name)")
     return usable, secs
@@ -2508,7 +2508,8 @@ def official_parse(html, url):
         names = re.findall(r'\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b', text[match.start():match.start(day)], re.I)
         return names[-1] if names else None
     # A year may follow a comma ("3rd November, 2027"); it was dropped, and the article's year taken instead.
-    match = re.search(r'(?:launch(?:es|ing)?|releases?|available|live)[^\n]{0,70}?' + weekday + r'\b(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\s+(20\d\d))?', text, re.I)
+    # "the 3rd of December" is the same date (VERIFY-7 a: it was read as no date at all).
+    match = re.search(r'(?:launch(?:es|ing)?|releases?|available|live)[^\n]{0,70}?' + weekday + r'\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\s+(20\d\d))?', text, re.I)
     if match:
         released = release_year(match.group(2), match.group(3), match.group(4), anchor, written_weekday(match, 2))
     if not released:
@@ -2524,7 +2525,7 @@ def official_parse(html, url):
         return release_year(day,month,year,anchor)
     hotfix_status=lambda date:'announced' if date and date>today else 'live' if date else 'release date unverified'
     for i,(tag,value) in enumerate(p.blocks):
-        h = re.fullmatch(r'\s*(?:hotfix\s*)?v?(\d+\.\d+\.\d+)\s*[-–:]\s*(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)(?:,?\s+(20\d\d))?\s*',value,re.I)
+        h = re.fullmatch(r'\s*(?:hotfix\s*)?v?(\d+\.\d+\.\d+)\s*[-–:]\s*(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([A-Za-z]+)(?:,?\s+(20\d\d))?\s*',value,re.I)
         if h:
             date=hotfix_date(h.group(2),h.group(3),h.group(4))
             hotfixes.append({'heading':value,'version':h.group(1),'release_date':date,'status':hotfix_status(date)})
@@ -2533,7 +2534,7 @@ def official_parse(html, url):
         h = re.fullmatch(r'\s*hotfix\s+v?(\d+\.\d+\.\d+)\s*',value,re.I) if tag.startswith('h') else None
         if h:
             following=next((v for t,v in p.blocks[i+1:] if t!='image'),'')
-            d=re.fullmatch(r'\s*(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)(?:,?\s+(20\d\d))?\s*',following)
+            d=re.fullmatch(r'\s*(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([A-Za-z]+)(?:,?\s+(20\d\d))?\s*',following)
             date=hotfix_date(*d.groups()) if d else None
             hotfixes.append({'heading':value,'version':h.group(1),'release_date':date,'status':hotfix_status(date)})
         elif tag.startswith('h') and re.search(r'hotfix\s+v?\d+\.\d+\.\d+',value,re.I):
@@ -3302,9 +3303,12 @@ def pred_payloads(html):
         if 'data-sveltekit-fetched' not in attrs: continue
         if not re.search(r'type=["\']application/json["\']',attrs): continue
         outer=json.loads(raw)
-        if outer.get('status')!=200: raise ValueError('Pred.gg embedded response returned '+str(outer.get('status')))
+        # Both errors reach the public bundle, so neither repeats the server's text: only a numeric status, and the fixed
+        # wording for a query error (Codex verify of PR #241, VERIFY-7 e).
+        status=outer.get('status')
+        if status!=200: raise ValueError('Pred.gg embedded response returned '+(str(status) if type(status) is int else 'no usable status'))
         data=json.loads(outer['body'])
-        if data.get('errors'): raise ValueError('Pred.gg embedded query: '+str(data['errors'][0].get('message')))
+        if data.get('errors'): raise ValueError('Pred.gg embedded query reported an error')
         if isinstance(data.get('data'),dict): result.append(data['data'])
     if not result: raise ValueError('Pred.gg: no structured page responses found')
     return result
@@ -3760,6 +3764,15 @@ def pred_api_fingerprint(environ):
     return hashlib.sha256(('pred-api:'+named).encode('utf8')).hexdigest()[:16]
 
 
+def pred_api_denied(path):
+    """The refused credential sets saved in pred-api-denied.json, oldest first; a file from before 'denied' holds one."""
+    try:saved=json.loads(path.read_text(encoding='utf8'))
+    except (OSError,ValueError):return []
+    if not isinstance(saved,dict):return []
+    rows=saved['denied'] if isinstance(saved.get('denied'),list) else [saved]
+    return [{k:r.get(k) for k in ('at','fingerprint','reason')} for r in rows if isinstance(r,dict) and isinstance(r.get('fingerprint'),str)]
+
+
 def pred_source_fetch(environ=None):
     """Pred.gg's authorized API when the application is configured (pred_api_configured), else None: the public pages.
 
@@ -3771,7 +3784,8 @@ def pred_source_fetch(environ=None):
     env=environ if environ is not None else os.environ
     if not pred_api_configured(env) or not pred_api_approved():return None
     # A refusal is remembered for these credentials, so later runs do not ask again until the credentials change.
-    fingerprint=pred_api_fingerprint(env);stop=DATA_DIR/'pred-api-denied.json'
+    # Every refused set is kept (the newest 20), so refusing a second set never forgets the first (VERIFY-7 e).
+    fingerprint=pred_api_fingerprint(env);stop=DATA_DIR/'pred-api-denied.json';denied=pred_api_denied(stop)
     failed=[];details=[];token=[]
     def public(url):
         # The API is not answering this run: the public pages, unless their own access stop holds (audit #239 F9).
@@ -3786,7 +3800,9 @@ def pred_source_fetch(environ=None):
                 return pred_api.page_fetch(url,token=token[0])
             except pred_api.PredApiUnauthorized as e:
                 failed.append(type(e).__name__);details.append(api_failure_detail(e))
-                try:atomic_write(stop,json.dumps({'at':iso(now_utc()),'fingerprint':fingerprint,'reason':api_failure_detail(e)}))
+                record={'at':iso(now_utc()),'fingerprint':fingerprint,'reason':api_failure_detail(e)}
+                kept=[r for r in pred_api_denied(stop) if r['fingerprint']!=fingerprint]
+                try:atomic_write(stop,json.dumps(dict(record,denied=(kept+[record])[-20:])))
                 except OSError:pass
             except (pred_api.PredApiError,urllib.error.URLError,OSError,ValueError) as e:
                 failed.append(type(e).__name__);details.append(api_failure_detail(e))
@@ -3794,10 +3810,7 @@ def pred_source_fetch(environ=None):
     fetch.api_failed=failed
     # The failure's type and HTTP status only (api_failure_detail) for the bundle's diagnostics.
     fetch.api_details=details
-    try:
-        if json.loads(stop.read_text(encoding='utf8')).get('fingerprint')==fingerprint:
-            failed.append('denied earlier for these credentials')
-    except (OSError,ValueError,AttributeError):pass
+    if any(r['fingerprint']==fingerprint for r in denied):failed.append('denied earlier for these credentials')
     try:import pred_api
     except ImportError:return None
     return fetch

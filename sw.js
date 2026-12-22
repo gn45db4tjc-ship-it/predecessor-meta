@@ -73,11 +73,14 @@ async function adoptNewestCopy(data, manifestURL) {
   const when = value => Date.parse(value?.published_at);
   // The same order as static_client.js standsOver: the later publication, except that a saved rollback stands over
   // every publication it withdrew (saved_rollback.withdrawn and anything between), and of two saves of the same
-  // publication the one that withdrew more stands (Codex verify of PR #241, VERIFY-4 h).
+  // publication the one that withdrew more stands (Codex verify of PR #241, VERIFY-4 h). Where both saves know when
+  // the site was last seen serving them (saved_seen), the later one stands (VERIFY-7 h).
   const withdrew = (a, b) => { const w = Date.parse(a?.saved_rollback?.withdrawn); return Number.isFinite(w) && when(a) < when(b) && when(b) <= w; };
   const mark = value => { const w = Date.parse(value?.saved_rollback?.withdrawn); return Number.isFinite(w) ? w : -Infinity; };
-  const standsOver = (a, b) => !!a && Number.isFinite(when(a)) && (!b || !Number.isFinite(when(b)) || (when(a) === when(b) ? mark(a) > mark(b)
-    : (withdrew(a, b) || (!withdrew(b, a) && when(a) > when(b)))));
+  const seen = value => { const at = Date.parse(value?.saved_seen); return Number.isFinite(at) ? at : NaN; };
+  const standsOver = (a, b) => !!a && Number.isFinite(when(a)) && (!b || !Number.isFinite(when(b))
+    || (when(a) === when(b) ? mark(a) > mark(b) || (mark(a) === mark(b) && seen(a) > seen(b))
+      : seen(a) > seen(b) || (!(seen(a) < seen(b)) && (withdrew(a, b) || (!withdrew(b, a) && when(a) > when(b))))));
   let main = await read(manifestURL), newest = main;
   for (const key of await data.keys()) {
     if (!MANIFEST_COPY.test(new URL(key.url).pathname)) continue;
@@ -85,16 +88,17 @@ async function adoptNewestCopy(data, manifestURL) {
     if (standsOver(copy, newest)) newest = copy;
   }
   if (newest && newest !== main) await data.put(manifestURL, new Response(JSON.stringify(newest), {headers: {'Content-Type': 'application/json'}}));
+  return newest;
 }
 
 // The saved manifest must describe the bundles that are actually saved, each with its own checksum and
 // dates. An entry is rewritten only when its bundle is not saved but another bundle for that bracket is.
+// Returns the manifest that stands, so the caller serves exactly that one: a page's write to the main copy can land
+// between this and a second read of it (Codex verify of PR #241, VERIFY-7 h).
 async function reconcileManifest(data, reference) {
   const manifestURL = new URL('manifest.json', ROOT).href;
-  await adoptNewestCopy(data, manifestURL);
-  const saved = await data.match(manifestURL);
-  if (!saved) return;
-  let manifest; try { manifest = await saved.json(); } catch { return; }
+  const manifest = await adoptNewestCopy(data, manifestURL);
+  if (!manifest) return null;
   const urls = (await data.keys()).map(key => key.url);
   let changed = false;
   for (const [bracket, entry] of Object.entries(manifest.cohorts || {})) {
@@ -113,6 +117,7 @@ async function reconcileManifest(data, reference) {
     changed = true;
   }
   if (changed) await data.put(manifestURL, new Response(JSON.stringify(manifest), {headers: {'Content-Type': 'application/json'}}));
+  return manifest;
 }
 
 self.addEventListener('activate', event => {
@@ -171,7 +176,10 @@ async function networkFirst(request, {data = false, fallback = null, keep = null
     // Before serving the saved manifest, make sure it describes bundles that are actually saved (a backstop for
     // browsers without Web Locks, where two tabs could commit at the same moment).
     if (data && new URL(request.url).pathname.endsWith('/manifest.json')) {
-      try { await reconcileManifest(await caches.open(DATA_CACHE), null); } catch (problem) { console.warn('Saved manifest left as is:', problem); }
+      try {
+        const standing = await reconcileManifest(await caches.open(DATA_CACHE), null);
+        if (standing) return offlineCopy(new Response(JSON.stringify(standing), {headers: {'Content-Type': 'application/json'}}));
+      } catch (problem) { console.warn('Saved manifest left as is:', problem); }
     }
     const cached = await caches.match(request) || (fallback && await caches.match(fallback));
     if (cached) return offlineCopy(cached);

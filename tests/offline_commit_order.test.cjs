@@ -26,7 +26,8 @@ function store() {
 function client(shared, liveManifest, beforePut = null, {beforeKeys = null, served = null, beforeDelete = null} = {}) {
   // beforePut lets a test hold one tab at a chosen write while another tab runs (an interleaving without Web Locks);
   // beforeKeys does the same at a listing of the store, and beforeDelete at a removal. `served` is the server's Date
-  // on the live manifest.
+  // on the live manifest. Both it and liveManifest may be functions, for a site that changes during a run.
+  const now = value => typeof value === 'function' ? value() : value;
   const caches = !beforePut && !beforeKeys && !beforeDelete ? shared.caches : {open: async name => {
     const cache = await shared.caches.open(name);
     return {...cache, put: async (url, response) => { if (beforePut) await beforePut(String(url)); return cache.put(url, response); },
@@ -34,12 +35,12 @@ function client(shared, liveManifest, beforePut = null, {beforeKeys = null, serv
       delete: async url => { if (beforeDelete) await beforeDelete(String(url)); return cache.delete(url); }};
   }};
   const sandbox = {caches, Response, URL, JSON, Date, Set, Object, console, navigator: {},
-    fetch: async () => liveManifest ? new Response(JSON.stringify(liveManifest), {status: 200, headers: served ? {Date: served} : {}}) : (() => { throw new Error('offline'); })(),
+    WeakMap, Math, Promise, fetch: async () => now(liveManifest) ? new Response(JSON.stringify(now(liveManifest)), {status: 200, headers: now(served) ? {Date: now(served)} : {}}) : (() => { throw new Error('offline'); })(),
     S: {bracket: 'gold'}, site: {}, connectionLost: false, APP_CONFIG: {manifest: 'manifest.json'},
     baseURL: SITE, publicationBytes: (entry, url) => url === entry.url};
   // The page's own siteURL, which accepts only published paths (Codex review of #241 at bbed6ae: a stand-in that
   // accepted any path hid that the manifest copies could not be saved at all).
-  vm.runInNewContext(SITE_URL + '\n' + SOURCE.slice(start, end) + '\nthis.commitNow = commitNow; this.olderPublication = olderPublication; this.serialCommit = typeof serialCommit === "function" ? serialCommit : undefined;', sandbox);
+  vm.runInNewContext(SITE_URL + '\n' + SOURCE.slice(start, end) + '\nthis.commitNow = commitNow; this.commitPublication = commitPublication; this.noteServed = typeof noteServed === "function" ? noteServed : undefined; this.olderPublication = olderPublication; this.serialCommit = typeof serialCommit === "function" ? serialCommit : undefined;', sandbox);
   return sandbox;
 }
 
@@ -378,4 +379,78 @@ test('F16: under Web Locks, superseded and withdrawn bundles are removed', async
   const next = publication('2026-11-27T10:23:00Z', 'c');
   assert.equal(await client(shared, next.manifest).commitNow(next.manifest, 'gold', next.entry, next.loaded, true), true);
   assert.ok(!shared.entries.has(SITE + rolledBack.entry.url), 'the older bundle is pruned by the newer save');
+});
+
+const standing = shared => JSON.parse(shared.entries.get(SITE + 'manifest.json')).published_at;
+const at = time => new Date('2026-11-27T' + time + ':00Z').toUTCString();
+const loadedAt = (tab, value, time) => { tab.noteServed(value.manifest, new Response('', {headers: {Date: at(time)}})); return tab; };
+const commit = (tab, value, locked) => tab.commitNow(value.manifest, 'gold', value.entry, value.loaded, locked);
+
+// The worker's own offline answer for the manifest, from the same store.
+async function offlineWorker(shared, match = null) {
+  const SW = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), listeners = {};
+  const cache = await shared.caches.open(), key = value => String(value.url || value);
+  const data = {...cache, match: async value => (await cache.match(key(value)))};
+  const self = {location: {href: SITE + 'sw.js'}, addEventListener: (type, fn) => { listeners[type] = fn; }, clients: {claim: async () => {}}};
+  vm.runInNewContext(SW, {self, caches: {open: async () => data, match: async value => { if (match) await match(); return data.match(value); }, keys: async () => [], delete: async () => true},
+    fetch: async () => { throw new Error('offline'); }, crypto: require('node:crypto').webcrypto, TextDecoder, URL, Request, Response, Headers, console});
+  let reply; listeners.fetch({request: new Request(SITE + 'manifest.json'), respondWith: value => { reply = value; }, waitUntil() {}});
+  return (await (await reply).json()).published_at;
+}
+
+test('F16: a paused rollback never undoes what the site was seen serving after its live check', async () => {
+  // Codex verify of #241 at 3c4d452 (VERIFY-7 h): B, rolled back from C, passed both live checks and paused before it
+  // listed the copies; the site then served A (a second rollback) or C again, and that was saved. B resumed, removed
+  // the later save's copy because it covered B, and stood although the site no longer served it.
+  const A = publication('2026-11-27T08:23:00Z', 'a'), B = publication('2026-11-27T09:23:00Z', 'b'), C = publication('2026-11-27T10:23:00Z', 'c');
+  for (const later of [A, C]) for (let pause = 1; pause <= 7; pause++) {
+    const shared = store(), name = (later === A ? 'second rollback' : 'release served again') + ', paused at listing ' + pause;
+    await commit(loadedAt(client(shared, C.manifest, null, {served: at('10:25')}), C, '10:25'), C);
+    let site = B.manifest, time = at('10:30'), listings = 0, reached, go;
+    const held = new Promise(resolve => { reached = resolve; }), resume = new Promise(resolve => { go = resolve; });
+    const paused = loadedAt(client(shared, () => site, null, {served: () => time,
+      beforeKeys: async () => { if (++listings === pause) { reached(); await resume; } }}), B, '10:29');
+    const run = commit(paused, B);
+    await Promise.race([held, run]);
+    site = later.manifest; time = at('10:40');
+    assert.equal(await commit(loadedAt(client(shared, () => site, null, {served: () => time}), later, '10:40'), later), true, name);
+    go();
+    await run;
+    assert.equal(standing(shared), later.manifest.published_at, name);
+    assert.equal(await offlineWorker(shared), later.manifest.published_at, name + ', offline worker');
+    assert.ok(shared.entries.has(SITE + later.entry.url), name + ', bundle saved');
+    // A later genuine move back to B, seen by the site, still stands.
+    site = B.manifest; time = at('10:50');
+    assert.equal(await commit(loadedAt(client(shared, () => site, null, {served: () => time}), B, '10:50'), B), true, name);
+    assert.equal(standing(shared), B.manifest.published_at, name + ', then B served again');
+  }
+});
+
+test('F16: the worker serves the manifest it settled on, not a main copy written meanwhile', async () => {
+  // VERIFY-7 h: the worker settled on the rollback, then read the main copy again; a stale write in between was served.
+  const A = publication('2026-11-27T08:23:00Z', 'a'), B = publication('2026-11-27T09:23:00Z', 'b'), shared = store();
+  await commit(client(shared, B.manifest), B);
+  await commit(client(shared, A.manifest), A);
+  const served = await offlineWorker(shared, async () => { shared.entries.set(SITE + 'manifest.json', JSON.stringify(B.manifest)); });
+  assert.equal(served, A.manifest.published_at);
+});
+
+test('F16: re-saves of one publication leave one copy', async () => {
+  const A = publication('2026-11-27T08:23:00Z', 'a'), shared = store();
+  for (const time of ['08:30', '08:40', '08:50']) await commit(loadedAt(client(shared, A.manifest), A, time), A);
+  assert.equal([...shared.entries.keys()].filter(url => url.includes('/saved-manifests/')).length, 1);
+});
+
+test('F16: with Web Locks, commitPublication runs under the shared lock as a locked commit', async () => {
+  // Muse review of #241 at 3c4d452: the tests passed `locked` by hand, so nothing covered the branch the page uses.
+  const older = publication('2026-11-27T08:23:00Z', 'a'), newer = publication('2026-11-27T09:23:00Z', 'b');
+  for (const locks of [true, false]) {
+    const shared = store(), tab = client(shared, newer.manifest), names = [];
+    if (locks) tab.navigator.locks = {request: async (name, run) => { names.push(name); return run(); }};
+    for (const value of [older, newer]) await tab.commitPublication(value.manifest, 'gold', value.entry, value.loaded);
+    assert.deepEqual(names, locks ? ['predecessor-offline-commit', 'predecessor-offline-commit'] : []);
+    assert.equal(tab.site.offlineProblem, null);
+    assert.equal(standing(shared), newer.manifest.published_at);
+    assert.equal(shared.entries.has(SITE + older.entry.url), !locks, 'only a locked commit removes the older bundle');
+  }
 });

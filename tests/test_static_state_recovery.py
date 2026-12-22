@@ -241,6 +241,38 @@ class PartialRecovery(unittest.TestCase):
         flag.assert_any_call('publishable', True)
         self.assertTrue(any('the live manifest' in str(c) for c in said.call_args_list), said.call_args_list)
 
+    def test_an_unreadable_live_manifest_stops_mattering_once_every_rank_is_collected_again(self):
+        # Muse review of PR #241 at 3c4d452: '*' held deployment, then alerted, although a full collection had replaced
+        # every rank. An older or partial set still holds.
+        state = {'schema': 1, 'attempts': {}, 'live_recovery': {'pending': {'*': None}, 'since': '2026-10-02T00:00:00+00:00'}}
+        now = sp.utc_time('2026-10-02T06:00:00+00:00')
+        stored = {r: {'generated_at': '2026-10-02T05:00:00+00:00'} for r in sp.CONFIG['brackets']}
+        with mock.patch.object(sp, 'load_publication', side_effect=lambda folder, rank: stored[rank]):
+            self.assertEqual(sp.held_ranks(self.dir, state, now=now), [])
+            self.assertEqual(sp.expired_hold(self.dir, state, now=now + dt.timedelta(hours=25)), {})
+            for other in (None, {'generated_at': '2026-10-01T23:00:00+00:00'}):
+                stored['silver'] = other
+                self.assertEqual(sp.held_ranks(self.dir, state, now=now), ['*'])
+                self.assertEqual(sp.expired_hold(self.dir, state, now=now + dt.timedelta(hours=25))['ranks'], ['*'])
+
+    def test_a_null_pending_map_is_repaired_and_the_live_site_read_again(self):
+        # Codex verify of PR #241 (VERIFY-7 c): null passed the state check and read as "nothing pending".
+        for record in ({'pending': None}, {}):
+            with self.subTest(record=record):
+                folder = Path(tempfile.mkdtemp())
+                (folder / 'publication.json').write_text(json.dumps({'schema': 1, 'attempts': {}, 'live_recovery': record}), encoding='utf8')
+                self.assertEqual(sp.held_ranks(folder, sp.load_state(folder)), ['*'])
+                self.assertEqual(sp.restore_from_live(folder, SITE, fetch=live_site({'gold': self.live['gold']}))['restored'], ['gold'])
+                self.assertNotIn('live_recovery', sp.load_state(folder))
+
+    def test_a_collector_time_of_the_wrong_type_never_stops_the_publisher(self):
+        # Codex verify of PR #241 (VERIFY-7 c): a number raised AttributeError in the daily wait check.
+        now = sp.daily_boundary(sp.utc_time('2026-10-02T12:00:00+00:00')) + dt.timedelta(minutes=10)
+        with mock.patch.dict('os.environ', {'GITHUB_ACTIONS': 'true'}):
+            for value in (5, None, [], 'x', '0001-01-01T00:00:00+05:00'):
+                state = {'attempts': {}, 'local_collector': {'status': 'connected', 'checked_at': value}}
+                self.assertFalse(sp.waits_for_local_collector(state, now), value)
+
     def test_a_pending_rank_without_a_start_time_stays_held(self):
         # Muse review of PR #241: a missing or unreadable `since` lifted the hold at once while Silver+ was missing.
         sp.restore_from_live(self.dir, SITE, fetch=live_site(self.live, broken={'silver'}))
