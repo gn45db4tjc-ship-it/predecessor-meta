@@ -5,7 +5,7 @@ render_site never removed a checksum-named file, so about 39,000 superseded file
 render_site now removes a file the new manifest does not name once it is more than BUNDLE_KEEP_DAYS old. A
 named file, a recent one, a file with any name render_site does not write, a symlink and a directory are never
 removed, and a file that cannot be inspected or removed is skipped without stopping the others (PR #261 verify 2)."""
-import copy, hashlib, os, tempfile, time, unittest
+import copy, hashlib, os, subprocess, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -136,6 +136,26 @@ class PreviewRetention(unittest.TestCase):
         with mock.patch.object(Path, 'is_junction', None, create=True), mock.patch.object(s, 'folder_attributes', lambda f: 0x10):
             self.assertEqual(s.prune_bundles(self.out, manifest)['removed'], 1, 'an ordinary folder (directory attribute only) is still pruned')
         self.assertFalse(old.exists())
+
+    def test_a_real_link_or_junction_to_a_folder_is_left_alone(self):
+        manifest = self.render()
+        old = self.plant('gold-' + '3' * 64 + '.json', 30)
+        folder, target = self.out / 'bundles', Path(self.tmp.name) / 'elsewhere'
+        folder.rename(target)
+        if os.name == 'nt':   # a junction needs no special right on Windows; a symlink does
+            subprocess.run(['cmd', '/c', 'mklink', '/J', str(folder), str(target)], check=True, capture_output=True)
+        else:
+            folder.symlink_to(target, target_is_directory=True)
+        try:
+            self.assertTrue((folder / old.name).exists(), 'the link reaches the folder')
+            self.assertEqual(s.prune_bundles(self.out, manifest), {'removed': 0, 'bytes': 0})
+            with mock.patch.object(Path, 'is_junction', None, create=True):
+                self.assertEqual(s.prune_bundles(self.out, manifest), {'removed': 0, 'bytes': 0})
+            self.assertTrue((target / old.name).exists())
+        finally:   # remove the link itself, never what it points to
+            os.rmdir(folder) if os.name == 'nt' else folder.unlink()
+        target.rename(folder)
+        self.assertEqual(s.prune_bundles(self.out, manifest)['removed'], 1, 'the same folder, no longer linked, is pruned')
 
     def test_the_folder_attributes_are_its_own_not_its_targets(self):
         lstat = mock.Mock(return_value=mock.Mock(st_file_attributes=s.FILE_ATTRIBUTE_REPARSE_POINT | 0x10))

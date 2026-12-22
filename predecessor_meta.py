@@ -3496,6 +3496,7 @@ PRED_FAILURE_REASONS = {
     'blocked': 'Pred.gg refused or limited access; no further requests were sent',
     'refused': 'the request reported that access was refused',
     'paused': 'Pred.gg collection paused; no request was sent',
+    'stopped': 'Pred.gg collection paused after an earlier blocked request; no request was sent',
     'timeout': 'the request timed out',
     'connection': 'the connection failed (a temporary network error)',
     'fetch': 'the page could not be fetched',
@@ -3526,7 +3527,10 @@ def pred_page_category(error, status=None):
     fetch = isinstance(error, FetchError)
     failed = 'fetch' if fetch else 'read'
     text = str(error)
-    if fetch and text.startswith('Pred.gg collection paused'): return 'paused'
+    if fetch and text.startswith('Pred.gg collection paused'):
+        # The refresh schedulers wait longer after an error detail with one of these words, so a pause that a recorded
+        # access stop caused must still say so (Muse, PR #261).
+        return 'stopped' if re.search(r'403|429|blocked|rate.limit', text, re.I) else 'paused'
     if status: return 'refused' if status in (401, 403, 429) else failed
     if not (fetch or isinstance(error, OSError)): return fetch_failure_category(error) or 'read'   # class only, never its text
     local = re.sub(r' \(for https?://\S*\)$', '', text)

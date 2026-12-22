@@ -523,9 +523,28 @@ class AttachTests(unittest.TestCase):
                 self.assertEqual(pm.tunnel_status(error), expected)
                 self.assertEqual(pm.pred_page_status(error), expected)
 
+    def test_a_pause_after_an_access_stop_still_slows_the_next_refresh(self):
+        import re
+        import static_publish as sp
+        slows = lambda text: re.search(r'403|429|blocked|rate.limit', text, re.I)   # as RefreshManager and static_publish read it
+        stopped = 'Pred.gg collection paused: Public access stopped at 2026-12-16T08:00:00Z: HTTP %d from https://pred.gg/heroes. No request was sent.'
+        for code in (403, 429):
+            text = pm.pred_page_failure(pm.FetchError(stopped % code))
+            self.assertTrue(slows(text), text)
+            self.assertFalse(sp.pred_retryable({'errors': [{'source': 'Pred.gg page table', 'severity': 'error', 'detail': text}]}), text)
+            self.assertNotIn('2026-12-16', text)
+        plain = pm.pred_page_failure(pm.FetchError('Pred.gg collection paused: the owner paused it. No request was sent.'))
+        self.assertFalse(slows(plain), plain)
+        self.assertIn(pm.PRED_FAILURE_REASONS['paused'], plain)
+
+    def test_an_end_of_file_error_is_a_dropped_connection(self):
+        self.assertEqual(pm.fetch_failure_category(EOFError('marker')), 'connection')
+        self.assertEqual(pm.fetch_failure_category(pm.urllib.error.URLError(EOFError('marker'))), 'connection')
+        self.assertEqual(pm.pred_page_category(EOFError('marker')), 'connection')
+
     def test_each_published_category_carries_only_its_own_retry_word(self):
         import static_publish as sp
-        transient, stopping = {'timeout', 'connection'}, {'blocked', 'refused', 'paused'}
+        transient, stopping = {'timeout', 'connection'}, {'blocked', 'refused', 'paused', 'stopped'}
         for category, reason in pm.PRED_FAILURE_REASONS.items():
             with self.subTest(category):
                 self.assertEqual(bool(sp.PRED_TRANSIENT.search(reason)), category in transient, reason)
