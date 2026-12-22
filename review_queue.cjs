@@ -109,11 +109,16 @@ function build({site, stateDir, now = Date.now(), keep = KEEP, reference = REFER
   return {created, reason, queued: kept.map(item => item.id), rechecks: queuedRechecks ? queuedRechecks.map(item => item.id) : null};
 }
 
-module.exports = {build};
+module.exports = {build, prepare: require('./recheck_preparation.cjs').prepare};
 
 if (require.main === module) {
   const args = process.argv.slice(2), value = (flag, fallback) => { const i = args.indexOf(flag); return i >= 0 && args[i + 1] ? args[i + 1] : fallback; };
-  const result = build({site: path.resolve(value('--site', '_site')), stateDir: path.resolve(value('--state-dir', '.cloud-state')),
+  let result;
+  if (args.includes('--prepare-snapshot')) {
+    const input=value('--prepare-snapshot');
+    if (!input || input.startsWith('--')) throw new Error('--prepare-snapshot requires a saved JSON file');
+    result=module.exports.prepare(JSON.parse(fs.readFileSync(path.resolve(input),'utf8')));
+  } else result = build({site: path.resolve(value('--site', '_site')), stateDir: path.resolve(value('--state-dir', '.cloud-state')),
     now: value('--now') ? Date.parse(value('--now')) : Date.now()});
   console.log(JSON.stringify(result));
 }

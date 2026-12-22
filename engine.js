@@ -633,21 +633,29 @@
       }
       calculatedCache.set(key,result);return result;
     }
+    // A Statz-backed grade needs a usable (all pages, or a reconciled partial whose failures are other heroes) and fresh
+    // Statz collection, and this role's own observation must be fresh too; a saved or dateless sample never activates it.
+    function statzSampleFresh(slug,role){
+      const pages=bundle.sources?.statz_hero_pages,obs=bundle.heroes?.[slug]?.roles?.[role],fresh=s=>['current','aging'].includes(sourceCurrency(s).state);
+      return statzPagesUsable(pages)&&fresh(pages)&&obs?.status==='ok'&&fresh({status:'ok',fetched_at:obs.fetched_at||pages.fetched_at});
+    }
     function metaReview(slug,role) {
       const review=bundle.guidance?.meta_review,row=review?.entries?.find(r=>r.slug===slug&&r.role===role);
       if(!row)return null;
       const patchOK=review.patch===bundle.official?.live?.version&&bundle.official?.status==='verified'&&reviewReady();
-      const cohortOK=review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.scoped_statistics?.bracket_label&&review.patch===bundle.scoped_statistics?.patch&&bundle.scoped_statistics?.gameModes?.length===1&&bundle.scoped_statistics.gameModes[0]===review.mode;
-      // This authored review used Pred.gg's cohort. A broader Statz observation
-      // cannot reactivate it or be compared with its saved Pred.gg baseline.
-      const current=performance({slug,role},{source:'pred'}),sampleOK=!!current&&bundle.scoped_statistics?.status==='ok'&&!current.retained&&current.played>=100,active=patchOK&&cohortOK&&sampleOK;
+      // A review names the sample it was authored against (owner's decision of 20 Dec 2026: Statz's rank sample may back
+      // reviewed grades while Pred.gg cannot). Only that same source can activate it; the two are never compared or swapped.
+      const statz=review.sample_source==='statz';
+      const cohortOK=statz?review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.bracket?.label&&review.patch===bundle.patch:
+        review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.scoped_statistics?.bracket_label&&review.patch===bundle.scoped_statistics?.patch&&bundle.scoped_statistics?.gameModes?.length===1&&bundle.scoped_statistics.gameModes[0]===review.mode;
+      const current=performance({slug,role},{source:statz?'statz':'pred'}),sampleOK=!!current&&(statz?statzSampleFresh(slug,role):bundle.scoped_statistics?.status==='ok')&&!current.retained&&current.played>=100,active=patchOK&&cohortOK&&sampleOK;
       const moved=active&&current?.played>=500&&finite(row.evidence?.winRate)&&Math.abs(current.wr-row.evidence.winRate)>=3;
       return {...row,active:active&&!moved,tier:active&&!moved?row.tier:null,reviewed_tier:row.tier,current,
         // A rechecked entry carries its own date; the full review's date stays available.
         patch:review.patch,bracket:review.bracket_label,reviewed_at:row.rechecked_at||review.reviewed_at,review_reviewed_at:review.reviewed_at,
-        status:!patchOK?'Patch or guidance needs review':!cohortOK?'Review covers a different cohort':bundle.scoped_statistics?.status==='unconfirmed'?'Pred.gg rank unconfirmed; reviewed grade withheld':current?.retained?'Retained sample; refresh required to reassess this tier':!sampleOK?'Current role evidence unavailable or below 100 games':moved?'Statistics moved since review':'Dated editorial judgment',
+        status:!patchOK?'Patch or guidance needs review':!cohortOK?'Review covers a different cohort':!statz&&bundle.scoped_statistics?.status==='unconfirmed'?'Pred.gg rank unconfirmed; reviewed grade withheld':current?.retained?'Retained sample; refresh required to reassess this tier':!sampleOK?'Current role evidence unavailable or below 100 games':moved?'Statistics moved since review':'Dated editorial judgment',
         evidenceMoved:moved,limitedSample:!!current&&current.played<500,
-        definition:review.tier_definitions?.[row.tier],method:review.method};
+        definition:review.tier_definitions?.[row.tier],method:review.method,sample_source:statz?'statz':'pred'};
     }
     function validPicks(picks,{size=5,bans=[],enemies=[]}={}) {
       if(picks.length>size) throw Error('More locked picks than the selected combination size.');
@@ -1059,13 +1067,15 @@
       const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameValue(a[k],b[k]));
     }
     // Build reviews can advance independently of tiers, pair explanations and compositions.
+    // A published article whose release date the notes never state ('release date unverified', such as the 1.19.1 hotfix)
+    // must be fingerprinted like a live one (below), so it can also be one of the reviewed articles; an announced one cannot.
     // A targeted pass cannot mark the entire strategy packet as current.
     function buildPatchReady(patch){
       const r=bundle.guidance?.build_patch_review,articles=bundle.official?.articles||[];
       return verificationCurrent()&&r?.patch===patch&&patch===bundle.official?.live?.version&&
         Number.isFinite(Date.parse(r.reviewed_at))&&Date.parse(r.reviewed_at)<=Date.now()&&
         Object.keys(r.article_fingerprints||{}).length>0&&
-        Object.entries(r.article_fingerprints).every(([v,h])=>articles.some(a=>a.status==='live'&&a.version===v&&a.fingerprint===h))&&
+        Object.entries(r.article_fingerprints).every(([v,h])=>articles.some(a=>a.status!=='announced'&&a.version===v&&a.fingerprint===h))&&
         articles.filter(a=>a.status!=='announced').every(a=>r.article_fingerprints[a.version]===a.fingerprint);
     }
     function buildLoadoutDefinition(name){
@@ -1143,7 +1153,7 @@
       return {slug,role,items:names,core:names.slice(0,3),finish:names.slice(3),kind:'provisional',manual:forceObserved,title:forceObserved?'Selected source playstyle':names.length?'Provisional starting build':'Build recommendation unavailable',
         augment:selected?.perk,eternal:selected?.eternal,crest:crest?top(crest.upgrades,1)[0]?.display_name||crest.display_name:null,
         blessings:[top(selected?.common_perks_1,1)[0]?.name,top(selected?.common_perks_2,1)[0]?.name],skill_priority:selected?.skillUpgradePriority||[],
-        reason:!names.length?(review?.patch_review?.result==='unresolved'?'Current build review is unresolved: '+review.patch_review.limitation+' Previous guidance is available below.':'Current-patch build evidence is not available for this role. The previous reviewed build is available below with its original date.'):forceObserved?'You selected a source playstyle for this game. Its item choices form a provisional sequence; the reviewed plan remains available.':'No active authored plan for this hero/role. Start from the most-played variant and inspect its mechanics; win rate does not establish the best build.',
+        reason:!names.length?(review?.patch_review?.result==='unresolved'?'Current build review is unresolved: '+review.patch_review.limitation+' Previous guidance is available below.':'Current-patch build evidence is not available for this role.'+(review?' The previous reviewed build is available below with its original date.':'')):forceObserved?'You selected a source playstyle for this game. Its item choices form a provisional sequence; the reviewed plan remains available.':'No active authored plan for this hero/role. Start from the most-played variant and inspect its mechanics; win rate does not establish the best build.',
         caution:review&&!review.active?'Previous advice '+review.status+'.':'The full six combines source choices; no full-loadout win rate is inferred.',review};
     }
     function bestMatchup(ally, enemy) {

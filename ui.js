@@ -578,7 +578,7 @@ function sourceScope(key,source){
  statz_hero_pages:(statzDiscontinuedMessage(B,'statz_hero_pages')?statzDiscontinuedMessage(B,'statz_hero_pages')+' ':'')+'Broader dataset · builds by role; pairs and both overall baselines use the hero-wide page pool, not the tier-list role sample.',
  pred_scoped:'Source-declared cohort: '+(c.patch||'patch unavailable')+' · '+(c.bracket_label||'rank unavailable')+' · '+((c.gameModes||[]).join(', ')||'mode unavailable')+'. Cohort identity does not establish complete match coverage.',
  pred_game_data:'Catalog and hero kits, plus separately scoped role/item/matchup observations. Each observation keeps its own cohort; catalog text is not a statistical sample.',
- omeda_heroes:'Hero kits and ability descriptions; no role win-rate sample.',omeda_items:'Item definitions and effects; no purchase win-rate sample.',
+ omeda_heroes:'Hero kits and ability descriptions; no role win-rate sample.',omeda_items:'Item definitions and effects; no purchase win-rate sample.',statz_items:'Every shop item with its slot type, rarity, price, stats and effects; no purchase win-rate sample.',
  steam_publisher_announcements:'Publisher announcements and patch discovery. Announcement dates do not establish that a change is live.'}[key]||'Scope unavailable. Do not assume this source matches the selected rank or patch.';
 }
 function dataView(){
@@ -781,7 +781,7 @@ function metaReviewMethod(){
 }
 function newHeroPlanningHTML(){
  const rows=Object.values(E.heroes).filter(h=>h.official_kit&&E.roles(h.slug).includes(S.role)&&name(h.slug).toLowerCase().includes(S.query.toLowerCase())&&!E.displayPerformance({slug:h.slug,role:S.role}));
- return rows.length?`<section class="panel"><h2>New hero · planning available</h2>${rows.map(h=>`${heroButton(h.slug,S.role)}<p>Official kit and reviewed starting build. Role statistics, tier and matchup samples are not yet available.</p>`).join('')}</section>`:'';
+ return rows.length?`<section class="panel"><h2>New hero · planning available</h2>${rows.map(h=>`${heroButton(h.slug,S.role)}<p>${E.buildReview(h.slug,S.role)?'Official kit and reviewed starting build.':'Official kit only; no reviewed build yet.'} Role statistics, tier and matchup samples are not yet available.</p>`).join('')}</section>`:'';
 }
 function metaView(){
  const uncollected=B.scoped_statistics&&!B.scoped_statistics.patch&&!B.scoped_statistics.rows?.length&&['failed','unavailable'].includes(B.scoped_statistics.status);

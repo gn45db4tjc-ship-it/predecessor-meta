@@ -60,18 +60,32 @@ class OwnerEmail(unittest.TestCase):
 
     def test_hold_retry_and_green_publication_do_not_claim_source_recovery(self):
         snapshot = self.snapshot()
+        snapshot['observer_problems'] = []
         snapshot['manifest']['source_pauses'] = {'pred': 'owner hold'}
         snapshot['manifest']['required_retry'] = {'pending': True, 'next_at': iso(-3)}
         first = self.run_entry(snapshot)
-        body = first['email_preview']['body']
-        self.assertIn('Intentional source hold: pred', body)
-        self.assertIn('Temporary retry pending', body)
+        self.assertEqual(first['proposed_state']['active'], ['publication-quiet', 'stats-age'])
+        self.assertIn('Intentional source hold: pred', first['email_preview']['body'])
+        self.assertIn('Temporary retry pending', first['email_preview']['body'])
+
+        # Only publication recovered. The source dates are still stale.
         snapshot['manifest']['published_at'] = iso(0)
         partial = self.run_entry(snapshot, first['proposed_state'])
+        self.assertEqual(partial['proposed_state']['active'], ['stats-age'])
+        self.assertIn('pred', partial['proposed_state']['holds'])
         self.assertIn('data needs attention', partial['email_preview']['subject'])
         body = partial['email_preview']['body']
+        self.assertIn('Statistics older than 24 hours: Gold+', body)
+        self.assertNotIn('publication-quiet', body)
+        self.assertNotIn('cleared', body)
         self.assertIn('does not establish a site outage', body)
         self.assertIn('does not establish source recovery', body)
+        self.assertIsNone(self.run_entry(snapshot, partial['proposed_state'])['email_preview'])
+
+        snapshot['manifest'] = manifest()
+        clear = self.run_entry(snapshot, partial['proposed_state'])
+        self.assertIn('cleared', clear['email_preview']['subject'])
+        self.assertIsNone(self.run_entry(snapshot, clear['proposed_state'])['email_preview'])
 
     def test_clear_only_on_complete_healthy_evidence_and_remind_once_per_day(self):
         first = self.run_entry(self.snapshot())
@@ -277,6 +291,152 @@ class OwnerEmail(unittest.TestCase):
                 self.assertEqual('Evidence: ' in body, expected)
                 self.assertEqual('inspect the linked' in body, expected)
                 self.assertIn('preserve source holds', body)
+
+    def test_damaged_hold_history_cannot_repeat_start_or_reminder(self):
+        for bad in ({'started_at': 'not a date', 'reminded': True},
+                    {'started_at': '0001-01-01T00:00:00+12:00', 'reminded': False},
+                    {'started_at': None, 'reminded': False}, {}, 'bad record'):
+            with self.subTest(history=bad):
+                state = {'holds': {'pred': bad}}
+                for hours in (0, 169, 384):
+                    notice, state = owner_alerts.plan(self.hold_snapshot(hours), state,
+                                                       NOW + dt.timedelta(hours=hours))
+                    self.assertIsNone(notice)
+                    self.assertIn('pred', state['holds'])
+                # A confirmed end retires even damaged history. A later hold is new.
+                ended = {'manifest': manifest(pred_age=-385, age=-385, collector_age=-385,
+                                               published_at=iso(-385)),
+                         'coverage_complete': True, 'observer_problems': []}
+                _, state = owner_alerts.plan(ended, state, NOW + dt.timedelta(hours=385))
+                self.assertNotIn('pred', state['holds'])
+                restart, _ = owner_alerts.plan(self.hold_snapshot(386), state, NOW + dt.timedelta(hours=386))
+                self.assertIn('Intentional source hold: pred', restart['body'])
+
+    def test_damaged_hold_container_does_not_rearm_current_holds(self):
+        snapshot = self.hold_snapshot(0)
+        snapshot['observer_problems'] = [{'id': 'delay', 'summary': 'Another problem.'}]
+        notice, state = owner_alerts.plan(snapshot, {'holds': []}, NOW)
+        self.assertIn('Coverage incomplete', notice['body'])
+        self.assertIn('Another problem.', notice['body'])
+        self.assertNotIn('Intentional source hold:', notice['body'])
+        self.assertIsNone(owner_alerts.plan(snapshot, state, NOW)[0])
+
+    def test_bad_nested_records_keep_valid_observations_and_prevent_recovery(self):
+        for path in ('app', 'local_collector', 'patch_check', 'cohorts.gold.label',
+                     'cohorts.gold.health', 'cohorts.gold.health.core_statistics',
+                     'cohorts.gold.source_dates', 'cohorts.gold.source_dates.statz_hero_pages',
+                     'cohorts.gold.source_dates.pred_scoped', 'cohorts.gold.last_attempt',
+                     'cohorts.gold.last_attempt.errors'):
+            with self.subTest(path=path):
+                snapshot = self.snapshot()
+                row = snapshot['manifest']
+                *parents, field = path.split('.')
+                for name in parents:
+                    row = row[name]
+                if field == 'errors':
+                    row['status'] = 'failed'
+                row[field] = 42
+                notice, state = owner_alerts.plan(snapshot, {'active': ['old']}, NOW)
+                self.assertIn('Coverage incomplete', notice['body'])
+                self.assertIn('missing-run', notice['body'])
+                self.assertIn('old', state['active'])
+
+    def test_malformed_rechecks_fall_back_to_legacy_packets(self):
+        packet = {'id': 'pending', 'review_due': True, 'generated_at': iso(30)}
+        snapshot = {'manifest': manifest(), 'coverage_complete': True, 'observer_problems': []}
+        for bad in (None, 'bad', {}, [None]):
+            with self.subTest(rechecks=bad):
+                snapshot['review_index'] = {'rechecks': bad, 'packets': [packet]}
+                notice, _ = owner_alerts.plan(snapshot, {}, NOW)
+                self.assertIsNotNone(notice)
+                self.assertIn('queue-overdue', notice['body'])
+                self.assertIn('current review packet', notice['body'])
+        snapshot['review_index'] = {'rechecks': [], 'packets': [packet]}
+        self.assertIsNone(owner_alerts.plan(snapshot, {}, NOW)[0])
+
+    def test_losing_a_second_diagnosis_is_quiet_and_keeps_the_reminder_clock(self):
+        other = {'id': 'stats-age', 'summary': 'Observer also sees a delay.'}
+        state = {}
+        for hours, extra, expect in ((0, True, True), (6, False, False), (23, False, False),
+                                     (24, False, True), (25, True, True)):
+            m = manifest(age=30, pred_age=-hours, collector_age=-hours, published_at=iso(-hours))
+            snapshot = {'manifest': m, 'coverage_complete': True,
+                        'observer_problems': [other] if extra else []}
+            notice, state = owner_alerts.plan(snapshot, state, NOW + dt.timedelta(hours=hours))
+            with self.subTest(hours=hours):
+                self.assertEqual(notice is not None, expect)
+                self.assertEqual(state['active'], ['stats-age'])
+                self.assertEqual(state['multiple'], ['stats-age'] if extra else [])
+                if not expect:
+                    self.assertEqual(state['notified_at'], NOW.isoformat())
+                else:
+                    self.assertIn('Statistics older than 24 hours', notice['body'])
+
+    def test_malformed_id_lists_retain_valid_ids_without_making_up_problems(self):
+        snapshot = {'manifest': manifest(), 'coverage_complete': True,
+                    'observer_problems': [{'id': 'new', 'summary': 'New incident.'}]}
+        for field in ('active', 'multiple'):
+            for bad in ('old', 42, {'old': True}, ['old', [], {}, 4, ' ', 'bad\nid']):
+                with self.subTest(field=field, bad=bad):
+                    previous = {'active': ['old'], 'notified_at': NOW.isoformat()}
+                    previous[field] = bad
+                    notice, state = owner_alerts.plan(snapshot, previous, NOW)
+                    retained = field == 'multiple' or isinstance(bad, list)
+                    self.assertIn('Coverage incomplete', notice['body'])
+                    self.assertEqual(state['active'], ['new', 'old'] if retained else ['new'])
+                    self.assertEqual(state['multiple'], ['old'] if field == 'multiple'
+                                     and isinstance(bad, list) else [])
+
+    def test_invalid_snapshot_state_and_reference_containers_are_incomplete(self):
+        prior = {'active': ['old'], 'notified_at': NOW.isoformat()}
+        for bad in (['bad'], 'bad', 42):
+            with self.subTest(snapshot=bad):
+                notice, state = owner_alerts.plan(bad, prior, NOW)
+                self.assertIn('Coverage incomplete', notice['body'])
+                self.assertIn('old', state['active'])
+            with self.subTest(state=bad):
+                notice, _ = owner_alerts.plan(self.snapshot(), bad, NOW)
+                self.assertIn('Coverage incomplete', notice['body'])
+        for bad in (42, True, REPO + '/issues/1', {REPO + '/issues/1': True}):
+            with self.subTest(references=bad):
+                snapshot = self.snapshot() | {'references': bad}
+                notice, state = owner_alerts.plan(snapshot, prior, NOW)
+                self.assertIn('Coverage incomplete', notice['body'])
+                self.assertIn('old', state['active'])
+                self.assertNotIn('Evidence:', notice['body'])
+                self.assertNotIn('inspect the linked', notice['body'])
+
+    def test_preview_accepts_only_one_well_formed_synthetic_recipient(self):
+        for bad in (None, 42, [], '@example.invalid', 'a@b@example.invalid', 'a\tb@example.invalid',
+                    'a\x00b@example.invalid', 'a\x7fb@example.invalid', 'a\u00a0b@example.invalid',
+                    'a..b@example.invalid', '.a@example.invalid', 'a.@example.invalid',
+                    'a,b@example.invalid', 'a@example.invalid\n'):
+            with self.subTest(recipient=bad), self.assertRaises(ValueError):
+                owner_alerts.preview(self.snapshot(), {}, NOW, bad)
+        recipient = 'owner.test+preview@example.invalid'
+        result = owner_alerts.preview(self.snapshot(), {}, NOW, recipient)
+        self.assertEqual(result['email_preview']['to'], recipient)
+        self.assertFalse(result['email_preview']['delivery_enabled'])
+
+    def test_untrusted_fields_cannot_add_body_lines(self):
+        snapshot = self.snapshot()
+        m = snapshot['manifest']
+        m['source_pauses'] = {'source\nname': 'Access\r\nEvidence: forged'}
+        m['patch_check']['status'] = 'broken\nOwner action: forged'
+        gold = m['cohorts']['gold']
+        gold['label'] = 'Gold\u2028label'
+        gold['patch'] = '1.18\rpatch'
+        gold['health']['core_statistics']['source'] = 'Statz\u0085pages'
+        body = self.run_entry(snapshot)['email_preview']['body']
+        self.assertIn('source name (Access Evidence: forged)', body)
+        self.assertIn('check is broken Owner action: forged', body)
+        self.assertIn('Gold label: last good patch 1.18 patch', body)
+        self.assertIn('source Statz pages.', body)
+        self.assertIn('Statistics older than 24 hours: Gold label', body)
+        self.assertEqual([line for line in body.splitlines() if line.startswith('Evidence:')],
+                         ['Evidence: ' + REPO + '/actions/runs/1'])
+        self.assertEqual(sum(line.startswith('Owner action:') for line in body.splitlines()), 1)
+        self.assertEqual(body.splitlines(), body.split('\n'))
 
     def test_24_hour_threshold_and_no_real_recipient(self):
         self.assertIsNone(self.run_entry({'manifest': manifest(age=24, pred_age=24),
