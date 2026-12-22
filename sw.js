@@ -102,16 +102,20 @@ async function reconcileManifest(data, reference) {
   const urls = (await data.keys()).map(key => key.url);
   let changed = false;
   for (const [bracket, entry] of Object.entries(manifest.cohorts || {})) {
-    if (entry?.status === 'available' && typeof entry.url === 'string' && (urls.includes(new URL(entry.url, ROOT).href) || (entry.projection?.core?.url && urls.includes(new URL(entry.projection.core.url, ROOT).href)))) continue;
+    const held = value => value?.status === 'available' && typeof value.url === 'string' && (urls.includes(new URL(value.url, ROOT).href) || (!!value.projection?.core?.url && urls.includes(new URL(value.projection.core.url, ROOT).href)));
+    // The published bundle was saved after this fallback was written: open that one (VERIFY-8; static_client.js describe).
+    const published = entry?.published_entry || entry;
+    if (published !== entry && held(published)) { manifest.cohorts[bracket] = published; changed = true; continue; }
+    if (held(entry)) continue;
     const url = urls.find(candidate => (new URL(candidate).pathname.match(BUNDLE) || [])[1] === bracket);
     if (!url) continue;   // nothing saved for this bracket: leave the entry as published
     const digest = new URL(url).pathname.match(BUNDLE)[2], known = reference?.cohorts?.[bracket];
-    if (known?.status === 'available' && known.sha256 === digest) manifest.cohorts[bracket] = {...known, saved_copy: true};
+    if (known?.status === 'available' && known.sha256 === digest) manifest.cohorts[bracket] = {...known, saved_copy: true, published_entry: published};
     else {
       let bundle; try { bundle = await (await data.match(url)).json(); } catch { continue; }
       // Its patch signature is unknown, so the page treats it as possibly out of date, never as current.
       manifest.cohorts[bracket] = {label: entry?.label, status: 'available', sha256: digest, url: 'bundles/' + bracket + '-' + digest + '.json', generated_at: bundle.generated_at,
-        source_signature: 'unverified-saved-copy', saved_copy: true,
+        source_signature: 'unverified-saved-copy', saved_copy: true, published_entry: published,
         source_dates: Object.fromEntries(Object.entries(bundle.sources || {}).map(([k, v]) => [k, {status: v?.status, fetched_at: v?.fetched_at}]))};
     }
     changed = true;

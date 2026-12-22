@@ -387,7 +387,7 @@ const loadedAt = (tab, value, time) => { tab.noteServed(value.manifest, new Resp
 const commit = (tab, value, locked) => tab.commitNow(value.manifest, 'gold', value.entry, value.loaded, locked);
 
 // The worker's own offline answer for the manifest, from the same store.
-async function offlineWorker(shared, match = null) {
+async function offlineManifest(shared, match = null) {
   const SW = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), listeners = {};
   const cache = await shared.caches.open(), key = value => String(value.url || value);
   const data = {...cache, match: async value => (await cache.match(key(value)))};
@@ -395,8 +395,9 @@ async function offlineWorker(shared, match = null) {
   vm.runInNewContext(SW, {self, caches: {open: async () => data, match: async value => { if (match) await match(); return data.match(value); }, keys: async () => [], delete: async () => true},
     fetch: async () => { throw new Error('offline'); }, crypto: require('node:crypto').webcrypto, TextDecoder, URL, Request, Response, Headers, console});
   let reply; listeners.fetch({request: new Request(SITE + 'manifest.json'), respondWith: value => { reply = value; }, waitUntil() {}});
-  return (await (await reply).json()).published_at;
+  return (await reply).json();
 }
+const offlineWorker = async (shared, match = null) => (await offlineManifest(shared, match)).published_at;
 
 test('F16: a paused rollback never undoes what the site was seen serving after its live check', async () => {
   // Codex verify of #241 at 3c4d452 (VERIFY-7 h): B, rolled back from C, passed both live checks and paused before it
@@ -469,4 +470,80 @@ test('F16: without Web Locks, commitPublication itself runs one commit at a time
   go();
   await Promise.all(runs);
   assert.equal(standing(shared), second.manifest.published_at);
+});
+
+// Two ranks in one release. What a saved manifest opens for each rank: its bundle address, checksum and own date.
+const opens = (manifest, rank) => { const {url, sha256, generated_at} = manifest.cohorts[rank]; return {url, sha256, generated_at}; };
+function release(stamp, gold, silver, core = false) {
+  const cohorts = Object.fromEntries([['gold', gold], ['silver', silver]].map(([rank, c]) => [rank, {status: 'available', sha256: sha(c),
+    url: 'bundles/' + rank + '-' + sha(c) + '.json', generated_at: stamp, ...(core ? {projection: {core: {sha256: sha(c), url: 'bundles/' + rank + '-core-' + sha(c) + '.json'}}} : {})}]));
+  return {manifest: {published_at: stamp, cohorts}};
+}
+function saveRank(tab, value, rank) {
+  const entry = value.manifest.cohorts[rank], url = entry.projection?.core?.url || entry.url;
+  tab.S.bracket = rank;
+  tab.publicationBytes = (listed, address) => address === listed.url || address === listed.projection?.core?.url;
+  return tab.commitPublication(value.manifest, rank, entry, {url, bytes: JSON.stringify({generated_at: entry.generated_at})});
+}
+// Holds the tab at its nth listing (or its nth write) until go() is called.
+function pause(at, kind) {
+  let reached, go, count = 0;
+  const held = new Promise(resolve => { reached = resolve; }), resume = new Promise(resolve => { go = resolve; });
+  const stop = async () => { if (++count === at) { reached(); await resume; } };
+  return {held, go: () => go(), beforePut: kind === 'write' ? stop : null, options: kind === 'listing' ? {beforeKeys: stop} : {}};
+}
+
+test('F16: a stale fallback never displaces a rank another tab saved, wherever the first tab paused', async () => {
+  // Codex verify of #241 at 9a26017 (VERIFY-8): both ranks changed in one release. The Silver tab had already chosen
+  // the older Gold as the only saved one when another tab saved the new Gold, and finishing last it put the older
+  // Gold back. Every pause of either tab, with a later or an equal time, must end with both new ranks.
+  let paused = 0;
+  for (const core of [false, true]) for (const [first, second] of [['silver', 'gold'], ['gold', 'silver']])
+    for (const kind of ['listing', 'write']) for (const secondSeen of ['10:30', '10:40']) for (let at = 1; at <= 30; at++) {
+      const old = release('2026-11-27T08:23:00Z', 'a', 'b', core), fresh = release('2026-11-27T10:23:00Z', 'c', 'd', core), shared = store();
+      const before = loadedAt(client(shared, old.manifest), old, '08:35');
+      for (const rank of ['gold', 'silver']) await saveRank(before, old, rank);
+      const hold = pause(at, kind), one = loadedAt(client(shared, fresh.manifest, hold.beforePut, hold.options), fresh, '10:30');
+      const run = saveRank(one, fresh, first);
+      if (await Promise.race([hold.held.then(() => false), run.then(() => true)])) break;   // fewer pauses than this
+      paused++;
+      const two = loadedAt(client(shared, fresh.manifest), fresh, secondSeen);
+      await saveRank(two, fresh, second);
+      hold.go();
+      await run;
+      assert.deepEqual([one.site.offlineProblem, two.site.offlineProblem], [null, null]);
+      const where = [core ? 'core' : 'full', first, kind, at, secondSeen].join(' ');
+      const main = JSON.parse(shared.entries.get(SITE + 'manifest.json')), named = [...shared.entries.keys()].filter(url => url.includes('/saved-manifests/2026-11-27T10-23-00Z'))
+        .map(url => JSON.parse(shared.entries.get(url)));
+      const offline = [await offlineManifest(shared), await offlineManifest(shared)];
+      for (const rank of ['gold', 'silver']) for (const manifest of [main, ...offline, ...named]) {
+        assert.equal(manifest.published_at, fresh.manifest.published_at, where);
+        assert.deepEqual(opens(manifest, rank), opens(fresh.manifest, rank), where + ': ' + rank);
+        assert.equal(manifest.cohorts[rank].saved_copy, undefined, where);
+      }
+    }
+  assert.ok(paused >= 60, 'the pauses were reached: ' + paused);
+});
+
+test('F16: a rank saved after its older copy was described opens the published bundle offline', async () => {
+  // The worker alone corrects it too: a tab may be closed before it looks at the store again.
+  const old = release('2026-11-27T08:23:00Z', 'a', 'b'), fresh = release('2026-11-27T10:23:00Z', 'c', 'd'), shared = store();
+  for (const rank of ['gold', 'silver']) await saveRank(loadedAt(client(shared, old.manifest), old, '08:35'), old, rank);
+  await saveRank(loadedAt(client(shared, fresh.manifest), fresh, '10:30'), fresh, 'silver');
+  const main = JSON.parse(shared.entries.get(SITE + 'manifest.json'));
+  assert.deepEqual(opens(main, 'gold'), opens(old.manifest, 'gold'), 'only the older Gold is saved, with its own date');
+  assert.equal(main.cohorts.gold.saved_copy, true);
+  assert.deepEqual(main.cohorts.gold.published_entry, fresh.manifest.cohorts.gold);
+  shared.entries.set(SITE + fresh.manifest.cohorts.gold.url, '{}');
+  assert.deepEqual((await offlineManifest(shared)).cohorts.gold, fresh.manifest.cohorts.gold);
+});
+
+test('F16: when the published bundle was never saved, the newest saved one of that rank is described', async () => {
+  // Three releases without Web Locks: Gold is saved from the first two, Silver alone from the third.
+  const releases = [release('2026-11-27T08:23:00Z', 'a', 'b'), release('2026-11-27T09:23:00Z', 'c', 'd'), release('2026-11-27T10:23:00Z', 'e', 'f')], shared = store();
+  for (const [index, time] of [[0, '08:35'], [1, '09:35']]) await saveRank(loadedAt(client(shared, releases[index].manifest), releases[index], time), releases[index], 'gold');
+  await saveRank(loadedAt(client(shared, releases[2].manifest), releases[2], '10:35'), releases[2], 'silver');
+  const offline = await offlineManifest(shared);
+  assert.deepEqual(opens(offline, 'gold'), opens(releases[1].manifest, 'gold'));
+  assert.deepEqual(opens(offline, 'silver'), opens(releases[2].manifest, 'silver'));
 });

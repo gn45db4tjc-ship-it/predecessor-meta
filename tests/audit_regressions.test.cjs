@@ -176,7 +176,7 @@ test('F: when the page saved its manifest before the move, the move still reconc
   await sw.install(); await sw.activate();
   const moved = await (await data.match(new Request(SITE + 'manifest.json'))).json();
   assert.deepEqual(moved.cohorts.gold, today.cohorts.gold, 'an entry whose bundle is saved is left exactly as the page wrote it');
-  assert.deepEqual(moved.cohorts.silver, {...then.cohorts.silver, saved_copy: true}, 'the entry that matches the saved silver bundle is used verbatim, signature included');
+  assert.deepEqual(moved.cohorts.silver, {...then.cohorts.silver, saved_copy: true, published_entry: today.cohorts.silver}, 'the entry that matches the saved silver bundle is used verbatim, signature included');
   const reply = await sw.fetch(SITE + moved.cohorts.silver.url);
   assert.equal(JSON.parse(await reply.text()).note, 'older');
 });

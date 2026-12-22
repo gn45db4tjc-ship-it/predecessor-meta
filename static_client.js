@@ -337,8 +337,8 @@ if (APP_CONFIG.mode === 'static') {
   async function savedForNewer(data, url, manifest) {
     try { return olderPublication(manifest, {published_at: (await data.match(url))?.headers.get(PUBLISHED_HEADER)}); } catch { return true; }
   }
-  // Every commit also saves its manifest under its own name (saved-manifests/<published_at>.json), written once and
-  // never overwritten, and whoever reads the saved manifest takes the newest of the main copy and these. So two tabs
+  // Every commit also saves its manifest under its own name (saved-manifests/<published_at>.json), never overwritten
+  // by another publication, and whoever reads the saved manifest takes the newest of the main copy and these. So two tabs
   // writing at the same moment without Web Locks can only ever leave the newer publication standing, whatever order
   // their writes land in (Muse review of PR #241): the older tab's main write is repaired by the next read, and the
   // worker does the same before it serves the manifest offline (sw.js adoptNewestCopy). A verified rollback removes
@@ -391,13 +391,65 @@ if (APP_CONFIG.mode === 'static') {
     // The bytes are stored at the address they were loaded from (the core, or the full bundle); the address
     // contains the checksum, so a copy already saved there holds these exact bytes.
     const target = loaded?.bytes && publicationBytes(entry, loaded.url) ? siteURL(loaded.url) : null;
+    // Which bundle each rank of a manifest opens offline. A rank whose published bundle is saved uses that entry;
+    // otherwise the newest saved bundle a kept manifest describes, with its own dates, and the published entry beside
+    // it (published_entry). So a later look at what is saved can always return to the published bundle: another tab may
+    // save it after this one looked (Codex verify of PR #241, VERIFY-8).
+    const publishedEntry = value => value?.published_entry || value;
+    const describe = async (base, others) => {
+      const saved = new Set((await data.keys()).map(key => key.url));
+      const has = value => value?.status === 'available' && /^[a-f0-9]{64}$/.test(value.sha256 || '') && typeof value.url === 'string' && (saved.has(savedURL(value)) || saved.has(siteURL(value.url)));
+      const cohorts = {};
+      for (const [key, listed] of Object.entries(base.cohorts || {})) {
+        const value = publishedEntry(listed);
+        if (value.status !== 'available' || has(value)) { cohorts[key] = value; continue; }
+        const fallback = [listed, ...others.flatMap(other => [other?.cohorts?.[key], publishedEntry(other?.cohorts?.[key])])].filter(has)
+          .reduce((best, entry) => !best || Date.parse(entry.generated_at) > Date.parse(best.generated_at) ? entry : best, null);
+        if (fallback) { const {published_entry, ...entry} = fallback; cohorts[key] = {...entry, saved_copy: true, published_entry: value}; continue; }
+        cohorts[key] = value;
+        const other = [...saved].find(url => fullBracket(url) === key);
+        if (!other) continue;   // nothing is saved for this bracket; it stays as published
+        try {
+          // Saved by an earlier release and not described yet: describe it from the bundle itself. Its patch
+          // signature is unknown, so it is treated as possibly out of date, never as current.
+          const bundle = await (await data.match(other)).json(), digest = other.match(/-([a-f0-9]{64})\.json$/)[1];
+          cohorts[key] = {label: value.label, status: 'available', sha256: digest, url: 'bundles/' + key + '-' + digest + '.json', generated_at: bundle.generated_at, source_signature: 'unverified-saved-copy', saved_copy: true,
+            source_dates: Object.fromEntries(Object.entries(bundle.sources || {}).map(([k, v]) => [k, {status: v?.status, fetched_at: v?.fetched_at, ...(v?.discontinued_after_patch ? {discontinued_after_patch: v.discontinued_after_patch} : {})}])), published_entry: value};
+        } catch { cohorts[key] = value; }
+      }
+      return cohorts;
+    };
+    // Leaves the standing publication in the main copy, describing what is saved now, and returns it. Every write is
+    // followed by another look, so whichever tab writes last also sees every bundle saved before its write. A copy of
+    // a publication that an earlier one withdrew never supplies a fallback.
+    const settle = async (own = null, others = []) => {
+      let final = null;
+      for (let tries = 0; tries < 10; tries++) {
+        const kept = (await Promise.all((await copies()).map(readJSON))).filter(Boolean);
+        final = await savedManifest();
+        if (!final) return null;
+        const usable = kept.filter(copy => copy.published_at === final.published_at
+          || (olderPublication(copy, final) && !kept.some(earlier => olderPublication(earlier, copy) && standsOver(earlier, copy))));
+        const body = JSON.stringify({...final, cohorts: await describe(final, [...others, ...usable])});
+        const stale = [];
+        if (JSON.stringify(await readJSON(manifestURL)) !== body) stale.push(manifestURL);
+        // This tab's own copy says the same as main; one that a later save of the same publication outranks is removed.
+        const copy = own && final.published_at === manifest.published_at ? await readJSON(own) : null;
+        if (copy && copyURL(final) === own) { if (JSON.stringify(copy) !== body) stale.push(own); }
+        else if (copy && standsOver(final, copy) && await data.match(copyURL(final))) await data.delete(own);
+        if (!stale.length) break;
+        for (const url of stale) await data.put(url, new Response(body, {headers: {'Content-Type': 'application/json'}}));
+      }
+      return final;
+    };
     // When a newer saved publication stands, its manifest is left as it is. If it describes exactly the bundle this
     // tab verified (a rank unchanged between the two publications), those bytes are still saved, so the rank opens
     // offline; otherwise this tab's bytes are not this rank's newest and nothing is saved.
-    const describedBy = newer => new Set([newer?.cohorts?.[bracket]].filter(Boolean).flatMap(v => [v.url && siteURL(v.url), v.projection?.core?.url && siteURL(v.projection.core.url)]).filter(Boolean));
+    const describedBy = newer => new Set([publishedEntry(newer?.cohorts?.[bracket])].filter(Boolean).flatMap(v => [v.url && siteURL(v.url), v.projection?.core?.url && siteURL(v.projection.core.url)]).filter(Boolean));
     const keepUnderNewer = async newer => {
       if (!target || !describedBy(newer).has(target)) return 'superseded';
       if (!(await data.match(target))) await data.put(target, new Response(loaded.bytes, {headers: stamped(newer)}));
+      await settle();
       return true;
     };
     // PRED-M11 (audit #239 F16): another tab may have saved a newer publication while this one waited for the lock.
@@ -425,24 +477,6 @@ if (APP_CONFIG.mode === 'static') {
     const saved = new Set((await data.keys()).map(key => key.url));
     const bundleURL = [target, entry.projection?.core?.url && siteURL(entry.projection.core.url), siteURL(entry.url)].find(url => url && saved.has(url));
     if (!bundleURL) return false;   // nothing verified is saved for this bracket, so there is nothing to describe
-    const has = value => value?.status === 'available' && /^[a-f0-9]{64}$/.test(value.sha256 || '') && typeof value.url === 'string' && (saved.has(savedURL(value)) || saved.has(siteURL(value.url)));
-    const cohorts = {};
-    for (const [key, value] of Object.entries(manifest.cohorts)) {
-      const old = previous?.cohorts?.[key];
-      // A bracket whose newest bundle is not saved keeps the entry for the bundle that IS saved, with its own dates.
-      if (value.status !== 'available' || has(value)) { cohorts[key] = value; continue; }
-      if (has(old)) { cohorts[key] = {...old, saved_copy: true}; continue; }
-      cohorts[key] = value;
-      const other = [...saved].find(url => fullBracket(url) === key);
-      if (!other) continue;   // nothing is saved for this bracket; it stays as published
-      try {
-        // Saved by an earlier release and not described yet: describe it from the bundle itself. Its patch
-        // signature is unknown, so it is treated as possibly out of date, never as current.
-        const bundle = await (await data.match(other)).json(), digest = other.match(/-([a-f0-9]{64})\.json$/)[1];
-        cohorts[key] = {label: value.label, status: 'available', sha256: digest, url: 'bundles/' + key + '-' + digest + '.json', generated_at: bundle.generated_at, source_signature: 'unverified-saved-copy', saved_copy: true,
-          source_dates: Object.fromEntries(Object.entries(bundle.sources || {}).map(([k, v]) => [k, {status: v?.status, fetched_at: v?.fetched_at, ...(v?.discontinued_after_patch ? {discontinued_after_patch: v.discontinued_after_patch} : {})}]))};
-      } catch { cohorts[key] = value; }
-    }
     if (overtaken()) return 'superseded';
     // Read the newest saved publication again just before writing: another tab may have saved since.
     const latest = await savedManifest();
@@ -460,6 +494,7 @@ if (APP_CONFIG.mode === 'static') {
       && (!rollback || Date.parse(value) <= servedAt)) withdrawn = value; };
     if (rollback) { later(latest?.published_at); later(withdrawnBy(latest)); for (const url of await copies()) later((await readJSON(url))?.published_at); }
     else if (latest?.published_at === manifest.published_at) later(withdrawnBy(latest));
+    const cohorts = await describe(manifest, [previous, latest]);
     if (latest?.published_at === manifest.published_at) seenAt = Math.max(seenAt, seen(latest) || 0);
     const own = {...manifest, cohorts, ...(withdrawn ? {saved_rollback: {withdrawn}} : {}), ...(seenAt ? {saved_seen: new Date(seenAt).toISOString()} : {})};
     const body = JSON.stringify(own), ownCopy = copyURL(own);
@@ -489,9 +524,8 @@ if (APP_CONFIG.mode === 'static') {
       if (standing) await data.put(manifestURL, new Response(JSON.stringify(standing), {headers: {'Content-Type': 'application/json'}}));
       break;
     }
-    const final = await savedManifest();
-    // The main copy always holds the newest saved publication, whichever tab wrote last.
-    if (final && (await readJSON(manifestURL))?.published_at !== final.published_at) await data.put(manifestURL, new Response(JSON.stringify(final), {headers: {'Content-Type': 'application/json'}}));
+    // The main copy always holds the standing saved publication, whichever tab wrote last.
+    const final = await settle(ownCopy, [previous, latest]);
     if (final?.published_at !== manifest.published_at) {
       // Another tab's publication stands; leave its files alone and take back only this tab's own bundle and
       // manifest copy, unless that publication describes the bundle too.
