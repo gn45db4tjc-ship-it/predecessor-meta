@@ -18125,7 +18125,7 @@
           "Secondary"
         ],
         "why": "The rifle scales with physical penetration and bonus attack speed converts to haste, so this is not a conventional firing-speed build. Scorched Earth leaves napalm zones where Frag Order and Saturation Charge mines explode and under Orbital Sanction, so place them where enemies must stand. Deploy the standard where allies can remain; the defensive finish protects sustained participation rather than promising a burst-only kill.",
-        "caution": "Cluster mines deal reduced consecutive damage to one target, and napalm zones last 3 seconds, so do not assume every tick lands. Flat penetration thresholds require actually purchased stats; an item's listed speed does not directly become faster rifle fire. Rallying Roar has had a 20-second cooldown since 1.17 (official notes; the Pred.gg tooltip now shows it too).",
+        "caution": "Cluster mines deal reduced consecutive damage to one target, and napalm zones last 3 seconds, so do not assume every tick lands. Flat penetration thresholds require actually purchased stats; an item's listed speed does not directly become faster rifle fire. Rallying Roar has had a 20-second cooldown since 1.17 (official notes; the Pred.gg tooltip at the 1.18 review showed it too).",
         "rune_note": "Authored for the stated kit and role. Blessings are checked against their Eternal and slot. Disputed blessing triggers are excluded from default plans; no whole-loadout win rate is inferred.",
         "sources": [
           {
@@ -18466,7 +18466,7 @@
             "Secondary"
           ],
           "why": "The rifle scales with physical penetration and bonus attack speed converts to haste, so this is not a conventional firing-speed build. Scorched Earth leaves napalm zones where Frag Order and Saturation Charge mines explode and under Orbital Sanction, so place them where enemies must stand. Deploy the standard where allies can remain; the defensive finish protects sustained participation rather than promising a burst-only kill.",
-          "caution": "Cluster mines deal reduced consecutive damage to one target, and napalm zones last 3 seconds, so do not assume every tick lands. Flat penetration thresholds require actually purchased stats; an item's listed speed does not directly become faster rifle fire. Rallying Roar has had a 20-second cooldown since 1.17 (official notes; the Pred.gg tooltip now shows it too).",
+          "caution": "Cluster mines deal reduced consecutive damage to one target, and napalm zones last 3 seconds, so do not assume every tick lands. Flat penetration thresholds require actually purchased stats; an item's listed speed does not directly become faster rifle fire. Rallying Roar has had a 20-second cooldown since 1.17 (official notes; the Pred.gg tooltip at the 1.18 review showed it too).",
           "sources": [
             {
               "title": "Official 1.18 Frostbite balance changes (live)",
@@ -22958,7 +22958,7 @@
           "Primary"
         ],
         "why": "Essence Catalyst provides real healing to the linked ally after casts, while Telekinetic Link and Hyperflux amplify their damage window. Marshal gives you and nearby allies attack speed and on-hit damage, and Enra's Blessing shields an ally who is immobilized nearby. Keep the ally within the separate ranges of the link and nearby item auras.",
-        "caution": "An immobilized ally cannot be pulled. A long link does not extend Marshal's aura. Sources have differed on Essence Catalyst stacking, Hyperflux movement speed and Psychic Support's mana percentage (the current Pred.gg text says the healing can stack, gives 35% movement speed and 12% of missing mana); this plan does not depend on any of them. Rebirth's physical power is not a default contribution to this healing plan.",
+        "caution": "An immobilized ally cannot be pulled. A long link does not extend Marshal's aura. Sources have differed on Essence Catalyst stacking, Hyperflux movement speed and Psychic Support's mana percentage (the Pred.gg text at the 1.18 review said the healing can stack, gave 35% movement speed and 12% of missing mana); this plan does not depend on any of them. Rebirth's physical power is not a default contribution to this healing plan.",
         "title": "Feed a linked attacker without surrendering spacing",
         "role": "support",
         "author": "Claude (Opus 5.5) editorial build review, 2.32",
@@ -23305,7 +23305,7 @@
             "Primary"
           ],
           "why": "Essence Catalyst provides real healing to the linked ally after casts, while Telekinetic Link and Hyperflux amplify their damage window. Marshal gives you and nearby allies attack speed and on-hit damage, and Enra's Blessing shields an ally who is immobilized nearby. Keep the ally within the separate ranges of the link and nearby item auras.",
-          "caution": "An immobilized ally cannot be pulled. A long link does not extend Marshal's aura. Sources have differed on Essence Catalyst stacking, Hyperflux movement speed and Psychic Support's mana percentage (the current Pred.gg text says the healing can stack, gives 35% movement speed and 12% of missing mana); this plan does not depend on any of them. Rebirth's physical power is not a default contribution to this healing plan.",
+          "caution": "An immobilized ally cannot be pulled. A long link does not extend Marshal's aura. Sources have differed on Essence Catalyst stacking, Hyperflux movement speed and Psychic Support's mana percentage (the Pred.gg text at the 1.18 review said the healing can stack, gave 35% movement speed and 12% of missing mana); this plan does not depend on any of them. Rebirth's physical power is not a default contribution to this healing plan.",
           "sources": [
             {
               "title": "Official 1.18 Frostbite balance changes (live)",
@@ -38430,7 +38430,7 @@
           "Alternate"
         ],
         "why": "Carry Zinx is a ranged on-hit attacker, not a healer: every Refibrillator hit adds physical base damage and a stacking magical damage-over-time effect, Prophecy adds magical on-hit damage, and Terminal Treatment raises on-hit damage as the target's health falls. Spectra supplies attack speed, physical power and a third-hit magical burst, Orion converts the rest of the build's haste into attack speed, and Typhoon's stacks add more while you keep attacking. Open with Bad Medicine or Ricochet, attack while the slow or stun holds, and keep Infuse for your support and Neural Regenesis for whoever is about to die.",
-        "caution": "1.17 raised attack speed to 115% but lengthened base attack time to 1.5, cut Terminal Treatment to 25% and slowed Typhoon's scaling and dash, so do not read this as an attack-speed buff. The official note gives Terminal Treatment 25% (as additional DoT damage), and the current Pred.gg text puts it on Refibrillator's on-hit damage at up to 25%; the plan relies only on that. Zinx has no dash of her own: Typhoon's Mirage at four stacks is the only one, so stand behind your support and buy Spellbreaker earlier into magical burst.",
+        "caution": "1.17 raised attack speed to 115% but lengthened base attack time to 1.5, cut Terminal Treatment to 25% and slowed Typhoon's scaling and dash, so do not read this as an attack-speed buff. The official note gives Terminal Treatment 25% (as additional DoT damage), and the Pred.gg text at the 1.18 review put it on Refibrillator's on-hit damage at up to 25%; the plan relies only on that. Zinx has no dash of her own: Typhoon's Mirage at four stacks is the only one, so stand behind your support and buy Spellbreaker earlier into magical burst.",
         "rune_note": "Authored for the stated kit and role. Blessings are checked against their Eternal and slot. Disputed blessing triggers are excluded from default plans; no whole-loadout win rate is inferred.",
         "sources": [
           {
@@ -38794,7 +38794,7 @@
             "Alternate"
           ],
           "why": "Carry Zinx is a ranged on-hit attacker, not a healer: every Refibrillator hit adds physical base damage and a stacking magical damage-over-time effect, Prophecy adds magical on-hit damage, and Terminal Treatment raises on-hit damage as the target's health falls. Spectra and Orion supply attack speed (Orion converts item haste), and Typhoon's stacks add more while you keep attacking. Open with Bad Medicine or Ricochet, attack while the slow or stun holds, and keep Infuse for your support and Neural Regenesis for whoever is about to die.",
-          "caution": "1.17 raised attack speed to 115% but lengthened base attack time to 1.5, cut Terminal Treatment to 25% and slowed Typhoon's scaling and dash, so do not read this as an attack-speed buff. The official note gives Terminal Treatment 25% (as additional DoT damage), and the current Pred.gg text puts it on Refibrillator's on-hit damage at up to 25%; the plan relies only on that. Zinx has no dash of her own: Typhoon's Mirage at four stacks is the only one, so stand behind your support and buy Spellbreaker earlier into magical burst.",
+          "caution": "1.17 raised attack speed to 115% but lengthened base attack time to 1.5, cut Terminal Treatment to 25% and slowed Typhoon's scaling and dash, so do not read this as an attack-speed buff. The official note gives Terminal Treatment 25% (as additional DoT damage), and the Pred.gg text at the 1.18 review put it on Refibrillator's on-hit damage at up to 25%; the plan relies only on that. Zinx has no dash of her own: Typhoon's Mirage at four stacks is the only one, so stand behind your support and buy Spellbreaker earlier into magical burst.",
           "sources": [
             {
               "title": "Official 1.18 Frostbite balance changes (live)",
@@ -40462,7 +40462,7 @@
           "reason": "New plan (21 Dec 2026). When this plan was written (21 Dec 2026) no Statz or Pred.gg role sample existed for this role; since the 23 Dec collection Statz lists Faith Support (about 3,400 Gold+ games, labelled 1.19), and the plan is unchanged. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Libellus, Tranquility stats, ability E, ability LMB, ability Passive, ability Q, ability R, ability RMB. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "New hero: when this plan was written (21 Dec 2026) no source this app read had a role sample for her, so the plan rests on her official kit; since 23 Dec Statz lists her, and the plan is unchanged. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -40813,7 +40813,7 @@
           "reason": "New plan (21 Dec 2026). Statz Gold+ support (labelled patch 1.18): 58.9% over 628 games, collected 2026-12-21. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Forticus stats, Krix, Sanctification stats, ability E, ability LMB, ability Passive, ability Q, ability R. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "Small role sample (on 21 Dec 2026 Statz labelled it 1.18; about 600 Gold+ games), and support Kaelen's items were chosen from the kit rather than a build sample. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -41151,7 +41151,7 @@
           "reason": "New plan (21 Dec 2026). Statz Gold+ offlane (labelled patch 1.18): 54.0% over 570 games, collected 2026-12-21. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Aegis Of Agawar effects, Forticus stats, Krix, ability E, ability LMB, ability Passive, ability Q, ability R. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "Small role sample (on 21 Dec 2026 Statz labelled it 1.18; about 570 Gold+ games). Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -41506,7 +41506,7 @@
           "reason": "New plan (21 Dec 2026). Statz Gold+ midlane (labelled patch 1.18): 54.0% over 450 games, collected 2026-12-21. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Orion stats, Spectra effects, Spectra stats, Spellbreaker stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "Small role sample (on 21 Dec 2026 Statz labelled it 1.18; about 450 Gold+ games). Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -41851,7 +41851,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Platinum+ (475 games, 53.5%), Diamond+ (126 games, 48.4%), Master+ (16 games, 62.5%), Paragon (82 games, 53.7%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Lifebinder stats, Megacosm stats, Spellbreaker stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "Small samples on Platinum+ (about 475 games) and below 130 elsewhere; no Gold+ sample on 21 Dec 2026. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -42170,7 +42170,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Platinum+ (196 games, 56.6%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Storm Breaker stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "Small sample: on 21 Dec 2026 Statz listed carry Yin only on Platinum+ (about 196 games); no Gold+ sample on 21 Dec 2026. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -42516,7 +42516,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Diamond+ (50 games, 56.0%), Master+ (11 games, 63.6%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Orion stats, Spectra effects, Spectra stats, Spellbreaker stats, Tainted Scepter stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "On 21 Dec 2026 Statz listed carry Dekker only on Diamond+ and Master+ (about 60 games in all). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -42832,7 +42832,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Diamond+ (57 games, 61.4%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Terminus stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "On 21 Dec 2026 Statz listed offlane Murdock only on Diamond+ (about 57 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -43150,7 +43150,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (11 games, 36.4%), Paragon (17 games, 41.2%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Terminus stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "On 21 Dec 2026 Statz listed jungle Eden only on Master+ and Paragon (under 30 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -43463,7 +43463,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (11 games, 36.4%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Terminus stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "On 21 Dec 2026 Statz listed mid Eden only on Master+ (about 11 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -43776,7 +43776,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (10 games, 50.0%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Terminus stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "On 21 Dec 2026 Statz listed offlane Eden only on Master+ (about 10 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -44110,7 +44110,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (10 games, 50.0%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Noxia stats, Spellbreaker stats, ability RMB. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "On 21 Dec 2026 Statz listed offlane Howitzer only on Master+ (about 10 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -44444,7 +44444,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (9 games, 55.6%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Noxia stats, Spellbreaker stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "On 21 Dec 2026 Statz listed carry Belica only on Master+ (about 9 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -44788,7 +44788,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (8 games, 62.5%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Megacosm stats, Spellbreaker stats, Tainted Scepter stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "On 21 Dec 2026 Statz listed mid Maco only on Master+ (about 8 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -45122,7 +45122,7 @@
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (19 games, 52.6%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Knell. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
           "limitation": "On 21 Dec 2026 Statz listed offlane Yurei only on Master+ (about 19 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -45444,7 +45444,7 @@
           "reason": "New plan (24 Dec 2026). In the 23 Dec 2026 collection Statz listed this role only on Gold+ (141 games, 58.2%), Platinum+ (71 games, 49.3%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
           "limitation": "In the 23 Dec 2026 collection Statz listed mid Skylar on Gold+ (about 141 games) and Platinum+ (about 71). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -45771,7 +45771,7 @@
           "reason": "New plan (24 Dec 2026). In the 23 Dec 2026 collection Statz listed this role only on Diamond+ (18 games, 38.9%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
           "limitation": "In the 23 Dec 2026 collection Statz listed mid TwinBlast only on Diamond+ (about 18 games). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -46131,7 +46131,7 @@
           "reason": "New plan (24 Dec 2026). In the 23 Dec 2026 collection Statz listed this role only on Diamond+ (15 games, 66.7%), Master+ (9 games, 66.7%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
           "limitation": "In the 23 Dec 2026 collection Statz listed support Grux only on Diamond+ (about 15 games) and Master+ (about 9). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -46471,7 +46471,7 @@
           "reason": "New plan (24 Dec 2026). In the 23 Dec 2026 collection Statz listed this role only on Diamond+ (22 games, 54.5%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
           "limitation": "In the 23 Dec 2026 collection Statz listed offlane Mourn only on Diamond+ (about 22 games). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -46809,7 +46809,7 @@
           "reason": "New plan (24 Dec 2026). In the 23 Dec 2026 collection Statz listed this role only on Master+ (26 games, 57.7%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
           "limitation": "In the 23 Dec 2026 collection Statz listed mid Faith only on Master+ (about 26 games). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
-          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
             {
               "bracket": "bronze",
@@ -49792,7 +49792,7 @@
         "ability_key": "RMB",
         "ability_text": "Adele unfurls her Sword in a straight line, dealing 40/55/70/85/100 (+80% physical power) true damage to all Enemies it passes through.\nIf she hits an Enemy Hero or Monster, they are Rooted for 0.6s and Adele dashes to the furthest target hit.",
         "augment_description": "Imperial Lash spawns a Thornbush under the dash target, reducing its Cooldown by 10%. Enemies are Slowed 10% and take 2 True Damage per 35u moved inside the Thornbush.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [
           "soft_cc"
@@ -49805,7 +49805,7 @@
         "ability_key": "Q",
         "ability_text": "Adele swings her sword, gaining 40% Movement Speed for the duration.. She deals 5/20/35/50/65 (+50/60/70/80/90% physical power) physical damage twice to nearby Enemies and Mesmerizes them for 1s. Mesmerized Enemies are immune to Slows.\nAdele then slams her sword down in an area to deal 60/80/100/120/140 (+8% health) true damage to all Enemies hit.",
         "augment_description": "Adele triggers Crown of Thorns at 400% effectiveness. \nRoyal Flourish has 9/8.5/8/7.5/7 Cooldown and provides 50% Movement Speed, but no longer Mesmerizes.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [
           "hard_cc",
           "peel"
@@ -49819,7 +49819,7 @@
         "ability_key": "E",
         "ability_text": "Akeron fires a web, stopping on the first Target hit and causing various effects depending on the Target's type.\nHeroes or Units: Damages for 70/95/120/145/170 (+30% magical power) magical damage and Roots for 1s, also creating a web field that Slows Enemies by 35%.\nWorld: Lashes to it for up to 5s. While attached to terrain, Akeron can use abilities or leap to the ground, dealing 60/85/110/135/160 (+50% physical power)(+30% magical power) physical damage, Knocking Up, and Stunning Enemies for 1s.\nAwakened: Root and Stun Duration increased to 1.25.",
         "augment_description": "Akeron can fire an additional web projectile from the wall or ground once, allowing him to leap from surface to surface or to Root from where he hangs.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "The additional Web Lash projectile can connect another surface or root from a hanging position. Plan the wall angle and follow-up access; a wall traversal is not itself an enemy catch.",
@@ -49831,7 +49831,7 @@
         "ability_key": "R",
         "ability_text": "After a short delay, Argus channels for up to 8s, gaining immunity to pushes and pulls whilst deploying his ultimate weapon to fire up to 3/4/5 powerful Energy Beams.\nEach beam deals 130/150/170 (+25% magical power) magical damage (increased by up to 150% based on the Target's missing health) and Slows Enemies hit by 60% for 0.5s.",
         "augment_description": "Synaptic Obliterator's projectile now have infinite range, travel 50% faster, and Slow for 50% longer.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [
           "global"
@@ -49844,7 +49844,7 @@
         "ability_key": "Q",
         "ability_text": "Aurora dashes forward, leaving behind a wall of ice that other Heroes can walk on for the next 5s. Reactivating the ability will destroy the wall early.\nAurora can stop her movement mid-way by using Hoarfrost or Cryoseism, or by Jumping. \nAdditionally, Aurora and her Allies gain 25/30/35/40/45% Movement Speed while walking on the ice.",
         "augment_description": "Glacial Charge spawns Hoarfrost Crystals at its base that deal 40/60/80/100/120 (+20% magical power) Damage and Root for 0.5s.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [
           "hard_cc"
@@ -49857,7 +49857,7 @@
         "ability_key": "R",
         "ability_text": "Bayle Slows himself by 60% while he gathers cursed energy, then dashing forward at blinding speed.\nIf Bayle hits an Enemy Hero, he stops dashing and swings his sword in a massive uppercut, throwing them into the air while pummeling them with a barrage of 8 sword strikes, each dealing 30/40/50 (+24% physical power) (+1/1.3/1.6% Target's Max Health) physical damage.\nFinally, Bayle slams the Enemy into the ground, dealing 70/95/120 (+75% physical power) (+3/4/5% Target's Max Health) physical damage in a small area around where they land.",
         "augment_description": "Kingslayer uppercuts all Enemies in an area around the initial Target. Additionally, Kingslayer's Cooldown is reduced by 15%.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Kingslayer’s uppercut can catch enemies around its initial target. The grouping begins with a successful hero hit; do not assume every nearby opponent receives all eight subsequent sword strikes.",
@@ -49905,7 +49905,7 @@
         "ability_key": "Q",
         "ability_text": "Release a drone emitting a beam of energy along its path, dealing 90/130/170/210/250 (+80% magical power) magical damage to all Enemies hit and Slowing them by 30/32.5/35/37.5/40% for 1s.",
         "augment_description": "Photon Disruptor deals 10% more damage and its Cooldown is reduced by 15% when it hits a Hero.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Photon Disruptor receives its cooldown reduction on a hero hit. Land the spell before planning a faster second use; the augment does not shorten the fence or stun cooldowns.",
@@ -49941,7 +49941,7 @@
         "ability_key": "LMB",
         "ability_text": "Melee basic attack dealing 62/64.1/66.31/68.64/71.08/73.63/76.29/79.06/81.95/84.95/88.06/91.29/94.63/98.08/101.64/105.31/109.1/113 (+75% physical power) physical damage.",
         "augment_description": "Your Basic Attacks debuff Targets for 3s. Against debuffed Targets, deal 5% more damage and take 5% less damage.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Basic attacks establish the short target debuff before Feng Mao gains its damage and damage-taken advantage. The reduction is personal, not protection granted to an ally.",
@@ -49953,7 +49953,7 @@
         "ability_key": "RMB",
         "ability_text": "Release an airborne droid that can be reactivated mid-flight to stop it in place. \nUpon stopping, the droid will follow the nearest Enemy Hero beneath it, dealing 100/160/220/280/340 (+105% magical power) magical damage to all Enemies in the area over 2.5s, and Slowing them by 20%.",
         "augment_description": "Seek and Destroy's homing speed is increased by 25%.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Seek and Destroy homes faster. It still needs a clear path to its target; no control effect is added.",
@@ -50027,7 +50027,7 @@
         "ability_key": "Q",
         "ability_text": "Iggy throws down a turret with 100 (+24 per Hero Level) (+10-32.5% magical power) Health that shoots homing fireballs at Enemy Targets within 1500 units. Each fireball deals 11/16/21/26/31 (+30% magical power) magical damage.\nIggy can have up to 3 turrets placed. Hitting an enemy with Spew redirects turrets to attack that target if in range. They also gain 40% Attack Speed if the Target is an Enemy Hero, or when Iggy casts Inferno.\nFlame Turrets take 100% increased damage from Melee basic attacks.",
         "augment_description": "Increase your Maximum Number of Turrets to 4, but they have 20% less Health.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "A fourth turret increases prepared-area coverage, but each turret is less durable. Establish the area before committing and expect opponents to clear the turrets.",
@@ -50039,7 +50039,7 @@
         "ability_key": "LMB",
         "ability_text": "Ranged basic attack dealing 55/58.08/61.33/64.74/68.31/72.05/75.96/80.02/84.26/88.66/93.23/97.96/102.85/107.91/113.14/118.53/124.08/129.8 (+70% physical power) physical damage.",
         "augment_description": "Fathom hits grant stacks. Upon reaching 5, your next direct Brine hit deals 15 (+30% magical power) Bonus Damage. Dealing Ability damage to Enemies grants 12% Attack Speed for 4s, once per ability, stacking up to 4 times.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Fathom hits build the bonus for a later direct Brine hit, while ability damage builds a temporary attack-speed buff once per ability. Mix the required attacks and direct hit instead of assuming every damage tick adds a buff stack.",
@@ -50135,7 +50135,7 @@
         "ability_key": "R",
         "ability_text": "Maco charges up his gemstone for up to 1s, increasing the range it travels.\nWhen Maco releases the charged gemstone, it barrels forward along the ground, dealing 70/110/150 (+35% magical power) magical damage and Pushing and Stunning all Enemies it hits along with it.\nAt the gemstone's max range, it explodes, dealing 100/160/220 (+50% magical power) magical damage and Stunning all Enemies hit for 0.25-1.4s, based on charge time.",
         "augment_description": "Maco Strike creates a Healing field at the explosion location that Heals 20/30/40 (+4.5% magical power) every 0.25s for 5s.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "The augment leaves a healing field at Maco Strike’s explosion location. Plan where the charged gemstone ends; the field is not a heal that follows every ally wherever they move.",
@@ -50147,7 +50147,7 @@
         "ability_key": "Q",
         "ability_text": "Throw a hive of insects that explodes dealing 100/140/180/220/260 (+65% magical power) magical damage and Slowing targets hit by 50%, decaying over 3s.",
         "augment_description": "Hive deals 10% more damage and has 10% increased range.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Hive gains damage and range. Use the extra reach to follow a catch while keeping a safe position; the augment does not create a hard-control opener.",
@@ -50159,7 +50159,7 @@
         "ability_key": "R",
         "ability_text": "Mourn channels to absorb all light from the map for 4s, causing all Enemy Heroes to have massively reduced vision.\nAdditionally, Mourn applies Contagion to all Heroes in the world and gains 40/60/80% Movement Speed for the duration.",
         "augment_description": "Eclipse's bonus Movement Speed is increased to 70%/120%/200%.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Eclipse grants a larger movement-speed bonus. Use it to approach or reposition, then land the actual control; speed alone does not immobilize an opponent.",
@@ -50183,7 +50183,7 @@
         "ability_key": "R",
         "ability_text": "Prepare for flight, allowing Muriel to target an Allied Hero anywhere in the world, granting them 20% (+5% magical power)Damage Reduction and a 280/480/680 (+100% magical power) Shield for 2.5s as you soar to their location.\nOn arrival, nearby Enemies take 100/160/220 (+40% magical power) magical damage and are Knocked Up for 0.5s.",
         "augment_description": "Casting Reversal of Fortune on an Allied Hero immediately creates a Consecrated Ground at the current level at the target location.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Reversal of Fortune immediately creates Consecrated Ground at the chosen ally’s location. The ground effect helps before Muriel arrives, while the ultimate’s knock-up still occurs on arrival.",
@@ -50195,7 +50195,7 @@
         "ability_key": "R",
         "ability_text": "Narbash Slows himself by 30% and Channels a drum solo for 3s. Nearby Enemies receive 5/7.5/10 (+4% magical power)(+7% physical power) magical damage per hit and are Slowed by 5%, stacking up to 5 times. \nEnemies afflicted with maximum Slow stacks become Mesmerized instead.\nThe final hit deals 80/150/220 (+80% magical power)(+120% physical power) magical damage, Knocking Up all Enemies and Stunning them for 0.5s.",
         "augment_description": "Each hit of Crash Bang Boom! Shreds 2.5% Armors for 3s.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Crash Bang Boom hits build short-duration armor shred. Follow up on targets that were actually hit and remain reachable; do not assume full shred at the channel’s start.",
@@ -50207,7 +50207,7 @@
         "ability_key": "Passive",
         "ability_text": "Casting a Basic Ability grants one Thread. At 3 Threads, Neon's next basic ability becomes\nOverclocked, consuming the stacks to unleash a powerful additional effect.",
         "augment_description": "Gain 5 Magical Power and 25% Base Mana Regen on takedown, stacking infinitely. At 3 stacks gain 5% Movement Speed. Upon death, lost 50% of stacks rounded up.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "RAM adds magical power and mana regeneration with each takedown, and movement speed at three stacks; half the stacks are lost on death. It rewards a secure lane, not a specific combo.",
@@ -50256,7 +50256,7 @@
         "ability_key": "RMB",
         "ability_text": "Passive: Critical Damage is modified to 150/152/154/156/158/160%.\nHand Cannon's final round deals bonus physical damage equal to 5/6/7/8/9/10% (+0.5% per Level) (+0.02% magical power) of the Target's missing health and removes Revenant's combat penalty if it hits, granting him 10% (+18% attack speed) Movement Speed for 2s.\nActive: Revenant reloads his Hand Cannon.",
         "augment_description": "Helllfire Rounds' Fourth Shot deals 7% more damage and ignores 30% Bonus Physical Armor.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "The fourth Hellfire shot gains damage and ignores part of bonus physical armor. Count the shot and distinguish bonus armor from all armor; the benefit is not attached to every hit.",
@@ -50268,7 +50268,7 @@
         "ability_key": "Passive",
         "ability_text": "When Riktor Immobilizes or Silences an Enemy Hero with his Abilities, he halts their cooldown progression for the duration of the effect.",
         "augment_description": "Regenerate Health equal to 4-7% of damage taken over 5s. Increases with Hero Level.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [
           "healing"
@@ -50332,7 +50332,7 @@
         "ability_key": "RMB",
         "ability_text": "Shinbi dashes forward through the air, dealing 50/85/120/155/190 (+55% magical power) magical damage to all Enemies she passes through. \nMax Charges: 2",
         "augment_description": "Rushing Beat’s Cooldown is 15% lower.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Rushing Beat has a lower cooldown. Preserve a dash for repositioning when needed; the shorter cooldown is not a new root or a guarantee of safe entry.",
@@ -50344,7 +50344,7 @@
         "ability_key": "E",
         "ability_text": "Skylar thrusts upwards in her current movement direction, gaining the ability to hover for 3.75s.\nDuring this time, Skylar's basic attack range is increased by +100. Dealing damage while hovering also fires a missile that deals 10/15/20/25/30 (+16% physical power)(+10% magical power) physical damage to the same target. This can only occur intermittently with Hypercharge but the time decreases with bonus attack speed.",
         "augment_description": "Air Assault hovers for 0.5s longer and fires an additional missile with each attack.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Air Assault lasts longer and fires an extra missile with each attack during it. Keep a target in reach and account for enemy anti-air control; the bonus does not apply outside the ability.",
@@ -50404,7 +50404,7 @@
         "ability_key": "Q",
         "ability_text": "Summon a patch of thorny brambles, dealing 90/130/170/210/250 (+70% magical power) magical damage to all Enemies that touch them and Slowing them by 35% for 0.5s. Allies within the brambles gain 12% movement speed for 0.5s.\nBramble Patch persists for 5s before wilting.",
         "augment_description": "Bramble Patch has 30% more range.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Bramble Patch has 30% more range. The augment does not change the slow or the allied movement speed; it extends where they can be placed.",
@@ -50428,7 +50428,7 @@
         "ability_key": "RMB",
         "ability_text": "Fire a long-range sniper shot that deals 20/35/50/65/80 (+110% physical power)(+70% magical power) physical damage to the first Enemy Unit hit. Damage is increased by 100% against Enemy Minions. Knock, Knock! benefits from lifesteal.\nIf Knock, Knock! Kills, or Damages a marked Unit, 35% of the Mana Cost is refunded and its Cooldown is decreased by 75%.",
         "augment_description": "Knock, Knock! deals Magical Damage instead.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Knock, Knock! deals magical damage with this augment. Its power scaling and the rest of Wraith’s kit remain separate questions; choose penetration for the damage you intend to emphasize.",
@@ -50477,7 +50477,7 @@
         "ability_key": "R",
         "ability_text": "Channel for 1.5s, dealing 75/125/175 (+50% physical power) physical damage to nearby enemies and applying Soul Rip to them.\nAt the end of the duration, pull all targets towards you, tear their spirits and strike downwards, dealing 130/215/300 (+80% physical power) physical damage and reset the cooldown of Severence.",
         "augment_description": "Soul Storm grants 20% (+5% per Hero Hit) Damage Reduction while active, and its Cooldown is 10% lower.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Soul Storm grants damage reduction while active, increasing with heroes hit, and has a lower cooldown. Do not assume the maximum multi-target reduction before those hits occur.",
@@ -50489,7 +50489,7 @@
         "ability_key": "E",
         "ability_text": "Dash in your current movement direction, gaining 20% movement speed for 1s and 12/16/20/24/28% (+20% magical power) Attack Speed for 3.5s.\nIf cast in-air, you will additionally dash slightly upwards in your current movement direction.",
         "augment_description": "Evade's Cooldown is 15% lower and its Cooldown resets on Takedown.",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "Evade has a lower cooldown and resets on a takedown. Preserve an exit until the takedown is secured; merely damaging the target does not grant the reset.",
@@ -50535,9 +50535,9 @@
         "slug": "kaelen",
         "augment": "Neverending Chase",
         "ability_key": "E",
-        "ability_text": "Lunge forward pursuing Kaelen's Enemies with his hunger for blood.\nUpon hitting the first enemy hero, the dash stops shortly behind them dealing 70/95/120/145/170 (+100% physical power) physical damage to all enemy targets hit and applying a 25% slow for 1.2s.\nIf the enemy unit has Frostbite, it will receive 200% of the original damage and Heroes are rooted for 1.2s.",
+        "ability_text": "Lunge forward pursuing Kaelen's Enemies with his hunger for blood.\nUpon hitting the first enemy hero, the dash stops shortly behind them dealing 70/95/120/145/170 (+100% physical power) physical damage to all enemy targets hit and applying a 25% slow for 1.2s.\nIf the enemy unit has Frostbite, it will receive 175% of the original damage and Heroes are rooted for 1.2s.",
         "augment_description": "Pale Twins and Ability hits against Heroes reduce Winter's Pursuit Cooldown by 3% on-hit (3% for Camp Leaders).",
-        "patch": "1.18",
+        "patch": "1.19",
         "remove": [],
         "add": [],
         "reason": "It shortens Winter's Pursuit's cooldown by 3% per hit on heroes, and Razorstorm's 0.25s hits count, so the rooting dash comes back sooner in a long fight. It adds no new control; the root still needs Frostbite on the target.",
@@ -50547,7 +50547,7 @@
         "slug": "kaelen",
         "augment": "Last Winter",
         "ability_key": "R",
-        "ability_text": "Channel Kaelen's strength over 1.5s, then cleanse and leap into the sky for up to 4s. \nAfter the 4s or upon recasting Kaelen crashes down into the ground, dealing 200/300/400 (+100% physical power)(+6% health) physical damage in an area, Slowing Enemies by 60% for 1.5s. Enemies caught the center are Rooted for 1.5s.\nAfterwards, a raging Rimestorm is left behind for 8s. Enemies inside the Rimestorm are continuously afflicted with Frostbite. The Frostbite applied in the Rimestorm deals 2x the damage instead.",
+        "ability_text": "Channel Kaelen's strength over 1.5s, then cleanse and leap into the sky for up to 4s. \nAfter the 4s or upon recasting Kaelen crashes down into the ground, dealing 200/300/400 (+85% physical power)(+6% health) physical damage in an area, Slowing Enemies by 60% for 1.5s. Enemies caught the center are Rooted for 1.5s.\nAfterwards, a raging Rimestorm is left behind for 8s. Enemies inside the Rimestorm are continuously afflicted with Frostbite. The Frostbite applied in the Rimestorm deals 2x the damage instead.",
         "augment_description": "Frostfall grants Allies within the Targeting Zone +20% Movement Speed for 3s. Upon landing, Kaelen gains a (+8% Max Health) (+3% Max Health per Hero hit) Shield for 4s.",
         "patch": "1.19",
         "remove": [],
@@ -50560,13 +50560,13 @@
         "slug": "faith",
         "augment": "Libellus",
         "ability_key": "LMB",
-        "ability_text": "Type: Ranged\nRange: 1500u\nRanged Basic Attack dealing 52 (+55% Bonus Physical Power) Physical Damage.",
-        "augment_description": "Casting an Ability grants Faith a Small Tome for 5s (Max: 2). Basic Attacking an Enemy causes the Small Tome to fly at the Target, dealing 8 (+4 per Level)(+20% Magical Power) Magical Damage. Small Tome hits against Enemy Heroes also reduce Faith's Current Basic Ability Cooldowns by 1s.",
+        "ability_text": "Ranged basic attack dealing 52 (+55% physical power) physical damage.",
+        "augment_description": "Casting an Ability grants you a small Tome for 5s (Max: 2). Basic Attacking an Enemy sends the tome at them, dealing 8 (+4 per Level) (+20% magical power) magical damage. If it's a Hero, reduce Basic Ability Cooldowns by 1s.",
         "patch": "1.19",
         "remove": [],
         "add": [],
         "context_only": true,
-        "reason": "Casting an ability charges up to two small tomes that her next basic attacks throw for extra magical damage, and each tome that hits a hero cuts her current basic cooldowns by 1s. It adds poke and cooldown, not a new crowd-control or protection capability."
+        "reason": "Casting an ability charges up to two small tomes that her next basic attacks throw for extra magical damage, and each tome that hits a hero cuts her basic ability cooldowns by 1s. It adds poke and cooldown, not a new crowd-control or protection capability."
       },
       {
         "slug": "maco",
@@ -50585,7 +50585,7 @@
       "patch": "1.18",
       "reviewed_at": "2026-11-08T17:00:00+00:00",
       "selected_augments": 65,
-      "method": "Every selected default augment has an exact-description, named-ability review. Explicit capability changes and execution context are distinct. This is not a damage/cooldown simulator or an assumption about enemy loadouts. Rechecked for 1.18 on 8 November 2026 against the Pred.gg version 170 kits; texts re-pinned to the 1.18 wording, and Kaelen added. 21 Dec 2026: Last Winter (Kaelen Support) and Libellus (Faith Support) added for the new low-data plans, reviewed against the current source text on 1.19."
+      "method": "Every selected default augment has an exact-description, named-ability review. Explicit capability changes and execution context are distinct. This is not a damage/cooldown simulator or an assumption about enemy loadouts. Rechecked for 1.18 on 8 November 2026 against the Pred.gg version 170 kits; texts re-pinned to the 1.18 wording, and Kaelen added. 21 Dec 2026: Last Winter (Kaelen Support) and Libellus (Faith Support) added for the new low-data plans, reviewed against the current source text on 1.19. 24 Dec 2026 (Codex VERIFY-6 on PR 281): rechecked on the 1.19 text of the 23 Dec 2026 collection; 28 reviews whose reasons hold re-pinned to it (Neverending Chase and Last Winter for Kaelen, whose 1.19 damage numbers changed, Libellus for Faith, whose wording changed, and 25 whose ability and augment text is unchanged). The other 37 keep their 1.18 review and stay withheld until a recheck, because on 24 Dec 2026 their augment wording or ability differed from it or no source listed the augment."
     },
     "sequence_review": {
       "patch": "1.18",
@@ -51680,7 +51680,7 @@
           "source_fetched_at": "2026-11-07T15:53:22-06:00"
         },
         "countess": {
-          "pick_when": "Favor short, isolated trades that apply Haemorrhage before a protected Feast; offlane has the stronger 1.16.4 reference, but early 1.17 results do not yet separate her roles.",
+          "pick_when": "Favor short, isolated trades that apply Haemorrhage before a protected Feast; offlane has the stronger 1.16.4 reference, but early 1.17 results did not yet separate her roles.",
           "counterplay": "Mark the Shadow Slip return position and keep a response for Feast, which hits harder after the 1.17 damage fix. Break contact before two ability hits apply Haemorrhage, and avoid gifting isolated Blade Siphon healing. Pressure after her return or force her to remain at an unsafe entry point.",
           "source_abilities": {
             "Q": "Rapidly dash to a location in a cloud of blood, dealing 40/60/80/100/120 (+35% magical power) magical damage to nearby enemies and slowing them by 25% for 1.25s.\nA Shadow is left in your original position. Re-triggering the ability within 3.5s will swap places with the Shadow.",

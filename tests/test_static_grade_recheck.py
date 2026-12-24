@@ -134,6 +134,29 @@ class GradeRecheckValidationTests(unittest.TestCase):
                 bundle['heroes']['faith']['official_kit'] = dict(entry['heroes']['faith']['official_kit'], patch=entry['patch'], fingerprint=entry['fingerprint'])
                 m.validate_guidance_packet(self.packet, bundle)
 
+    def test_rank_without_faith_still_validates(self):
+        # Codex VERIFY-6 on PR 281: a rank whose roster lacks Faith (official check failed, live patch before 1.19, or no
+        # prepare step) raised on her counterplay and capability review, so enrich_bundle failed the rank; main accepted it.
+        bundle = self.faith_bundle(); bundle['heroes'].pop('faith', None)
+        for official in ({'status': 'failed'}, {'status': 'verified', 'live': {'version': '1.18.2'}}, {}):
+            with self.subTest(official=official):
+                m.validate_guidance_packet(self.packet, dict(bundle, official=official))
+        self.assertNotIn('faith', bundle['heroes'])  # validation never adds her to the caller's bundle
+
+    def test_additions_kit_is_used_as_written(self):
+        # Codex VERIFY-6: the fallback replaced the kit's own fingerprint with the entry's, so a kit with a mismatched or
+        # missing fingerprint or patch passed; and a roster kit without a source skipped the roster check.
+        for change in ({'fingerprint': '0' * 64}, {'fingerprint': None}, {'patch': '1.18.2'}):
+            additions = copy.deepcopy(m.patch_support.load_additions())
+            for e in additions['additions']:
+                if 'faith' in e['heroes']: e['heroes']['faith']['official_kit'].update(change)
+            with self.subTest(change=change), patch.object(m.patch_support, 'load_additions', return_value=additions):
+                with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
+                    m.validate_guidance_packet(self.packet, self.faith_bundle())
+        bad = self.faith_bundle(); bad['heroes']['faith']['official_kit'] = {'patch': '1.19', 'fingerprint': '0' * 64}
+        with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
+            m.validate_guidance_packet(self.packet, bad)
+
     def test_roster_official_kit_needs_its_patch_and_verified_fingerprint(self):
         # Codex VERIFY-4 on PR 281: a kit the bundle's roster records (the 21 Dec form, before Statz listed Faith) gets the
         # same patch and recorded-fingerprint check as the additions-file fallback.

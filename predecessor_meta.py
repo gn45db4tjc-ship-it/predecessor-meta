@@ -5688,6 +5688,13 @@ def validate_guidance_packet(packet,bundle):
     if not isinstance(packet,dict): raise ValueError('Reviewed guidance must be an object')
     if not isinstance(packet.get('guidance'),dict) or not re.fullmatch(r'\d+\.\d+(?:\.\d+)?',str(packet.get('patch',''))): raise ValueError('Invalid reviewed guidance packet')
     if not packet.get('reviewed_at') or not isinstance(packet.get('article_fingerprints'),dict): raise ValueError('Review date and official article fingerprints are required')
+    if isinstance(bundle,dict):
+        # A hero known from official-additions.json is a valid packet subject on every rank, also where the bundle lacks her
+        # (official check failed, live patch older than the entry, or a roster without her), as the supplement's Valmont is.
+        # The merge is local to validation and only answers which heroes and ability keys exist (Codex VERIFY-6 on PR 281);
+        # the bundle's own heroes win.
+        known={s:h for e in patch_support.load_additions().get('additions',[]) if isinstance(e,dict) for s,h in (e.get('heroes') or {}).items() if isinstance(h,dict)}
+        if known:bundle=dict(bundle,heroes={**known,**(bundle.get('heroes') or {})})
     build_pass=packet['guidance'].get('build_patch_review')
     if build_pass is not None:
         if not isinstance(build_pass,dict) or not re.fullmatch(r'\d+\.\d+(?:\.\d+)?',str(build_pass.get('patch',''))):raise ValueError('Build patch review requires a patch')
@@ -5817,11 +5824,12 @@ def validate_guidance_packet(packet,bundle):
             def verified(kit,patch):
                 return isinstance(kit,dict) and bool(kit.get('source')) and patch in patches and bool(kit.get('fingerprint')) and recorded.get((slug,patch))==kit.get('fingerprint')
             kit=((bundle.get('heroes',{}).get(slug) or {}).get('official_kit') or {}) if bundle else {}
-            if kit.get('source'):
+            if kit:
                 if not verified(kit,kit.get('patch')):return False
             else:
-                kit=next((k for e in patch_support.load_additions().get('additions',[]) for s,h in (e.get('heroes') or {}).items()
-                          for k in [dict(h.get('official_kit') or {},fingerprint=e.get('fingerprint'))] if s==slug and verified(k,e.get('patch'))),{})
+                # The additions file's kit is used as written: its own patch and fingerprint must be the entry's.
+                kit=next((k for e in patch_support.load_additions().get('additions',[]) if isinstance(e,dict) for s,h in (e.get('heroes') or {}).items()
+                          for k in [(h or {}).get('official_kit') or {}] if s==slug and k.get('patch')==e.get('patch') and k.get('fingerprint')==e.get('fingerprint') and verified(k,e.get('patch'))),{})
             return bool(kit.get('source')) and source==kit['source'] and source.startswith(OFFICIAL_ORIGIN+'/en-US/news/patch-notes/')
         def ability_texts(slug,texts):
             return isinstance(texts,dict) and bool(texts) and all(k in ('LMB','RMB','Q','E','R','Passive') and isinstance(t,str) and t.strip() for k,t in texts.items()) and (not bundle or slug in bundle.get('heroes',{}))

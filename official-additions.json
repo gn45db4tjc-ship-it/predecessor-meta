@@ -24,11 +24,11 @@
      "roles": {
       "support": {
        "status": "unavailable",
-       "error": "New hero: no collected role sample from this entry (written 18 Dec 2026, before Statz listed Faith on 23 Dec). Official kit only."
+       "error": "New hero, known in this collection only from the official notes (entry written 18 Dec 2026; Statz lists Faith since 23 Dec): official kit only, no role statistics."
       }
      },
      "role_evidence": {
-      "support": "Official hero gallery: Support. No statistical role sample."
+      "support": "Official hero gallery: Support. Known in this collection only from the official notes, so no role statistics are shown."
      },
      "abilities": [
       {

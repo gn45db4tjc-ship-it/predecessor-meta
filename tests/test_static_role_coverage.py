@@ -127,6 +127,18 @@ class NewlyOfferedPlanTests(unittest.TestCase):
                     if name in src['perks']:self.assertEqual(text,src['perks'][name],(key,name));checked+=1
         self.assertGreater(checked,400)
 
+    def test_capability_reviews_on_1_19_match_the_23_dec_gold_text(self):
+        # Codex VERIFY-6 on afbc7ff: Kaelen's and Faith's capability reviews pinned older text, so they never activated.
+        # Every review on 1.19 must pin the 23 Dec Gold+ ability and augment text (an augment Gold+ lacks is skipped there).
+        import gzip
+        src=json.loads(gzip.decompress((Path(__file__).parent/'fixtures'/'gold-source-text-2026-12-23.json.gz').read_bytes()))
+        reviews=[r for r in self.packet['guidance']['capability_reviews'] if r['patch']=='1.19']
+        self.assertTrue({('kaelen','Neverending Chase'),('kaelen','Last Winter'),('faith','Libellus')}<={(r['slug'],r['augment']) for r in reviews})
+        for r in reviews:
+            with self.subTest(review=(r['slug'],r['augment'])):
+                self.assertEqual(r['ability_text'],src['abilities'][r['slug']][r['ability_key']])
+                if r['augment'] in src['perks']:self.assertEqual(r['augment_description'],src['perks'][r['augment']])
+
     def test_faith_midlane_levels_binding_verse_first(self):
         r=self.plans['faith','midlane']
         self.assertIn('rank Binding Verse first',r['why'])

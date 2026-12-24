@@ -10,37 +10,57 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MONTHS = r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)'
-SOURCE = r'(?:Statz|Pred\.gg|omeda\.city|no source|any source|every source|the (?:current )?sources?|a source)'
-VERB = r'(?:lists|labels|publishes|shows|has|have|do not list|does not list|exists|exist|is still|are still|still (?:labels|lists|shows|publishes|has))'
-CLAIM = re.compile(SOURCE + r'\b[^.;]{0,80}?\b' + VERB + r'\b|\bno [^.;]{0,40}sample exists\b|\b(?:not yet|yet)\b', re.I)
-DATED = re.compile(r'\b\d{1,2} ' + MONTHS + r'[a-z]* 20\d\d\b|\b(?:since|on|in|from) (?:the )?\d{1,2} ' + MONTHS + r'\b|\b20\d\d-\d\d-\d\d\b', re.I)
-PROSE = {'reason', 'limitation', 'limitations', 'alternative', 'rune_note', 'scope', 'error'}
+MONTHS = r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*'
+DATE = r'\d{1,2} ' + MONTHS + r'(?: 20\d\d)?|20\d\d-\d\d-\d\d'
+SOURCE = r"(?:Statz|Pred\.gg(?:'s)?|omeda\.city|(?:no|any|every|a|the) (?:current )?sources?|sources)"
+VERB = (r"(?:lists|labels|publishes|shows|(?:has|have)(?! (?:been|had|\w+ed)\b)|reports|carries|says|puts|gives|offers|exists?|is still|are still|now shows"
+        r"|still (?:labels|lists|shows|publishes|has|carries)|do(?:es)?(?:n't| not) (?:list|show|publish|have|label)|cannot be read|can't be read)")
+CLAIM = re.compile('|'.join((
+    SOURCE + r"\b[^.;,]{0,80}?\b" + VERB + r"\b",
+    r"\b(?:is|are)(?:n't| not)(?: yet)? listed\b",
+    r"\bno (?:statistical |collected |rank |role |Gold\+ |Statz |Pred\.gg |play |build )*(?:role )?samples?\b(?!-)",
+    r"\bno [^.;]{0,40}sample exists\b",
+    r"\bcurrent (?:Pred\.gg|Statz|omeda\.city|source)",
+    r"\bnot yet (?:listed|published|labelled|available|read|lists?|shows?)\b|\bdo(?:es)? not yet\b",
+    r"\b(?:list|lists|listed|publish|publishes|published|label|labels|show|shows|sample)\b[^.;]{0,40}\byet\b")), re.I)
+# A claim is dated when a date comes before or inside it in its sentence, right after it in the same clause ("... on 21 Dec
+# 2026"), or when its text opens a dated era earlier ("From the 1.18 review: ...").
+BEFORE = re.compile(r'\b(?:' + DATE + r')\b', re.I)
+ERA = re.compile(r'\bFrom the \d+\.\d+(?:\.\d+)? (?:strategy |build )?review\b', re.I)
+AFTER = re.compile(r'^[^,;.]{0,40}?\b(?:on|in|as of|since|before|until) (?:the )?(?:' + DATE + r')\b', re.I)
+# Source text copied as published, and dated run records, are not review prose.
+SOURCE_TEXT = {'source_preconditions', 'source_abilities', 'item_effects', 'ability_text', 'augment_description', 'description',
+               'text', 'before', 'after', 'abilities', 'effects', 'base_stats', 'title', 'url', 'source', 'sources', 'image',
+               'identity_source', 'recheck_log', 'stats', 'source_stats', 'evidence', 'name', 'display_name', 'change'}
 
 
-def strings(value, path=''):
+def strings(value, path=()):
     if isinstance(value, dict):
         for k, v in value.items():
-            yield from strings(v, path + '.' + k)
+            if k not in SOURCE_TEXT:
+                yield from strings(v, path + (k,))
     elif isinstance(value, list):
-        for i, v in enumerate(value):
-            yield from strings(v, '%s[%d]' % (path, i))
+        for v in value:
+            yield from strings(v, path)
     elif isinstance(value, str):
-        yield path, value
+        yield '.'.join(path), value
 
 
 def undated_claims(document):
     for path, text in strings(document):
-        key = re.sub(r'\[\d+\]$', '', path).rsplit('.', 1)[-1]
-        if key not in PROSE or '.recheck_log' in path:  # recheck_log entries are dated run records.
-            continue
+        offset = 0
         for sentence in re.split(r'(?<=[.;])\s+', text):
-            if CLAIM.search(sentence) and not DATED.search(sentence):
-                yield path, sentence
+            offset = text.index(sentence, offset)
+            era = ERA.search(text[:offset])
+            for m in CLAIM.finditer(sentence):
+                if not era and not BEFORE.search(sentence[:m.end()]) and not AFTER.search(sentence[m.end():]):
+                    yield path, sentence
+                    break
 
 
 class ReviewProseTests(unittest.TestCase):
     def test_source_state_claims_carry_their_date(self):
+        # Every string except source text copied as published (Codex VERIFY-6: the first guard read six fields only).
         for name in ('reviewed_guidance.json', 'patch-1.17.json', 'official-additions.json'):
             found = list(undated_claims(json.loads((ROOT / name).read_text(encoding='utf-8'))))
             with self.subTest(file=name):
@@ -51,12 +71,18 @@ class ReviewProseTests(unittest.TestCase):
                      'The new Bulk and Thick Hide blessings are not yet listed by any source this app reads.',
                      'No Statz or Pred.gg role sample exists for this role.',
                      'Statz lists offlane Valmont only on Master+ and Paragon (under 40 games).',
-                     'Official kit only; Statz and Pred.gg do not list Faith yet.'):
+                     'Official kit only; Statz and Pred.gg do not list Faith yet.',
+                     # Codex VERIFY-6 on afbc7ff: phrasings and fields the first guard missed.
+                     "Faith isn't listed on Statz.", 'No statistical role sample.', "Pred.gg's game data cannot be read.",
+                     "Statz doesn't list this role.", 'Statz still carries 1.18 text.', 'Statz reports 1.18.',
+                     'Statz has no sample, unlike on 21 Dec 2026.', 'the current Pred.gg text says the healing can stack.'):
             with self.subTest(text=text):
-                self.assertTrue(list(undated_claims({'limitation': text})))
+                for field in ('limitation', 'why', 'caution', 'rank_note', 'role_evidence', 'pick_when', 'notes'):
+                    self.assertTrue(list(undated_claims({field: text})), field)
         for text in ('On 21 Dec 2026 Statz listed offlane Valmont only on Master+ and Paragon.',
                      'When this pass was written (21 Dec 2026) no source this app read published 1.19 kit or item text.',
-                     'Statz labelled its sample 1.18 then, so no part was chosen on win rate.'):
+                     'Statz labelled its sample 1.18 then, so no part was chosen on win rate.',
+                     'No Statz Gold+ sample for this role on 21 Dec 2026.', 'Zinx has no dash of her own.'):
             with self.subTest(text=text):
                 self.assertEqual(list(undated_claims({'limitation': text})), [])
 

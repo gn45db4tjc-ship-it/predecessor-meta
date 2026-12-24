@@ -33,11 +33,11 @@
       "roles": {
         "midlane": {
           "status": "unavailable",
-          "error": "New hero: no collected role sample. Official kit and reviewed starting advice only."
+          "error": "New hero, known in this collection only from the official notes: official kit and reviewed starting advice only, no role statistics."
         }
       },
       "role_evidence": {
-        "midlane": "Official hero gallery: Midlane. No statistical role sample."
+        "midlane": "Official hero gallery: Midlane. Known in this collection only from the official notes, so no role statistics are shown."
       },
       "abilities": [
         {
