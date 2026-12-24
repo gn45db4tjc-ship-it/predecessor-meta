@@ -22,8 +22,8 @@ Commands (used by .github/workflows/review-gate.yml):
   decide  --base SHA --head SHA --out FILE      the merge, hold, wait or fail decision
   validate-live BUNDLE...                       the packet validates against each live rank bundle
   verify-live --merge SHA --changes FILE        the live site carries the merged packet (polls up to 30 minutes)
-  record  --pr N --head SHA --changes FILE      before the merge: a durable pending record (an issue) for it
-  settle  --pr N                                after the merge: publish, verify, else revert and confirm the revert
+  record  --pr N --head SHA --changes FILE --out FILE   before the merge: a durable pending record (an issue) and its copy
+  settle  --pr N --record FILE                  after the merge: publish, verify, else revert and confirm the revert
   pending                                       how many pending records a resume would pick up
   resume                                        finish pending records whose own run stopped (scheduled)
   comment FILE                                  the PR comment for a decision
@@ -67,6 +67,7 @@ PENDING_LABEL = 'review-gate-pending'
 PENDING_MARK = '<!-- review-gate-pending -->'
 RESUME_AFTER_MINUTES = 160
 RESUME_LIMIT = 3
+MERGE_ANSWERS = 7   # readings 20 seconds apart, two minutes in all
 MERGED_WITHIN_MINUTES = 20   # a merge long after the record was written was not the gate's
 # Only issues the workflow's own GITHUB_TOKEN opened are records: a person with Triage access can open and label an
 # issue, but not as this account, and cannot edit its body (Codex security review of PR #243).
@@ -558,12 +559,14 @@ class GateOps:
         return found.stdout.strip() or None
 
     def merged(self, pr):
-        for attempt in range(3):
-            done = self.gh('api', 'repos/%s/pulls/%s' % (self.repo, pr), check=attempt == 2)
-            if not done.returncode:
+        # Right after a merge command GitHub can fail to answer or still say "not merged", and settle closes a record
+        # whose PR was not merged, so that answer counts only once it has stayed the same for MERGE_ANSWERS readings.
+        for left in reversed(range(MERGE_ANSWERS)):
+            done = self.gh('api', 'repos/%s/pulls/%s' % (self.repo, pr), check=not left)
+            data = json.loads(done.stdout) if not done.returncode else {}
+            if data.get('merged') and data.get('merge_commit_sha') or not left:
                 break
-            time.sleep(10)
-        data = json.loads(done.stdout)
+            time.sleep(20)
         if not data.get('merged'):
             return None
         return {'sha': data.get('merge_commit_sha'), 'head': (data.get('head') or {}).get('sha'), 'at': data.get('merged_at')}
@@ -604,7 +607,7 @@ class GateOps:
         self.gh('label', 'create', PENDING_LABEL, '--force', '--color', 'fbca04', check=False)
         made = json.loads(self.gh('api', 'repos/%s/issues' % self.repo, '-f', 'title=Review gate: merge of PR #%s in progress' % record['pr'],
                                   '-f', 'body=' + body, '-f', 'labels[]=' + PENDING_LABEL).stdout)
-        record['issue'] = made['number']
+        record['issue'], record['created_at'] = made['number'], made.get('created_at') or record.get('created_at')
         self.gh('api', '-X', 'PATCH', 'repos/%s/issues/%s' % (self.repo, record['issue']), '-f', 'body=' + record_body(record))
         return record
 
@@ -715,15 +718,17 @@ def settle(record, ops):
         return record['stage']
     merged = ops.merged(pr)
     if not bound(record, merged):
-        if record['stage'] == 'merging':
-            # Never merged by this gate: nothing to verify or revert.
+        if record['stage'] == 'merging' and not merged:
+            # GitHub kept saying the PR is not merged: nothing to verify or revert.
             record['stage'] = 'not-merged'
             ops.close(record)
             return record['stage']
-        # A later stage that GitHub does not back is refused outright: no verify, revert or push.
+        # A later stage that GitHub does not back, or a merge that is not the recorded one, is refused outright: no
+        # verify, revert or push. The owner is told, because main may hold a merge this gate has not checked.
         record['notice'] = {'key': 'unbound', 'title': 'Review gate: refused a pending record for PR #%s' % pr,
                             'body': 'Issue #%s claims stage %s with merge %s, but GitHub does not show PR #%s merged at head %s '
-                                    'as that commit within %d minutes of the record. Nothing was verified, reverted or pushed.'
+                                    'as that commit within %d minutes of the record. Nothing was verified, reverted or pushed: if the PR is '
+                                    'merged, check main and the live site by hand.'
                                     % (record.get('issue'), record['stage'], record.get('merge'), pr, record.get('head'),
                                        MERGED_WITHIN_MINUTES)}
         record['stage'] = 'refused'
@@ -852,6 +857,7 @@ def main(argv=None):
     parser.add_argument('paths', nargs='*')
     parser.add_argument('--base'); parser.add_argument('--head'); parser.add_argument('--merge'); parser.add_argument('--pr')
     parser.add_argument('--out', type=Path); parser.add_argument('--changes', type=Path)
+    parser.add_argument('--record', type=Path)
     parser.add_argument('--minutes', type=int, default=VERIFY_MINUTES)
     args = parser.parse_args(argv)
 
@@ -915,12 +921,17 @@ def main(argv=None):
         changes = json.loads(args.changes.read_text(encoding='utf-8'))
         record = new_record(int(args.pr), args.head, changes, ops.run_url)
         ops.save(record)
+        if args.out:
+            args.out.write_text(json.dumps(record), encoding='utf-8')
         print('Pending record for PR #%s: issue #%s' % (args.pr, record['issue']))
         return 0
 
     if args.command == 'settle':
         ops = GateOps()
-        record = next((r for r in ops.open_records() if r.get('pr') == int(args.pr)), None)
+        # The run that wrote the record settles from its own copy: finding the new issue again could fail, or not list it
+        # yet, and leave the merge unverified until the scheduled resume.
+        record = (json.loads(args.record.read_text(encoding='utf-8')) if args.record
+                  else next((r for r in ops.open_records() if r.get('pr') == int(args.pr)), None))
         if record is None:
             print('No pending record for PR #%s.' % args.pr)
             return 1

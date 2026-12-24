@@ -185,12 +185,14 @@ jobs:
             exit 1
           fi
           # The durable pending record comes first: from here on a stopped run is finished by the resume job.
-          python -B review_gate.py record --pr "$PR" --head "$HEAD" --changes gate-now.json
-          GH_TOKEN="$WRITER" gh pr merge "$PR" --admin --merge --match-head-commit "$HEAD"
+          python -B review_gate.py record --pr "$PR" --head "$HEAD" --changes gate-now.json --out pending.json
+          # settle runs even when this command fails: it can time out after GitHub has merged. settle asks GitHub, and
+          # the step still fails when nothing was merged.
+          GH_TOKEN="$WRITER" gh pr merge "$PR" --admin --merge --match-head-commit "$HEAD" || echo "gh pr merge failed; settle asks GitHub whether it merged."
           # Publish and verify every rank that was live before the merge (gate-now.json expected_ranks); otherwise
           # revert on the newest main, publish again and confirm the revert is live. Each stage is saved to the record,
           # and a merge that is neither verified nor confirmed reverted opens an issue for the owner.
-          python -B review_gate.py settle --pr "$PR"
+          python -B review_gate.py settle --pr "$PR" --record pending.json
 
   resume:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -222,6 +224,8 @@ jobs:
         with:
           app-id: ${{ vars.AUTOMATION_APP_ID }}
           private-key: ${{ secrets.AUTOMATION_APP_KEY }}
+      # The App token lasts one hour and a record can take that long, so with two records the second one's revert may be
+      # refused. It then raises an alarm, and the next resume retries it with a new token.
       - name: Finish the pending merges
         if: steps.pending.outputs.count != '0'
         env:

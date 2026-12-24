@@ -151,10 +151,12 @@ class Settle(unittest.TestCase):
         self.assertEqual(gate.settle(ops.open_records()[0], ops), 'revert-confirmed')
         self.assertNotIn(('revert', 'merge111'), ops.calls[ops.calls.index(('save', 'reverted')) + 1:])   # no second revert
 
-    def test_a_pr_the_gate_did_not_merge_is_closed_untouched(self):
+    def test_a_pr_the_gate_did_not_merge_is_left_untouched(self):
+        # Not merged at all is closed quietly. Merged some other way is left alone too, but the owner is told.
         for merged in (None, dict(MERGED, head='other'), dict(MERGED, at=at(90)), dict(MERGED, sha=None)):
             ops = FakeOps(merged=merged)
-            self.assertEqual(gate.settle(record(), ops), 'not-merged')
+            self.assertEqual(gate.settle(record(), ops), 'refused' if merged else 'not-merged')
+            self.assertEqual(len(ops.alarms()), 1 if merged else 0)
             self.assertFalse([c for c in ops.calls if c == 'dispatch' or c[0] in ('verify', 'revert')])
 
 
@@ -524,6 +526,38 @@ class UnreadableAnswers(unittest.TestCase):
             self.assertEqual(ops.save(record(issue=50))['issue'], 50)
             with self.assertRaises(RuntimeError):   # but nothing may merge without a record
                 ops.save(record())
+
+    def test_a_late_merged_answer_is_waited_for(self):
+        ops = gate.GateOps()
+        answer = lambda **d: subprocess.CompletedProcess([], 0, json.dumps(d), '')
+        yes = dict(merged=True, merge_commit_sha='m', head={'sha': 'h'}, merged_at=at(1))
+        with unittest.mock.patch.object(gate.time, 'sleep'):
+            for first in (answer(merged=False), answer(**dict(yes, merge_commit_sha=None)), subprocess.CompletedProcess([], 1, '', '502')):
+                with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=[first, first, answer(**yes)]):
+                    self.assertEqual(ops.merged(7)['sha'], 'm')
+            with unittest.mock.patch.object(gate.subprocess, 'run', return_value=answer(merged=False)) as asked:
+                self.assertIsNone(ops.merged(7)); self.assertEqual(asked.call_count, gate.MERGE_ANSWERS)
+
+    def test_a_merge_that_is_not_the_recorded_one_is_never_closed_silently(self):
+        for merged in (dict(MERGED, head='other'), dict(MERGED, at=at(300)), dict(MERGED, sha=None)):
+            ops = FakeOps(merged=merged)
+            self.assertEqual(gate.settle(record(), ops), 'refused')
+            self.assertEqual(ops.alarms(), ['Review gate: refused a pending record for PR #7'])
+            ops = FakeOps(merged=merged); ops.alarm_ok = False
+            gate.settle(record(), ops); self.assertEqual(ops.closed, [])
+
+    def test_the_run_that_wrote_the_record_settles_without_finding_it_again(self):
+        with tempfile.TemporaryDirectory() as temp:
+            changes, out = Path(temp, 'changes.json'), Path(temp, 'pending.json')
+            changes.write_text(json.dumps({'expected_ranks': ['gold'], 'expected_tiers': {}}))
+            made = subprocess.CompletedProcess([], 0, json.dumps({'number': 50, 'created_at': at(0)}), '')
+            with unittest.mock.patch.object(gate.subprocess, 'run', return_value=made):
+                self.assertEqual(gate.main(['record', '--pr', '7', '--head', 'head999', '--changes', str(changes), '--out', str(out)]), 0)
+            ops = FakeOps(merged=MERGED, verify_results=[[]])
+            ops.open_records = lambda: self.fail('looked for the record again')
+            with unittest.mock.patch.object(gate, 'GateOps', return_value=ops):
+                self.assertEqual(gate.main(['settle', '--pr', '7', '--record', str(out)]), 0)
+            self.assertEqual(ops.closed, [50])
 
     def test_a_brief_github_error_does_not_hide_the_merge(self):
         ops = gate.GateOps()

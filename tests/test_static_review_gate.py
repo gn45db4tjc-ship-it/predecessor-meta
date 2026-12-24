@@ -327,10 +327,11 @@ class MergeStepOutcomes(unittest.TestCase):
         code, calls = self.run_step('record-fails', 'settle-verifies')
         self.assertEqual(code, 1); self.assertNotIn('pr merge', calls); self.assertNotIn('settle', calls)
 
-    def test_a_failed_merge_is_not_settled(self):
-        # The record stays at stage "merging"; the scheduled resume closes it as not merged.
-        code, calls = self.run_step('merge-fails', 'settle-verifies')
-        self.assertEqual(code, 1); self.assertNotIn('settle', calls)
+    def test_a_failed_merge_command_is_still_settled(self):
+        # gh can time out after GitHub merged (pre-review of the combined PR). settle asks GitHub, and its answer decides.
+        for scene, expected in ((('merge-fails', 'settle-verifies'), 0), (('merge-fails',), 1)):
+            code, calls = self.run_step(*scene)
+            self.assertEqual(code, expected); self.assertIn('review_gate.py settle --pr 7 --record pending.json', calls)
 
 
 class ManifestRefresh(unittest.TestCase):
