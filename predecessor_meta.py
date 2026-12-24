@@ -5807,19 +5807,21 @@ def validate_guidance_packet(packet,bundle):
         # the roster no longer records that kit (a source supplied her), so the additions file's own entry still names
         # the official source (24 Dec 2026, after Statz added Faith on 23 Dec).
         def official_kit_source(slug,source):
-            # Either kit, the roster's or the additions file's, holds only on this packet's or build pass's patch and, with a
-            # bundle, only while its fingerprint matches the bundle's verified article of that patch (24 Dec 2026, Muse and
-            # Codex reviews of PR 281).
+            # Either kit, the roster's or the additions file's, holds only on this packet's or build pass's patch and only while
+            # its fingerprint is the one official-additions.json recorded when the kit was copied from that patch's article
+            # (24 Dec 2026, Muse and Codex reviews of PR 281). The record is in the repository, not the bundle, so a failed or
+            # changed official check never invalidates the packet; whether the article is current is the engine's
+            # reviewReady/buildPatchReady question, not the validator's.
             patches={packet['patch'],(packet['guidance'].get('build_patch_review') or {}).get('patch')}-{None}
-            articles={a.get('version'):a.get('fingerprint') for a in ((bundle or {}).get('official') or {}).get('articles') or [] if isinstance(a,dict)}
+            recorded={(s,e.get('patch')):e.get('fingerprint') for e in patch_support.load_additions().get('additions',[]) if isinstance(e,dict) for s in (e.get('heroes') or {})}
             def verified(kit,patch):
-                return isinstance(kit,dict) and bool(kit.get('source')) and patch in patches and (not bundle or (bool(kit.get('fingerprint')) and articles.get(patch)==kit.get('fingerprint')))
+                return isinstance(kit,dict) and bool(kit.get('source')) and patch in patches and bool(kit.get('fingerprint')) and recorded.get((slug,patch))==kit.get('fingerprint')
             kit=((bundle.get('heroes',{}).get(slug) or {}).get('official_kit') or {}) if bundle else {}
             if kit.get('source'):
                 if not verified(kit,kit.get('patch')):return False
             else:
-                kit=next((dict(h.get('official_kit') or {},fingerprint=e.get('fingerprint')) for e in patch_support.load_additions().get('additions',[]) for s,h in e.get('heroes',{}).items()
-                          if s==slug and verified(dict(h.get('official_kit') or {},fingerprint=e.get('fingerprint')),e.get('patch'))),{})
+                kit=next((k for e in patch_support.load_additions().get('additions',[]) for s,h in (e.get('heroes') or {}).items()
+                          for k in [dict(h.get('official_kit') or {},fingerprint=e.get('fingerprint'))] if s==slug and verified(k,e.get('patch'))),{})
             return bool(kit.get('source')) and source==kit['source'] and source.startswith(OFFICIAL_ORIGIN+'/en-US/news/patch-notes/')
         def ability_texts(slug,texts):
             return isinstance(texts,dict) and bool(texts) and all(k in ('LMB','RMB','Q','E','R','Passive') and isinstance(t,str) and t.strip() for k,t in texts.items()) and (not bundle or slug in bundle.get('heroes',{}))

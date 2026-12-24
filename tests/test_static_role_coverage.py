@@ -107,15 +107,25 @@ class NewlyOfferedPlanTests(unittest.TestCase):
                 self.assertNotIn('previous_review',r)
 
     def test_preconditions_match_the_23_dec_gold_source_text(self):
+        # Muse review of 0a4f7ed: perks and the supplement's plans are checked too. An augment no source lists yet (absent
+        # from the fixture) is skipped, as the engine skips a precondition whose source field is missing.
         import gzip
         src=json.loads(gzip.decompress((Path(__file__).parent/'fixtures'/'gold-source-text-2026-12-23.json.gz').read_bytes()))
         self.assertEqual(src['patch'],'1.19')
-        for key,r in self.plans.items():
+        supplement=json.loads((p.base.TOOL_DIR/'patch-1.17.json').read_text(encoding='utf8'))['plans']
+        build_patch=self.packet['guidance']['build_patch_review']['patch']
+        plans=list(self.plans.items())+[((r['slug'],r['role'],'supplement'),r) for r in supplement if r.get('patch')==build_patch]
+        self.assertEqual(len(plans),len(self.plans)+2)
+        checked=0
+        for key,r in plans:
             pre=r['source_preconditions']
             with self.subTest(plan=key):
                 for k,text in pre['abilities'].items():self.assertEqual(text,src['abilities'][r['slug']][k],(key,k))
                 for name,fields in pre['items'].items():
                     for field,value in fields.items():self.assertEqual(value,src['items'][name][field],(key,name,field))
+                for name,text in pre.get('perks',{}).items():
+                    if name in src['perks']:self.assertEqual(text,src['perks'][name],(key,name));checked+=1
+        self.assertGreater(checked,400)
 
     def test_faith_midlane_levels_binding_verse_first(self):
         r=self.plans['faith','midlane']

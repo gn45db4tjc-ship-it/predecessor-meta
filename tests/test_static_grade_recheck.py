@@ -82,7 +82,7 @@ class GradeRecheckValidationTests(unittest.TestCase):
         entry = next(e for e in m.patch_support.load_additions()['additions'] if 'faith' in e['heroes'])
         heroes['faith']['official_kit'] = {'source': self.packet['guidance']['strategic_review']['heroes']['faith']['source'],
                                            'patch': entry['patch'], 'fingerprint': entry['fingerprint']}
-        m.validate_guidance_packet(self.packet, {'heroes': heroes, 'official': {'articles': [{'version': entry['patch'], 'fingerprint': entry['fingerprint']}]}})
+        m.validate_guidance_packet(self.packet, {'heroes': heroes})
 
     def faith_bundle(self):
         slugs = {e['slug'] for e in self.entries} | {p['slug'] for p in self.packet['guidance']['builds']}
@@ -104,22 +104,39 @@ class GradeRecheckValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
                 m.validate_guidance_packet(self.packet, None)
 
-    def test_official_kit_fallback_needs_the_entry_patch_and_its_verified_article(self):
+    def test_official_kit_fallback_needs_the_entry_patch_and_its_recorded_fingerprint(self):
         # Muse review of PR 281: the additions-file fallback holds only for an entry of the packet's or build pass's patch
-        # whose fingerprint matches the bundle's verified article.
-        stale = self.faith_bundle(); stale['official']['articles'][0]['fingerprint'] = '0' * 64
-        with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
-            m.validate_guidance_packet(self.packet, stale)
+        # that records the article fingerprint it was copied from.
         additions = copy.deepcopy(m.patch_support.load_additions())
         for e in additions['additions']: e['patch'] = '1.17'
         with patch.object(m.patch_support, 'load_additions', return_value=additions):
             for bundle in (None, self.faith_bundle()):
                 with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
                     m.validate_guidance_packet(self.packet, bundle)
+        additions = copy.deepcopy(m.patch_support.load_additions())
+        for e in additions['additions']: e['fingerprint'] = None
+        with patch.object(m.patch_support, 'load_additions', return_value=additions):
+            with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
+                m.validate_guidance_packet(self.packet, self.faith_bundle())
+
+    def test_failed_or_changed_official_check_never_invalidates_the_packet(self):
+        # Codex VERIFY-5 on PR 281: the 0a4f7ed check read the bundle's official articles, so a collection whose official
+        # check failed, or whose 1.19 article fingerprint changed, raised on Faith's counterplay and failed the rank, which
+        # main accepted. The fingerprint is now checked against the repository's additions record; whether the article
+        # is current stays with the engine's readiness checks.
+        for official in ({'status': 'failed', 'articles': []}, {'status': 'failed'}, {},
+                         {'status': 'verified', 'articles': [{'version': '1.19', 'status': 'live', 'fingerprint': 'f' * 64}]},
+                         {'articles': [{'version': '1.19', 'status': 'release date unverified', 'fingerprint': 'e' * 64}]}):
+            bundle = self.faith_bundle(); bundle['official'] = official
+            with self.subTest(official=official):
+                m.validate_guidance_packet(self.packet, bundle)
+                entry = next(e for e in m.patch_support.load_additions()['additions'] if 'faith' in e['heroes'])
+                bundle['heroes']['faith']['official_kit'] = dict(entry['heroes']['faith']['official_kit'], patch=entry['patch'], fingerprint=entry['fingerprint'])
+                m.validate_guidance_packet(self.packet, bundle)
 
     def test_roster_official_kit_needs_its_patch_and_verified_fingerprint(self):
         # Codex VERIFY-4 on PR 281: a kit the bundle's roster records (the 21 Dec form, before Statz listed Faith) gets the
-        # same patch and fingerprint check as the additions-file fallback.
+        # same patch and recorded-fingerprint check as the additions-file fallback.
         entry = next(e for e in m.patch_support.load_additions()['additions'] if 'faith' in e['heroes'])
         kit = dict(entry['heroes']['faith']['official_kit'], patch=entry['patch'], fingerprint=entry['fingerprint'])
         good = self.faith_bundle(); good['heroes']['faith']['official_kit'] = kit
