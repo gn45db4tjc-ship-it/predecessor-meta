@@ -5803,9 +5803,12 @@ def validate_guidance_packet(packet,bundle):
         if not isinstance(strategy,dict) or set(strategy)!={'patch','reviewed_at','method','heroes','counter_picks','build_adaptations'} or strategy['patch']!=packet['patch'] or any(not isinstance(strategy[k],str) or not strategy[k].strip() for k in ('reviewed_at','method')):raise ValueError('Invalid strategic review')
         plans={(r['slug'],r['role']):r for r in packet['guidance'].get('builds',[])}
         # A hero known only from the official notes (official-additions.json, Faith in 1.19) has no Pred.gg page, so her
-        # counterplay may cite the official kit source that the roster recorded for her (21 Dec 2026).
+        # counterplay may cite the official kit source that the roster recorded for her (21 Dec 2026). Once Statz lists her
+        # the roster no longer records that kit (a source supplied her), so the additions file's own entry still names
+        # the official source (24 Dec 2026, after Statz added Faith on 23 Dec).
         def official_kit_source(slug,source):
-            kit=((bundle.get('heroes',{}).get(slug) or {}).get('official_kit') or {}) if bundle else next((h.get('official_kit') or {} for e in patch_support.load_additions().get('additions',[]) for s,h in e.get('heroes',{}).items() if s==slug),{})
+            kit=((bundle.get('heroes',{}).get(slug) or {}).get('official_kit') or {}) if bundle else {}
+            if not kit.get('source'):kit=next((h.get('official_kit') or {} for e in patch_support.load_additions().get('additions',[]) for s,h in e.get('heroes',{}).items() if s==slug),{})
             return bool(kit.get('source')) and source==kit['source'] and source.startswith(OFFICIAL_ORIGIN+'/en-US/news/patch-notes/')
         def ability_texts(slug,texts):
             return isinstance(texts,dict) and bool(texts) and all(k in ('LMB','RMB','Q','E','R','Passive') and isinstance(t,str) and t.strip() for k,t in texts.items()) and (not bundle or slug in bundle.get('heroes',{}))

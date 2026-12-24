@@ -81,6 +81,24 @@ class GradeRecheckValidationTests(unittest.TestCase):
         heroes['faith']['official_kit'] = {'source': self.packet['guidance']['strategic_review']['heroes']['faith']['source']}
         m.validate_guidance_packet(self.packet, {'heroes': heroes})
 
+    def faith_bundle(self):
+        slugs = {e['slug'] for e in self.entries} | {p['slug'] for p in self.packet['guidance']['builds']}
+        return {'heroes': {s: {'abilities': [{'key': k} for k in ('LMB', 'RMB', 'Q', 'E', 'R', 'Passive')]} for s in slugs if s != 'valmont'}}
+
+    def test_official_kit_counterplay_holds_once_a_source_lists_the_hero(self):
+        # 24 Dec 2026: Statz listed Faith on 23 Dec, so the roster no longer records her official kit; the additions
+        # file still names the official source her counterplay cites.
+        m.validate_guidance_packet(self.packet, self.faith_bundle())
+
+    def test_official_kit_counterplay_must_cite_that_exact_official_source(self):
+        faith = self.packet['guidance']['strategic_review']['heroes']['faith']
+        for source in (faith['source'].replace('1.19', '1.18'), 'https://statz.gg/predecessor/heroes/faith/build/support/gold'):
+            faith['source'] = source
+            with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
+                m.validate_guidance_packet(self.packet, self.faith_bundle())
+            with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
+                m.validate_guidance_packet(self.packet, None)
+
     def test_recheck_must_be_a_date(self):
         self.rejects(self.moved, lambda e: e.update(rechecked_at=20260927), 'recheck')
 

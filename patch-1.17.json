@@ -479,7 +479,7 @@
         "items": {
           "Azure Core": {
             "stats": {
-              "Ability haste": "10.0",
+              "Ability haste": "15.0",
               "Magical power": "70.0",
               "Mana": "450.0"
             },
@@ -496,14 +496,14 @@
                 "condition": "On Killing any Unit:",
                 "cooldown": null,
                 "name": "Font",
-                "text": "• Gain 5 Max Mana.\n• Camp Leaders grant 15.\n• Stacks up to 400.\n• At 400, gain (+3.5% mana) Magical Power."
+                "text": "• Gain 4 Max Mana.\n• Camp Leaders grant 15.\n• Stacks up to 400.\n• At 400, gain (+3% mana) Magical Power."
               }
             ],
             "completed_item": true
           },
           "Megacosm": {
             "stats": {
-              "Ability haste": "10.0",
+              "Ability haste": "15.0",
               "Health": "250.0",
               "Magical power": "65.0"
             },
@@ -908,7 +908,7 @@
         "items": {
           "Azure Core": {
             "stats": {
-              "Ability haste": "10.0",
+              "Ability haste": "15.0",
               "Magical power": "70.0",
               "Mana": "450.0"
             },
@@ -925,14 +925,14 @@
                 "condition": "On Killing any Unit:",
                 "cooldown": null,
                 "name": "Font",
-                "text": "• Gain 5 Max Mana.\n• Camp Leaders grant 15.\n• Stacks up to 400.\n• At 400, gain (+3.5% mana) Magical Power."
+                "text": "• Gain 4 Max Mana.\n• Camp Leaders grant 15.\n• Stacks up to 400.\n• At 400, gain (+3% mana) Magical Power."
               }
             ],
             "completed_item": true
           },
           "Megacosm": {
             "stats": {
-              "Ability haste": "10.0",
+              "Ability haste": "15.0",
               "Health": "250.0",
               "Magical power": "65.0"
             },
