@@ -126,6 +126,7 @@ def import_feed(feed, state_folder):
         return reject_receipt(state_folder,'Local collector receipt is missing or invalid')
     try:
         receipt=json.loads(receipt_path.read_text(encoding='utf8'))
+        json.dumps(receipt,ensure_ascii=False).encode('utf8')   # half a character pair cannot be saved in the state
     except (OSError,ValueError,RecursionError) as error:
         return reject_receipt(state_folder,'Local collector receipt is not readable JSON: '+str(error)[:200])
     problem=receipt_problem(receipt)

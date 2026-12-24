@@ -676,6 +676,7 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
 
     try:
         manifest = json.loads(fetch(site_url + 'manifest.json'))
+        json.dumps(manifest, ensure_ascii=False).encode('utf8')   # half a character pair cannot be saved in the state
         cohorts = manifest['cohorts']
         if not isinstance(cohorts, dict):
             raise ValueError('cohorts missing')

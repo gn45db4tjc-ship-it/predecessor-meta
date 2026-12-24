@@ -150,6 +150,14 @@ class LiveManifest(unittest.TestCase):
             self.assertEqual(unknown, {'stats-age', 'pred-age', 'attempt-failed', 'attempt-pred-only'})
         self.assertEqual(watchdog.unknown_ids(manifest(), QUEUE, {}, NOW), set())
 
+    def test_two_newest_packets_with_one_time_are_both_judged(self):
+        # Poller verify of PR #241 at 8678a76: the first of two with the same time decided alone.
+        due, fine = {'id': 'due', 'review_due': True, 'generated_at': iso(30)}, {'id': 'fine', 'review_due': False, 'generated_at': iso(30)}
+        for packets in ([due, fine], [fine, due]):
+            self.assertEqual(ids(watchdog.check(manifest(), {'packets': packets}, NOW)), ['queue-overdue'])
+        for packets in ([dict(due, review_due=None), fine], [fine, dict(due, review_due=None)]):
+            self.assertEqual(watchdog.unknown_ids(manifest(), {'packets': packets}, {}, NOW), {'queue-overdue'})
+
     def test_a_queue_entry_dated_later_than_now_is_not_a_fresh_queue(self):
         for index in ({'rechecks': [{'id': 'x', 'first_queued_at': FUTURE}]}, {'packets': [{'id': 'x', 'review_due': True, 'generated_at': FUTURE}]},
                       {'packets': [{'id': 'x', 'review_due': 'yes', 'generated_at': iso(30)}]}, {'packets': [{'id': 'x', 'generated_at': iso(30)}]}):
@@ -330,6 +338,14 @@ class FutureTimes(unittest.TestCase):
         self.receipt(last_full_attempt_at=FUTURE)
         self.assertIsNone(sp.load_state(self.dir).get('last_full_attempt_at'))
 
+    def test_text_that_cannot_be_saved_is_rejected(self):
+        # Poller verify of PR #241 at 8678a76: half a surrogate pair stopped the import when the state was written.
+        result = self.receipt(attempts={'gold': {'status': 'failed', 'at': None, 'errors': [{'source': 'x', 'detail': '\ud800'}]}})
+        self.assertEqual(result['status'], 'rejected')
+        live = {'cohorts': {'gold': {'status': 'unavailable'}}, 'published_at': '\ud800'}
+        sp.write_json(self.dir / 'publication.json', {'schema': 1, 'attempts': {}, 'live_recovery': {'pending': {'*': None}}})
+        self.assertIn('Live manifest unavailable', sp.restore_from_live(self.dir, SITE, fetch=lambda u: json.dumps(live).encode())['error'])
+
     def test_a_deeply_nested_receipt_is_rejected(self):
         (self.feed / 'collector.json').write_text('[' * 200000, encoding='utf8')
         self.assertEqual(feed.import_feed(self.feed, self.dir)['status'], 'rejected')
@@ -374,6 +390,17 @@ class PredAccess(unittest.TestCase):
                 page = '<script type="application/json" data-sveltekit-fetched>' + json.dumps(outer) + '</script>'
                 with self.subTest(value=name), self.assertRaises(ValueError):
                     base.pred_payloads(page)
+
+
+    def test_a_deeply_nested_answer_is_a_named_failure(self):
+        # Poller verify of PR #241 at 8678a76.
+        deep = '[' * 200000
+        for call in (lambda: pred_api.client_credentials_token('i', 's', post=lambda *a: (200, deep)),
+                     lambda: pred_api.graphql('q', post=lambda *a: (200, deep)),
+                     lambda: base.pred_payloads('<script type="application/json" data-sveltekit-fetched>' + deep + '</script>'),
+                     lambda: base.pred_payloads('<script type="application/json" data-sveltekit-fetched>' + json.dumps({'status': 200, 'body': deep}) + '</script>')):
+            with self.assertRaises(ValueError):
+                call()
 
 
 class OmedaItems(unittest.TestCase):

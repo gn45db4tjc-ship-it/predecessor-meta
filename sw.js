@@ -28,8 +28,15 @@ self.addEventListener('install', event => {
     const response = await fetch(new Request(root, {cache: 'no-store'}));
     const text = response.ok ? await response.text() : '';
     if (!response.ok || !appDocument(text, response)) throw new Error('Install stopped: the page is not the app document.');
+    // Every file is read and checked before any is saved: an icon or font answered with an HTML page is not that file.
+    const files = await Promise.all(SHELL.filter(entry => entry !== './').map(async entry => {
+      const url = new URL(entry, ROOT).href, asset = await fetch(new Request(url, {cache: 'no-store'}));
+      if (!asset.ok || htmlAnswer(asset)) throw new Error('Install stopped: ' + entry + ' was not served.');
+      // The body is read here: unread answers hold the browser's few connections and the install would never finish.
+      return [url, new Response(await asset.arrayBuffer(), {status: asset.status, statusText: asset.statusText, headers: asset.headers})];
+    }));
     await cache.put(root, new Response(text, {status: response.status, statusText: response.statusText, headers: response.headers}));
-    await cache.addAll(SHELL.filter(entry => entry !== './'));
+    for (const [url, asset] of files) await cache.put(url, asset);
   }));
   self.skipWaiting();
 });
@@ -147,12 +154,13 @@ function localRequest(request) {
 // carries the published app's version marker. A maintenance or error page served with HTTP 200 is shown, never saved
 // over the last good shell, so a later offline launch still opens the app with its verified data.
 const APP_MARKER = /<meta name="predecessor-app-version" content="[^"]+">/;
+const htmlAnswer = response => /text\/html/i.test(response.headers.get('Content-Type') || '');
 function appDocument(text, response) {
   return /text\/html/i.test(response.headers.get('Content-Type') || 'text/html') && APP_MARKER.test(text);
 }
 
 function rememberShell(request, response, keep = null, document = false) {
-  if (response.ok) {
+  if (response.ok && (document || !htmlAnswer(response))) {   // no file outside the page itself is HTML
     const copy = response.clone();
     const save = (document
       ? copy.text().then(text => appDocument(text, copy)

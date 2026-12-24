@@ -2470,7 +2470,7 @@ def release_year(day, month, year, anchor, weekday=None):
             # Muse review of PR #241: a written year skipped the weekday check. A written weekday that does not fall
             # on that date means the text is wrong somewhere, so the date is withheld rather than trusted.
             date = dt.datetime.strptime('%s %s %s' % (day, month, year), '%d %B %Y').date()
-            if weekday and date.strftime('%A').lower() != weekday.lower(): return None
+            if weekday and date.strftime('%a').lower() != weekday[:3].lower(): return None
             return date.isoformat()
         options = []
         for y in (anchor.year - 1, anchor.year, anchor.year + 1):
@@ -2478,7 +2478,7 @@ def release_year(day, month, year, anchor, weekday=None):
             except ValueError: pass
     except ValueError:
         return None
-    if weekday: options = [d for d in options if d.strftime('%A').lower() == weekday.lower()]
+    if weekday: options = [d for d in options if d.strftime('%a').lower() == weekday[:3].lower()]
     options = sorted(options, key=lambda d: abs((d - anchor).days))
     if not options or abs((options[0] - anchor).days) > 183: return None
     if len(options) > 1 and abs((options[1] - anchor).days) - abs((options[0] - anchor).days) < 60: return None
@@ -2506,7 +2506,9 @@ def official_parse(html, url):
         # Codex verify of PR #241 (VERIFY-4 a): "Friday the 3rd November 2026" let the lazy gap swallow the weekday,
         # so it was never checked. Any weekday written between the trigger word and the date is the date's weekday.
         names = re.findall(r'\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b', text[match.start():match.start(day)], re.I)
-        return names[-1] if names else None
+        # A short form ("Mon 3 November", "Tues. 4 November") counts only right before the date: "Sun" and "Sat" are words.
+        short = re.search(r'\b(Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|Sun)\b\.?,?\s+(?:the\s+)?$', text[match.start():min(match.start(2), match.start(3))], re.I)
+        return short.group(1) if short else names[-1] if names else None
     # A year may follow a comma ("3rd November, 2027"); it was dropped, and the article's year taken instead.
     # "the 3rd of December" is the same date (VERIFY-7 a: it was read as no date at all).
     match = re.search(r'(?:launch(?:es|ing)?|releases?|available|live)[^\n]{0,70}?' + weekday + r'\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\s+(20\d\d))?', text, re.I)
@@ -3302,14 +3304,16 @@ def pred_payloads(html):
     for attrs,raw in re.findall(r'<script([^>]*)>(.*?)</script>',html,re.S):
         if 'data-sveltekit-fetched' not in attrs: continue
         if not re.search(r'type=["\']application/json["\']',attrs): continue
-        outer=json.loads(raw)
+        try: outer=json.loads(raw)
+        except RecursionError: raise ValueError('Pred.gg embedded response is nested too deeply') from None
         if not isinstance(outer,dict): raise ValueError('Pred.gg embedded response is not an object')
         # Both errors reach the public bundle, so neither repeats the server's text: only a numeric status, and the fixed
         # wording for a query error (Codex verify of PR #241, VERIFY-7 e).
         status=outer.get('status')
         if status!=200: raise ValueError('Pred.gg embedded response returned '+(str(status) if type(status) is int else 'no usable status'))
         if not isinstance(outer.get('body'),str): raise ValueError('Pred.gg embedded response has no body text')
-        data=json.loads(outer['body'])
+        try: data=json.loads(outer['body'])
+        except RecursionError: raise ValueError('Pred.gg embedded response is nested too deeply') from None
         if not isinstance(data,dict): raise ValueError('Pred.gg embedded response body is not an object')
         if data.get('errors'): raise ValueError('Pred.gg embedded query reported an error')
         if isinstance(data.get('data'),dict): result.append(data['data'])

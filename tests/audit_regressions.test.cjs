@@ -74,7 +74,8 @@ function worker(source, storage, network) {
   // app document before saving it, PRED-M11 F15); every other request goes to the test's network.
   let installing = false;
   const APP_PAGE = '<!doctype html><meta name="predecessor-app-version" content="test"><title>Predecessor Meta</title>';
-  const fetchFor = request => installing && urlOf(request) === SITE ? Promise.resolve(new Response(APP_PAGE, {status: 200, headers: {'Content-Type': 'text/html'}})) : network(request);
+  const fetchFor = request => !installing ? network(request) : Promise.resolve(urlOf(request) === SITE
+    ? new Response(APP_PAGE, {status: 200, headers: {'Content-Type': 'text/html'}}) : new Response('shell', {status: 200, headers: {'Content-Type': 'image/png'}}));
   vm.runInNewContext(source, {self, caches: storage, fetch: fetchFor, crypto: crypto.webcrypto, TextDecoder, URL, Request, Response, Headers, console: {warn() {}, log() {}}});
   const lifecycle = async type => { let pending = Promise.resolve(); listeners[type]?.({waitUntil: p => { pending = p; }}); await pending; };
   return {install: async () => { installing = true; try { await lifecycle('install'); } finally { installing = false; } }, activate: () => lifecycle('activate'),

@@ -450,8 +450,8 @@ def check(manifest, review_index, now, release=None):
     # The queue's current state is its newest packet: older packets stay listed as history, superseded by later ones.
     packets = sorted((p for p in review_index.get('packets') or [] if utc(p.get('generated_at'))),
                      key=lambda p: utc(p['generated_at']))
-    overdue = [p for p in packets[-1:]
-               if p.get('review_due') and hours_since(p['generated_at'], now) > LIMITS['queue_overdue_hours']]
+    overdue = [p for p in packets if utc(p['generated_at']) == utc(packets[-1]['generated_at'])   # two may share the newest time
+               and p.get('review_due') and hours_since(p['generated_at'], now) > LIMITS['queue_overdue_hours']]
     if overdue:
         problems.append(problem(
             'queue-overdue', 'Review packets are overdue',
@@ -488,7 +488,10 @@ def queue_readable(review_index, now=None):
     judged, stamp = (review_index['rechecks'], 'first_queued_at') if 'rechecks' in review_index else (review_index['packets'], 'generated_at')
     if not all(past(entry.get(stamp), now) is not None for entry in judged):
         return False
-    return stamp == 'first_queued_at' or not judged or isinstance(max(judged, key=lambda p: utc(p[stamp])).get('review_due'), bool)
+    if stamp == 'first_queued_at' or not judged:
+        return True
+    newest = max(utc(entry[stamp]) for entry in judged)
+    return all(isinstance(entry.get('review_due'), bool) for entry in judged if utc(entry[stamp]) == newest)
 
 
 def unknown_ids(manifest, review_index, state, now=None):

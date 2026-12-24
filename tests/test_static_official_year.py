@@ -82,6 +82,14 @@ class YearResolution(unittest.TestCase):
         self.assertEqual(parse(article('It launches in November 2026.', published=None), at(2027, 1, 1))['release_date'], None)
         self.assertEqual(parse(article('It launches on November 20, 2026.', published=None), at(2027, 1, 1))['release_date'], '2026-11-20')
 
+    def test_a_short_weekday_is_checked_like_a_full_one(self):
+        # Poller verify of PR #241 at 8678a76: 3 November 2026 is a Tuesday.
+        for day, expected in (('Tue', '2026-11-03'), ('Tues.', '2026-11-03'), ('Tue,', '2026-11-03'), ('Fri', None), ('Mon.', None), ('Thurs,', None)):
+            for sentence in ('It launches on %s 3rd November 2026.', 'It launches on %s the 3rd of November.', 'It launches on %s November 3rd, 2026.'):
+                with self.subTest(day=day, sentence=sentence):
+                    self.assertEqual(parse(article(sentence % day), at(2027, 1, 1))['release_date'], expected)
+        self.assertEqual(parse(article('It launches with the Sun skin on 3rd November 2026.'), at(2027, 1, 1))['release_date'], '2026-11-03')
+
     def test_a_weekday_or_year_written_in_another_form_is_still_checked(self):
         # Codex verify of PR #241 (VERIFY-4 a): "Friday the 3rd" skipped the weekday check, and "3rd November, 2027"
         # dropped the year after the comma and took the article's 2026. Both read as live on 3 November 2026.

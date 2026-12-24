@@ -45,6 +45,17 @@ class OwnerEmail(unittest.TestCase):
             self.assertEqual(json.loads(output.getvalue()), result)
             return result
 
+    def test_a_problem_that_could_not_be_judged_is_not_reported_cleared(self):
+        # Poller verify of PR #241 at 8678a76: a missing rank has no dates, and its old alert read as cleared.
+        first = self.run_entry(self.snapshot())
+        self.assertIn('stats-age', first['proposed_state']['active'])
+        for cohort in ({'status': 'unavailable'}, None):
+            snapshot = dict(self.snapshot(), manifest=manifest(), observer_problems=[])
+            snapshot['manifest']['cohorts'] = {k: cohort if k == 'gold' else v for k, v in snapshot['manifest']['cohorts'].items() if k != 'gold' or cohort}
+            after = self.run_entry(snapshot, first['proposed_state'])
+            self.assertIn('stats-age', after['proposed_state']['active'])
+        self.assertNotIn('stats-age', self.run_entry(dict(self.snapshot(), manifest=manifest(), observer_problems=[]), first['proposed_state'])['proposed_state']['active'])
+
     def test_stale_ranks_missing_publication_and_retries_collapse_to_one_email(self):
         snapshot, mail = self.snapshot(), FakeMail()
         first = self.run_entry(snapshot)

@@ -84,6 +84,14 @@ class PredApiUnauthorized(PredApiError):
     """Statistics were refused ("Forbidden"): no, or an insufficient, application token."""
 
 
+def read_json(raw):
+    """json.loads, with an answer nested too deeply read as malformed (ValueError) instead of a RecursionError."""
+    try:
+        return json.loads(raw)
+    except RecursionError:
+        raise ValueError('Pred.gg API: response is nested too deeply') from None
+
+
 def token_from_environment(environ=None):
     """The application token, from a GitHub Actions secret or the Windows collector's private state. Never logged."""
     value = (environ if environ is not None else os.environ).get(TOKEN_ENV, '').strip()
@@ -114,7 +122,7 @@ def client_credentials_token(client_id, client_secret, *, post=None):
     except urllib.error.HTTPError as error:
         status, raw = error.code, error.read() or b'{}'
     try:
-        payload = json.loads(raw)
+        payload = read_json(raw)
     except ValueError:
         payload = {}
     if status != 200:
@@ -162,7 +170,7 @@ def graphql(query, variables=None, *, token=None, post=None):
         raise PredApiUnauthorized('Pred.gg API refused the access token (HTTP ' + str(status) + ')', status=status)
     if status != 200:
         raise PredApiError('Pred.gg API returned HTTP ' + str(status), status=status)
-    payload = json.loads(raw)
+    payload = read_json(raw)
     if not isinstance(payload, dict):
         raise PredApiError('Pred.gg API: response is not an object')
     # HTTP 200 is not success: GraphQL reports refusals in the body. Any "Forbidden" is a denial, even beside other
