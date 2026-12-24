@@ -4994,7 +4994,7 @@ def previous_omeda_items(bracket):
             kept = saved.get(entry.get('slug')) if isinstance(entry.get('slug'), str) else None
             if isinstance(kept, dict) and kept.get('source') == 'omeda.city/items.json':
                 row['effects'] = [{'name': e.get('name'), 'active': e.get('active'), 'cooldown': e.get('cooldown'), 'condition': e.get('condition'),
-                                   'menu_description': e.get('text')} for e in kept.get('effects') or [] if isinstance(e, dict)]
+                                   'menu_description': e.get('text')} for e in (kept['effects'] if isinstance(kept.get('effects'), list) else []) if isinstance(e, dict)]
             if omeda_item_id_ok(row['id']) and isinstance(row['slug'], str) and row['slug'] and isinstance(row['display_name'], str) and row['display_name']:
                 rows.append(row); ids.add(item_id)
         if not rows:

@@ -299,6 +299,14 @@ class FutureTimes(unittest.TestCase):
         self.assertEqual(sp.collection_reason(state, {}, base.now_utc()), 'Daily update')
         self.assertEqual(sp.collection_reason({'last_full_attempt_at': FUTURE}, {}, base.now_utc()), 'Daily update')
 
+    def test_a_pending_rank_dated_later_than_now_can_still_be_restored(self):
+        # Codex review of PR #241 at 8678a76: no real bundle is as new as 2099, so a successful restore kept the hold.
+        for pending in ({'silver': FUTURE}, {'gold': None, 'silver': FUTURE}):
+            sp.write_json(self.dir / 'publication.json', {'schema': 1, 'attempts': {}, 'live_recovery': {'pending': pending, 'since': base.iso(base.now_utc())}})
+            self.assertEqual(sp.held_ranks(self.dir, sp.load_state(self.dir)), ['*'])
+            sp.restore_from_live(self.dir, SITE, fetch=live_site(bundles()))
+            self.assertEqual(sp.held_ranks(self.dir, sp.load_state(self.dir)), [])
+
     def test_a_hold_that_starts_later_than_now_still_ends(self):
         now = base.iso(base.now_utc())
         sp.write_json(self.dir / 'publication.json', {'schema': 1, 'attempts': {}, 'live_recovery': {'pending': {'silver': None}, 'since': FUTURE}})
@@ -390,6 +398,17 @@ class OmedaItems(unittest.TestCase):
             effects = self.collect(effects=[value, good])['effects']
             self.assertEqual(effects[-1]['text'], 'text')
         self.assertIsNone(self.collect(image=5)['image_url'])
+
+    def test_a_wrong_effect_in_a_saved_item_never_stops_the_retention(self):
+        # Codex review of PR #241 at 8678a76.
+        folder, now = Path(tempfile.mkdtemp()), base.iso(base.now_utc())
+        for name, value in VALUES.items():
+            item = changed({'name': 'A', 'source': 'omeda.city/items.json'}, ('effects',), value)
+            (folder / 'last_available_gold.json').write_text(json.dumps({
+                'schema': 3, 'bracket': {'segment': 'gold'}, 'generated_at': now, 'items': {'a-item': item},
+                'sources': {'omeda_items': {'status': 'ok', 'fetched_at': now}}, 'omeda_items': {'7': {'slug': 'a-item', 'display_name': 'A'}}}), encoding='utf-8')
+            with self.subTest(value=name), mock.patch.object(base, 'DATA_DIR', folder):
+                self.assertEqual(base.previous_omeda_items('gold')['items'][0]['effects'], [])
 
     def test_a_damaged_saved_file_is_skipped(self):
         folder = Path(tempfile.mkdtemp())

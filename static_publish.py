@@ -117,8 +117,9 @@ def state_problem(state):
         return 'live_recovery pending names no usable rank'
     # held_ranks and replaced() compare each pending rank's date: one that is not a readable time never compares.
     for rank, at in ((state.get('live_recovery') or {}).get('pending') or {}).items():
-        if at is not None and nested_problem({'at': at}, {'at': TIME}):
-            return 'live_recovery pending ' + str(rank)[:40] + ' is not a readable time'
+        # A date later than now is damaged too: no real bundle would ever be as new, so the hold could not be met.
+        if at is not None and past_time(at) is None:
+            return 'live_recovery pending ' + str(rank)[:40] + ' is not a readable past time'
     for key in STATE_TIMES:
         if state.get(key) is not None:
             try:
@@ -147,7 +148,7 @@ def repaired_recovery(state):
     raw = record.get('pending')
     pending, unsure = {}, not isinstance(raw, dict) or not raw
     for rank, at in (raw.items() if isinstance(raw, dict) else ()):
-        if isinstance(rank, str) and (rank == '*' or rank in CONFIG['brackets']) and (at is None or readable(at)):
+        if isinstance(rank, str) and (rank == '*' or rank in CONFIG['brackets']) and (at is None or past_time(at)):
             pending[rank] = at
         else:
             unsure = True
