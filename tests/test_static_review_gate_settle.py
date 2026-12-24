@@ -5,6 +5,7 @@ F2: a durable pending record, a revert built on the newest main, and confirmatio
 that stops anywhere is finished by a later resume. F7: old nightly live-check successes expire.
 """
 import datetime as dt
+import http.client
 import json
 import shutil
 import subprocess
@@ -490,6 +491,82 @@ class NightlyAge(unittest.TestCase):
 
     def test_expired_runs_make_auto_merge_wait(self):
         self.assertNotEqual(list(gate.nightly_conclusions(T0, self.runs(80, 104))[:2]), ['success', 'success'])
+
+
+class UnreadableAnswers(unittest.TestCase):
+    """A cut-off or malformed answer never stops the gate between a merge and its revert (found while combining
+    PRs #238 and #243)."""
+
+    def test_a_cut_off_or_deeply_nested_answer_is_retried_until_the_deadline(self):
+        for error in (http.client.IncompleteRead(b'x'), http.client.BadStatusLine(''), ConnectionResetError()):
+            for answers in ([error, None], [error]):
+                clock = iter(range(0, 10 ** 6, 600))
+
+                def state():
+                    answer = answers.pop(0) if len(answers) > 1 else answers[0]
+                    if answer is None:
+                        return {'gold': {'fingerprint': 'f', 'tiers': {}}}
+                    raise answer
+                expect_pass = len(answers) == 2
+                with unittest.mock.patch.object(gate, 'fingerprint', return_value='f'):
+                    problems = gate.verify_live('m', {}, ['gold'], state=state, sleep=lambda s: None, clock=lambda: next(clock))
+                self.assertEqual(not problems, expect_pass, error)
+        deep = b'[' * 200000
+        with self.assertRaises(gate.LiveManifestError):
+            gate.live_state('https://s/', fetch=lambda url: deep)
+        cohort = {'url': 'b.json', 'sha256': gate.hashlib.sha256(deep).hexdigest()}
+        self.assertIn('not JSON', gate.live_rank('https://s/', 'gold', cohort, lambda url: deep)['problem'])
+
+    def test_a_status_update_github_refuses_does_not_stop_the_revert(self):
+        ops = gate.GateOps()
+        failed = subprocess.CompletedProcess([], 1, '', 'HTTP 502')
+        with unittest.mock.patch.object(gate.subprocess, 'run', return_value=failed), unittest.mock.patch.object(gate.time, 'sleep'):
+            self.assertEqual(ops.save(record(issue=50))['issue'], 50)
+            with self.assertRaises(RuntimeError):   # but nothing may merge without a record
+                ops.save(record())
+
+    def test_a_brief_github_error_does_not_hide_the_merge(self):
+        ops = gate.GateOps()
+        good = subprocess.CompletedProcess([], 0, json.dumps({'merged': True, 'merge_commit_sha': 'm', 'head': {'sha': 'h'}, 'merged_at': at(1)}), '')
+        bad = subprocess.CompletedProcess([], 1, '', 'HTTP 502')
+        with unittest.mock.patch.object(gate.time, 'sleep'):
+            with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=[bad, bad, good]):
+                self.assertEqual(ops.merged(7), {'sha': 'm', 'head': 'h', 'at': at(1)})
+            with unittest.mock.patch.object(gate.subprocess, 'run', return_value=bad), self.assertRaises(RuntimeError):
+                ops.merged(7)
+
+
+class WrongShapedRecords(unittest.TestCase):
+    WRONG = (None, True, 5, -1, 1.5, 'x', [], [1, None], {}, {'a': [1]}, [[]])
+
+    def test_no_wrong_value_in_any_field_stops_the_resume(self):
+        for stage in ('merging', 'merged', 'reverting', 'reverted') + gate.FINISHED:
+            for field in record():
+                if field == 'pr':
+                    continue
+                for value in self.WRONG:
+                    with self.subTest(stage=stage, field=field, value=value):
+                        parsed = gate.parse_record(gate.record_body(dict(record(stage=stage, issue=50), **{field: value})))
+                        parsed['issue'], parsed['created_at'] = 50, at(0)   # as open_records() sets them
+                        ops = FakeOps(merged=MERGED, verify_results=[['x'], []], now=T0 + dt.timedelta(minutes=300))
+                        ops.records[50] = parsed
+                        self.assertNotIn('error', gate.resume(ops).values())
+
+    def test_a_record_without_a_real_pr_number_or_nested_too_deeply_is_no_record(self):
+        for value in (None, True, '7', 7.0, [7]):
+            self.assertIsNone(gate.parse_record(gate.record_body(dict(record(), pr=value))))
+        self.assertIsNone(gate.parse_record(gate.PENDING_MARK + '\n```json\n' + '[' * 200000 + '\n```\n'))
+
+    def test_a_record_dated_in_the_future_is_still_resumed(self):
+        rows = [record(updated_at=at(m)) for m in (4, 60 * 24 * 365)]
+        self.assertEqual(gate.due_records(rows, now=T0), [rows[1]])
+
+    def test_one_record_that_fails_does_not_hold_up_the_next(self):
+        ops = FakeOps(merged=MERGED, verify_results=[[]], now=T0 + dt.timedelta(minutes=300))
+        ops.records = {50: record(issue=50, pr=8), 51: record(issue=51)}
+        merged = ops.merged
+        ops.merged = lambda pr: merged(pr) if pr == 7 else (_ for _ in ()).throw(RuntimeError('HTTP 502'))
+        self.assertEqual(gate.resume(ops), {'8': 'error', '7': 'verified'})
 
 
 if __name__ == '__main__':

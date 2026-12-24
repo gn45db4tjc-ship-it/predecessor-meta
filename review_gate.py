@@ -32,6 +32,7 @@ Commands (used by .github/workflows/review-gate.yml):
 import argparse
 import datetime as dt
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -70,6 +71,10 @@ MERGED_WITHIN_MINUTES = 20   # a merge long after the record was written was not
 # Only issues the workflow's own GITHUB_TOKEN opened are records: a person with Triage access can open and label an
 # issue, but not as this account, and cannot edit its body (Codex security review of PR #243).
 RECORD_AUTHOR = 'github-actions[bot]'
+# What a download or its JSON can raise. A cut-off answer is an HTTPException, not an OSError, and an answer nested too
+# deeply is a RecursionError, not a ValueError; either would have ended the live check before its revert.
+UNREADABLE = (OSError, http.client.HTTPException)
+MALFORMED = (ValueError, RecursionError)
 # Stages after which nothing is left but closing the record (and, for some, telling the owner).
 FINISHED = ('verified', 'not-merged', 'revert-confirmed', 'abandoned', 'refused')
 
@@ -386,7 +391,7 @@ def live_rank(site, rank, cohort, fetch):
         return {'problem': '%s bundle sha256 %s does not match the manifest %s' % (rank, digest[:12], declared[:12])}
     try:
         bundle = json.loads(raw)
-    except ValueError:
+    except MALFORMED:
         return {'problem': '%s bundle is not JSON' % rank}
     if not isinstance(bundle, dict):
         return {'problem': '%s bundle is not an object' % rank}
@@ -403,7 +408,7 @@ def live_state(site=SITE, fetch=None):
     fetch = fetch or fetch_bytes
     try:
         manifest = json.loads(fetch(site + 'manifest.json'))
-    except ValueError as error:
+    except MALFORMED as error:
         raise LiveManifestError('manifest.json is not JSON: %s' % error) from error
     cohorts = manifest.get('cohorts') if isinstance(manifest, dict) else None
     if not isinstance(cohorts, dict):
@@ -451,7 +456,7 @@ def verify_live(sha, tiers, required, minutes=VERIFY_MINUTES, state=None, sleep=
     while clock() < deadline:
         try:
             problems = verified(state(), expected_fp, tiers, required)
-        except OSError as error:
+        except UNREADABLE as error:
             problems = ['live site unreadable: %s' % error]
         except ValueError as error:
             problems = ['live manifest invalid: %s' % error]
@@ -553,7 +558,12 @@ class GateOps:
         return found.stdout.strip() or None
 
     def merged(self, pr):
-        data = json.loads(self.gh('api', 'repos/%s/pulls/%s' % (self.repo, pr)).stdout)
+        for attempt in range(3):
+            done = self.gh('api', 'repos/%s/pulls/%s' % (self.repo, pr), check=attempt == 2)
+            if not done.returncode:
+                break
+            time.sleep(10)
+        data = json.loads(done.stdout)
         if not data.get('merged'):
             return None
         return {'sha': data.get('merge_commit_sha'), 'head': (data.get('head') or {}).get('sha'), 'at': data.get('merged_at')}
@@ -578,10 +588,18 @@ class GateOps:
         return False
 
     def save(self, record):
+        """Creating the record must succeed: without it nothing may merge. A later update that GitHub refuses three
+        times is only reported, because stopping there would leave a bad merge on main; a resume from the older
+        stage repeats finished steps safely."""
         record['updated_at'] = self.now().isoformat()
         body = record_body(record)
         if record.get('issue'):
-            self.gh('api', '-X', 'PATCH', 'repos/%s/issues/%s' % (self.repo, record['issue']), '-f', 'body=' + body)
+            for attempt in range(3):
+                if not self.gh('api', '-X', 'PATCH', 'repos/%s/issues/%s' % (self.repo, record['issue']), '-f', 'body=' + body,
+                               check=False).returncode:
+                    return record
+                time.sleep(10)
+            print('Issue #%s could not be updated to stage %s; continuing.' % (record['issue'], record.get('stage')), file=sys.stderr)
             return record
         self.gh('label', 'create', PENDING_LABEL, '--force', '--color', 'fbca04', check=False)
         made = json.loads(self.gh('api', 'repos/%s/issues' % self.repo, '-f', 'title=Review gate: merge of PR #%s in progress' % record['pr'],
@@ -647,9 +665,18 @@ def parse_record(body):
     match = re.search(r'```json\n(.*?)\n```', body, re.S)
     try:
         record = json.loads(match.group(1)) if match else None
-    except ValueError:
+    except MALFORMED:
         return None
-    return record if isinstance(record, dict) and isinstance(record.get('pr'), int) else None
+    if not isinstance(record, dict) or type(record.get('pr')) is not int:
+        return None
+    # Anyone with Write access can edit the body, so each field the resume uses has its own shape or its empty value.
+    texts = lambda value: [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+    record['problems'], record['alarmed'] = texts(record.get('problems')), texts(record.get('alarmed'))
+    record['attempts'] = record['attempts'] if type(record.get('attempts')) is int and record['attempts'] >= 0 else 0
+    if 'notice' in record:
+        notice = record['notice'] if isinstance(record['notice'], dict) else {}
+        record['notice'] = {k: v for k, v in notice.items() if k in ('key', 'title', 'body') and isinstance(v, str)}
+    return record
 
 
 def alarm_once(record, ops, key, title, body):
@@ -779,7 +806,8 @@ def due_records(records, now=None):
     due = []
     for record in records:
         updated = parse_time(record.get('updated_at'))
-        if updated is None or now - updated >= dt.timedelta(minutes=RESUME_AFTER_MINUTES):
+        # A time still to come was not written by a run, so it must not hide the record.
+        if updated is None or updated - now > dt.timedelta(minutes=5) or now - updated >= dt.timedelta(minutes=RESUME_AFTER_MINUTES):
             due.append(record)
     return due
 
@@ -788,26 +816,33 @@ def resume(ops, now=None):
     """Continue each stopped pending record; after RESUME_LIMIT tries it is handed to the owner and closed."""
     outcomes = {}
     for record in due_records(ops.open_records(), now or ops.now()):
-        if record.get('stage') in FINISHED:
-            # Only a close or a notice is left: retried every time, never counted toward giving up.
-            settle(record, ops)
-            outcomes[str(record['pr'])] = record['stage']
-            continue
-        record['attempts'] = int(record.get('attempts') or 0) + 1
-        if record['attempts'] > RESUME_LIMIT:
-            stage = record.get('stage')
-            record['stage'] = 'abandoned'
-            record['notice'] = {'key': 'abandoned', 'title': 'Review gate: gave up on PR #%s at stage %s' % (record['pr'], stage),
-                                'body': 'The review gate could not finish PR #%s after %d resumes (stage %s, merge %s, revert %s, '
-                                        'last problems: %s). Check main and the live site by hand.'
-                                        % (record['pr'], RESUME_LIMIT, stage, record.get('merge'), record.get('revert'),
-                                           '; '.join(record.get('problems') or []) or 'none')}
-            finish_with_notice(record, ops)
-        else:
-            ops.save(record)
-            settle(record, ops)
-        outcomes[str(record['pr'])] = record['stage']
+        try:
+            outcomes[str(record['pr'])] = resume_one(record, ops)
+        except Exception as error:   # one record that cannot be finished must not hold up the others
+            print('PR #%s could not be resumed: %r' % (record['pr'], error), file=sys.stderr)
+            outcomes[str(record['pr'])] = 'error'
     return outcomes
+
+
+def resume_one(record, ops):
+    """Continue one stopped record and return the stage it ended on."""
+    if record.get('stage') in FINISHED:
+        # Only a close or a notice is left: retried every time, never counted toward giving up.
+        return settle(record, ops)
+    record['attempts'] = int(record.get('attempts') or 0) + 1
+    if record['attempts'] > RESUME_LIMIT:
+        stage = record.get('stage')
+        record['stage'] = 'abandoned'
+        record['notice'] = {'key': 'abandoned', 'title': 'Review gate: gave up on PR #%s at stage %s' % (record['pr'], stage),
+                            'body': 'The review gate could not finish PR #%s after %d resumes (stage %s, merge %s, revert %s, '
+                                    'last problems: %s). Check main and the live site by hand.'
+                                    % (record['pr'], RESUME_LIMIT, stage, record.get('merge'), record.get('revert'),
+                                       '; '.join(record.get('problems') or []) or 'none')}
+        finish_with_notice(record, ops)
+    else:
+        ops.save(record)
+        settle(record, ops)
+    return record['stage']
 
 
 def main(argv=None):
@@ -845,7 +880,7 @@ def main(argv=None):
         # unreadable site records None, and verification then requires every rank the site publishes.
         try:
             result['expected_ranks'] = available_ranks(live_state())
-        except (OSError, ValueError) as error:
+        except UNREADABLE + MALFORMED as error:
             result['expected_ranks'] = None
             print('Live ranks before the merge are unreadable (%s); verification will require every rank.' % error, file=sys.stderr)
         if args.out:
@@ -903,7 +938,7 @@ def main(argv=None):
     if args.command == 'resume':
         outcomes = resume(GateOps())
         print(json.dumps(outcomes))
-        return 0
+        return 1 if 'error' in outcomes.values() else 0
 
     if args.command == 'update-manifest':
         path = ROOT / 'SOURCE-MANIFEST.json'
