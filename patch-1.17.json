@@ -33,11 +33,11 @@
       "roles": {
         "midlane": {
           "status": "unavailable",
-          "error": "New hero: no collected role sample. Official kit and reviewed starting advice only."
+          "error": "New hero, known in this collection only from the official notes: official kit and reviewed starting advice only, no role statistics."
         }
       },
       "role_evidence": {
-        "midlane": "Official hero gallery: Midlane. No statistical role sample."
+        "midlane": "Official hero gallery: Midlane. Known in this collection only from the official notes, so no role statistics are shown."
       },
       "abilities": [
         {
@@ -443,7 +443,7 @@
         "reviewer": "Claude, 1.19 patch-targeted build pass",
         "reason": "Official changes since the 1.18 review: Valmont (1.18.2 General; 1.19 Rupture, Blood Bound, Arterial Grip); Azure Core (1.18.2 Spirit Shield Max Mana Scaling; 1.19 Ability Haste); Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste); Caustica (1.19 Magical Power; 1.19.1 Magical Power); Soulbearer (1.18.2 Anima Shield, Anima Shield Magical Power Scaling, Anima Shield Max Mana Scaling); Phylactery (1.18.2 Phylactery). Every other listed change is a numeric adjustment (values, scalings, durations, base stats, costs) or CC buffering, which leaves the plan's item and ability interactions intact, so the plan holds. Statz Gold+ midlane (labelled patch 1.18): 48.3% over 3422 games (collected 2026-12-20).",
         "alternative": "From the 1.17 review: Magnify fourth against magic-armour stacking. Epoch is the most-played other crest.",
-        "limitation": "Patch-targeted pass from the official notes: no source this app reads publishes 1.19 kit or item text yet (Statz and the retained Pred.gg text are still 1.18.2 or earlier), so the 1.19 and 1.19.1 numbers come from the official notes and the preconditions pin the current source text. Statz still labels its sample 1.18, so no part was chosen on win rate. Item order, skill order and the other ranks were not re-reviewed. No in-game test. From the 1.18 review: Re-reviewed in the 1.18 strategy review (8 Nov 2026), after the 7 Nov build pass held it: mechanics, the official 1.18 changes and Gold+ 1.18 slot samples were checked; item order, skill order and the other ranks were not re-reviewed. Its loadout definitions now cite the six live checksum bundles (Pred.gg 170 text) instead of the official 1.17 article. About four days of 1.18 data; no in-game test.",
+        "limitation": "Patch-targeted pass from the official notes: when this pass was written (21 Dec 2026) no source this app read published 1.19 kit or item text (Statz and the retained Pred.gg text were 1.18.2 or earlier), so the 1.19 and 1.19.1 numbers come from the official notes; since the 23 Dec 2026 collection Statz publishes 1.19 text, and the preconditions are pinned to it. Statz labelled its sample 1.18 then, so no part was chosen on win rate. Item order, skill order and the other ranks were not re-reviewed. No in-game test. From the 1.18 review: Re-reviewed in the 1.18 strategy review (8 Nov 2026), after the 7 Nov build pass held it: mechanics, the official 1.18 changes and Gold+ 1.18 slot samples were checked; item order, skill order and the other ranks were not re-reviewed. Its loadout definitions now cite the six live checksum bundles (Pred.gg 170 text) instead of the official 1.17 article. About four days of 1.18 data; no in-game test.",
         "sources": [
           {
             "title": "Official 1.19 Crown of Winter patch notes (live)",
@@ -479,7 +479,7 @@
         "items": {
           "Azure Core": {
             "stats": {
-              "Ability haste": "10.0",
+              "Ability haste": "15.0",
               "Magical power": "70.0",
               "Mana": "450.0"
             },
@@ -496,14 +496,14 @@
                 "condition": "On Killing any Unit:",
                 "cooldown": null,
                 "name": "Font",
-                "text": "• Gain 5 Max Mana.\n• Camp Leaders grant 15.\n• Stacks up to 400.\n• At 400, gain (+3.5% mana) Magical Power."
+                "text": "• Gain 4 Max Mana.\n• Camp Leaders grant 15.\n• Stacks up to 400.\n• At 400, gain (+3% mana) Magical Power."
               }
             ],
             "completed_item": true
           },
           "Megacosm": {
             "stats": {
-              "Ability haste": "10.0",
+              "Ability haste": "15.0",
               "Health": "250.0",
               "Magical power": "65.0"
             },
@@ -703,7 +703,7 @@
         ],
         "reviewed_at": "2026-12-21T04:40:00+00:00",
         "patch": "1.19",
-        "reason": "Rupture first supplies five area hits for lane farming; Bloodbound second supplies ranged placement and another hit; Arterial Grip third supplies control. Max Rupture at 1/4/5/7/9, Bloodbound at 2/8/10/12/13, then Grip at 3/14/15/17/18; Exsanguinate at 6/11/16. Bloodbound ranks also increase Lilith damage. Grip at level two is the defensive alternative into an early threat. This is a reasoned launch default, not a measured optimal allocation. 1.17.2 recheck (17 Oct 2026): Rupture's damage fell to 20-52 and Exsanguinate's to 40-90, and Pred.gg's own text now describes Bloodbound's rank bonus as +8 Hemophagia strike damage per rank. Rupture's five area hits still lead lane farming and Bloodbound ranks still raise Lilith's damage, so the order stands. 1.18 recheck (8 Nov 2026): Rupture's scaling rose to 16% and Exsanguinate's damage fell to 40-84; Rupture's five area hits still lead lane farming and Bloodbound ranks still raise Lilith's damage, so the order stands. 1.19 recheck (21 Dec 2026): the official 1.18.2, 1.19 and 1.19.1 changes to these abilities are numeric (damage, scalings, durations, radii) or add CC buffering, so the order and its reasons hold.",
+        "reason": "Rupture first supplies five area hits for lane farming; Bloodbound second supplies ranged placement and another hit; Arterial Grip third supplies control. Max Rupture at 1/4/5/7/9, Bloodbound at 2/8/10/12/13, then Grip at 3/14/15/17/18; Exsanguinate at 6/11/16. Bloodbound ranks also increase Lilith damage. Grip at level two is the defensive alternative into an early threat. This is a reasoned launch default, not a measured optimal allocation. 1.17.2 recheck (17 Oct 2026): Rupture's damage fell to 20-52 and Exsanguinate's to 40-90, and Pred.gg's own text then described Bloodbound's rank bonus as +8 Hemophagia strike damage per rank. Rupture's five area hits still lead lane farming and Bloodbound ranks still raise Lilith's damage, so the order stands. 1.18 recheck (8 Nov 2026): Rupture's scaling rose to 16% and Exsanguinate's damage fell to 40-84; Rupture's five area hits still lead lane farming and Bloodbound ranks still raise Lilith's damage, so the order stands. 1.19 recheck (21 Dec 2026): the official 1.18.2, 1.19 and 1.19.1 changes to these abilities are numeric (damage, scalings, durations, radii) or add CC buffering, so the order and its reasons hold.",
         "sources": [
           {
             "title": "Official 1.18 Frostbite patch notes (live)",
@@ -791,6 +791,311 @@
         "active": false,
         "status": "historical review"
       }
+    },
+    {
+      "slug": "valmont",
+      "role": "offlane",
+      "title": "Drain the offlaner in long trades, keep mana up, toggle Exsanguinate for fights",
+      "damage": "magical",
+      "style": "mage",
+      "core": [
+        "Azure Core",
+        "Megacosm",
+        "Dreambinder"
+      ],
+      "finish": [
+        "Caustica",
+        "Overseer",
+        "Oblivion Crown"
+      ],
+      "crest": "Soulbearer",
+      "augment": "Sanguine Banquet",
+      "eternal": "Vesh",
+      "blessings": [
+        "Tithe of Death",
+        "Phylactery"
+      ],
+      "skill_priority": [
+        "Primary",
+        "Secondary",
+        "Alternate"
+      ],
+      "why": "Offlane Valmont uses the midlane plan: a sustained caster who wins long trades through omnivamp and drain. Sanguine Banquet grows his mana from minion and hero kills and adds omnivamp, Azure Core feeds the mana Exsanguinate burns, Megacosm rewards repeated ability contact and Dreambinder's slow keeps the offlaner in range. The side lane gives him the solo farm the mana stacking needs.",
+      "caution": "He has no dash, and crowd control breaks his bind, so a bruiser with hard engage can collapse on him. Toggle Exsanguinate off between fights; its mana drain rises. Anti-healing cuts his sustain. Experimental: midlane stays his reviewed role.",
+      "rune_note": "Authored for the stated kit and role. Blessings are checked against their Eternal and slot. No whole-loadout win rate is inferred.",
+      "sources": [
+        {
+          "title": "Official 1.19 Crown of Winter patch notes (live)",
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+          "fetched_at": "2026-12-21T12:12:42-06:00"
+        },
+        {
+          "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+          "fetched_at": "2026-12-21T12:12:40-06:00"
+        },
+        {
+          "title": "Official 1.18.2 balance patch notes (live)",
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+          "fetched_at": "2026-12-21T12:12:44-06:00"
+        }
+      ],
+      "author": "Claude, 1.19 low-data plan review",
+      "reviewed_at": "2026-12-21T19:45:00+00:00",
+      "patch": "1.19",
+      "item_notes": [
+        {
+          "item": "Azure Core",
+          "reason": "Farm mana before its full conversion; escalating ultimate cost makes the resource useful.",
+          "ability_keys": [
+            "Passive",
+            "R"
+          ]
+        },
+        {
+          "item": "Megacosm",
+          "reason": "Repeated direct ability hits maintain the damage effect; no Lilith item proc assumption.",
+          "ability_keys": [
+            "Q",
+            "E",
+            "R"
+          ]
+        },
+        {
+          "item": "Dreambinder",
+          "reason": "Health and an ability slow help stay in range; slows are not added together as a fake total.",
+          "ability_keys": [
+            "Q",
+            "RMB",
+            "R"
+          ]
+        },
+        {
+          "item": "Caustica",
+          "reason": "Penetration answers actual magic armor; bring it earlier only when that defense matters.",
+          "ability_keys": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "item": "Overseer",
+          "reason": "Ultimate damage and recovery suit prolonged contact, but anti-heal and interrupts limit the payoff.",
+          "ability_keys": [
+            "R"
+          ]
+        },
+        {
+          "item": "Oblivion Crown",
+          "reason": "Expensive late power amplifies spell scaling after the cheaper functional pieces.",
+          "ability_keys": [
+            "Q",
+            "E",
+            "R"
+          ]
+        }
+      ],
+      "review_scope": "1.19 low-data plan review (21 Dec 2026): a new plan reasoned from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, with preconditions pinned to the current source text.",
+      "source_preconditions": {
+        "abilities": {
+          "LMB": "Ranged basic attack dealing 49/51.8/54.75/57.85/61.1/64.5/68.05/71.75/75.6/79.6/83.75/88.05/92.5/97.1/101.85/106.75/111.8/117 (+60% physical power) physical damage.",
+          "RMB": "Valmont uses his blood to bind an Enemy to him, dealing 80/120/160/200/240 (+60% magical power) magical damage over 3s. \nWhen binding an Enemy, they are grounded and slowed by 25% for 3s.\nValmont steals 10/15/20/25/30% attack speed from the bound Enemy.\nIf Valmont is affected by Crowd Control or the Enemy cuts line of sight or gets far enough away from Valmont, the bind is broken.",
+          "Q": "Valmont manifests 5 blood-forged blades above his head. \nOver the next 0.75s, these blades sequentially launch forward.\nEach Blade detonates upon impact, dealing 20/28/36/44/52 (+16% magical power) magical damage in a small area.",
+          "E": "Active: Valmont launches Lilith, dealing 70/90/110/130/150 (+60% magical power) magical damage.\nDamaging an Enemy grants 20/25/30/35/40% attack speed for 4s.\nIncreasing the level of Bloodbound increases the strike damage of Hemophagia by 8 magical damage.",
+          "R": "Unleash up to 3 swarms of bats, dealing 40/62/84 (+20% magical power) magical damage.\nUpon hitting the Enemy, bats return to Valmont, restoring 2/4.25/6.5 (+2.5% magical power) health.\nWhen hitting Heroes 8x the amount of health is restored instead.\nExsanguinate costs 5 Mana more for every Second it is active.",
+          "Passive": "When Valmont deals damage to an Enemy with Crimson Sigil or Bloodbound causes Lilith to strike them, dealing 12/20/28/36/44/23/31/39/47 (Based on Bloodbound Level) (+15% magical power) magical damage.\nThe more attack speed Valmont has, the shorter the delay between strikes is. \nOn Enemy Takedown their soul is consumed by Lilith and you restore 3/3/4/4/5/5/6/7/8/10/12/15/18/21/24/27/30/33-41 Mana (Based on Hero Level).\nConsuming the soul of an Enemy Hero restores 35% Maximum Mana additionally."
+        },
+        "items": {
+          "Azure Core": {
+            "stats": {
+              "Ability haste": "15.0",
+              "Magical power": "70.0",
+              "Mana": "450.0"
+            },
+            "effects": [
+              {
+                "active": false,
+                "condition": "On going below 40% Health:",
+                "cooldown": "90s",
+                "name": "Spirit Shield",
+                "text": "• Gain a 100 (+10% mana) Shield for 5s."
+              },
+              {
+                "active": false,
+                "condition": "On Killing any Unit:",
+                "cooldown": null,
+                "name": "Font",
+                "text": "• Gain 4 Max Mana.\n• Camp Leaders grant 15.\n• Stacks up to 400.\n• At 400, gain (+3% mana) Magical Power."
+              }
+            ],
+            "completed_item": true
+          },
+          "Megacosm": {
+            "stats": {
+              "Ability haste": "15.0",
+              "Health": "250.0",
+              "Magical power": "65.0"
+            },
+            "effects": [
+              {
+                "active": false,
+                "condition": "On dealing Ability Damage:",
+                "cooldown": null,
+                "name": "Disintegrate",
+                "text": "• Deal 2.5% of Target's Max Health as Damage over 3s.\n• Additional applications refresh the duration."
+              },
+              {
+                "active": false,
+                "condition": "On dealing Ability Damage to Heroes:",
+                "cooldown": null,
+                "name": "Star Killer",
+                "text": "• Deal 6% of Target's Bonus Health as Damage over 3s."
+              }
+            ],
+            "completed_item": true
+          },
+          "Dreambinder": {
+            "stats": {
+              "Health": "325.0",
+              "Magical power": "70.0"
+            },
+            "effects": [
+              {
+                "active": false,
+                "condition": "On dealing Ability Damage:",
+                "cooldown": null,
+                "name": "Chilling Spells",
+                "text": "• Slows by 30% for 1s.\n• Reduced to 20% for DoT Abilities."
+              },
+              {
+                "active": false,
+                "condition": "",
+                "cooldown": null,
+                "name": "",
+                "text": "Restriction: Does not apply with Proc Damage."
+              }
+            ],
+            "completed_item": true
+          },
+          "Caustica": {
+            "stats": {
+              "Base mana regeneration": "100.0%",
+              "Magical power": "75.0"
+            },
+            "effects": [
+              {
+                "active": false,
+                "condition": "",
+                "cooldown": null,
+                "name": "Magus",
+                "text": "• Ignore 35% of Magical Armor."
+              },
+              {
+                "active": false,
+                "condition": "On dealing Ability Damage to a Hero:",
+                "cooldown": null,
+                "name": "Arcane Might",
+                "text": "• While they are above 50% Health.\n• For every point of Bonus Magical Armor they possess.\n• Deal 0.2% more Damage."
+              }
+            ],
+            "completed_item": true
+          },
+          "Overseer": {
+            "stats": {
+              "Magical lifesteal": "7.0%",
+              "Magical penetration": "8.0",
+              "Magical power": "85.0"
+            },
+            "effects": [
+              {
+                "active": false,
+                "condition": "Enhance your Ultimate Ability:",
+                "cooldown": null,
+                "name": "Exalted",
+                "text": "• Deals 15% more damage. \n• Heals you for 25% of the damage dealt to Heroes."
+              }
+            ],
+            "completed_item": true
+          },
+          "Oblivion Crown": {
+            "stats": {
+              "Magical power": "120.0"
+            },
+            "effects": [
+              {
+                "active": false,
+                "condition": "",
+                "cooldown": null,
+                "name": "Eradicate",
+                "text": "• Increase your Magical Power by 25%."
+              }
+            ],
+            "completed_item": true
+          },
+          "Soulbearer": {
+            "stats": {
+              "Ability haste": "8.0",
+              "Magical power": "30.0",
+              "Mana": "200.0"
+            },
+            "effects": [
+              {
+                "active": true,
+                "condition": "",
+                "cooldown": "120s",
+                "name": "Anima",
+                "text": "• Gain a 80 (+30 magical power) (+5% mana) Shield for 8s.\n• Gain 20% Magical Lifesteal and 10% Movement Speed for 8s."
+              }
+            ],
+            "completed_item": false
+          }
+        },
+        "perks": {
+          "Sanguine Banquet": "Gain 2% (+0.35% Bonus Mana) Omnivamp. Minions killed by Valmont increase Valmont's Maximum Mana by 2. Hero deaths increase it by 20.",
+          "Vesh": "Ability Damage dealt to Enemy Heroes deals +7% (+0.35% per Minute) of that Damage as a 3s DoT.",
+          "Tithe of Death": "Takedowns restore 15% Max Mana and permanently grant 2 Ability Haste. (Max: 30 Ability Haste).",
+          "Phylactery": "Casting your Ultimate grants a 12% Max Mana Shield and 75% Cooldown Progression for 4s. (20s CD)."
+        }
+      },
+      "patch_review": {
+        "result": "changed",
+        "reviewed_at": "2026-12-21T19:45:00+00:00",
+        "reviewer": "Claude, 1.19 low-data plan review",
+        "reason": "New plan for a role with little or no play data, authored from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text (owner's standing instruction of 21 Dec 2026). Official changes it accounts for: Valmont (1.18.2 General; 1.19 Rupture, Blood Bound, Arterial Grip); Azure Core (1.18.2 Spirit Shield Max Mana Scaling; 1.19 Ability Haste); Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste); Caustica (1.19 Magical Power; 1.19.1 Magical Power); Soulbearer (1.18.2 Anima Shield, Anima Shield Magical Power Scaling, Anima Shield Max Mana Scaling); Phylactery (1.18.2 Phylactery). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (23 games, 82.6%), Paragon (14 games, 57.1%), samples labelled patch 1.18 and too small to judge a build. They are not pooled.",
+        "alternative": "The midlane plan when another hero takes the offlane.",
+        "limitation": "On 21 Dec 2026 Statz listed offlane Valmont only on Master+ and Paragon (under 40 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
+        "sources": [
+          {
+            "title": "Official 1.19 Crown of Winter patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+            "fetched_at": "2026-12-21T12:12:42-06:00"
+          },
+          {
+            "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+            "fetched_at": "2026-12-21T12:12:40-06:00"
+          },
+          {
+            "title": "Official 1.18.2 balance patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+            "fetched_at": "2026-12-21T12:12:44-06:00"
+          },
+          {
+            "title": "Statz Master+ hero build page (sample labelled 1.18; coverage only)",
+            "url": "https://statz.gg/predecessor/heroes/valmont/build/offlane/master",
+            "fetched_at": "2026-12-21T12:14:49-06:00"
+          },
+          {
+            "title": "Statz Paragon hero build page (sample labelled 1.18; coverage only)",
+            "url": "https://statz.gg/predecessor/heroes/valmont/build/offlane/paragon",
+            "fetched_at": "2026-11-04T05:30:48-06:00"
+          }
+        ]
+      },
+      "experimental_role": true,
+      "auto_recommend": false,
+      "role_confidence": "Experimental role; manual planning",
+      "role_note": "An experimental alternative, not a default meta recommendation. It appears in automatic fill only if you deliberately lock it first."
     }
   ],
   "corrections": [
@@ -5040,7 +5345,7 @@
     }
   ],
   "limitations": [
-    "Statz still labels the statistical dataset 1.16. Fresh collection does not establish a 1.17 match cohort. No Valmont sample is invented.",
+    "When this supplement was written for 1.17, Statz still labelled the statistical dataset 1.16. Fresh collection does not establish a 1.17 match cohort. No Valmont sample is invented.",
     "Gold+ is the editorial reference; six bracket samples remain separate. Public Pred.gg is optional and access stops are respected.",
     "Tier grades, pair outcome comparisons and complete composition rankings are not newly proven by patch notes. Previous dated guidance remains available.",
     "Muriel button mapping conflicts between official 1.17 headings and the source kit. Exact button allocation remains unavailable until confirmed. Wukong exceptional skill ranks are not replaced with a generic schedule.",
