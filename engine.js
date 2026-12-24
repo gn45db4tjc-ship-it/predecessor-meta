@@ -655,7 +655,10 @@
       if(!row)return null;
       // An interim review (owner's decision of 21 Dec 2026) grades the build pass's patch on a Statz sample still labelled the
       // previous patch: it follows the build pass's readiness instead of the strategy packet's, and accepts either label.
-      const interim=review.sample_source==='statz'&&typeof review.sample_patch==='string'&&!!review.sample_patch&&review.sample_patch!==review.patch;
+      // Interim only in the validator's form (24 Dec 2026, Codex review of PR 281): the sample label is the strategy packet's patch
+      // and the graded patch is the build pass's, so an arbitrary third label never widens the cohort.
+      const interim=review.sample_source==='statz'&&typeof review.sample_patch==='string'&&!!review.sample_patch&&review.sample_patch!==review.patch&&
+        review.sample_patch===bundle.guidance?.patch&&review.patch===bundle.guidance?.build_patch_review?.patch;
       const patchOK=review.patch===bundle.official?.live?.version&&bundle.official?.status==='verified'&&(interim?buildPatchReady(review.patch):reviewReady());
       // A review names the sample it was authored against (owner's decision of 20 Dec 2026: Statz's rank sample may back
       // reviewed grades while Pred.gg cannot). Only that same source can activate it; the two are never compared or swapped.
@@ -673,7 +676,7 @@
         patch:review.patch,bracket:review.bracket_label,reviewed_at:row.rechecked_at||review.reviewed_at,review_reviewed_at:review.reviewed_at,
         status:!patchOK?'Patch or guidance needs review':!cohortOK?'Review covers a different cohort':!statz&&bundle.scoped_statistics?.status==='unconfirmed'?'Pred.gg rank unconfirmed; reviewed grade withheld':current?.retained?'Retained sample; refresh required to reassess this tier':!sampleOK?'Current role evidence unavailable or below 100 games':moved?'Statistics moved since review':'Dated editorial judgment',
         evidenceMoved:moved,limitedSample:!!current&&current.played<500,
-        definition:review.tier_definitions?.[row.tier],method:review.method,sample_source:statz?'statz':'pred',sample_patch:interim?review.sample_patch:null};
+        definition:review.tier_definitions?.[row.tier],method:review.method,sample_source:statz?'statz':'pred',sample_patch:interim?review.sample_patch:null,judged_patch:typeof row.evidence?.patch==='string'?row.evidence.patch:null};
     }
     function validPicks(picks,{size=5,bans=[],enemies=[]}={}) {
       if(picks.length>size) throw Error('More locked picks than the selected combination size.');

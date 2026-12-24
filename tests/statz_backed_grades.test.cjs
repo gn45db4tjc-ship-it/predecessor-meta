@@ -140,3 +140,28 @@ test('a Statz grade never activates on a role sample older than the one it was j
     assert.equal(M.create(same).metaReview('strong', 'jungle').active, true);
   }
 });
+
+// Codex VERIFY-4 on PR 281: an interim review is interim only in the validator's form (sample label = the strategy
+// packet's patch, graded patch = the build pass's), so an arbitrary third label never widens the cohort.
+test('a malformed third interim label never widens the cohort', () => {
+  const third = interim({statzPatch: '1.17', samplePatch: '1.17'});
+  assert.equal(M.create(third).metaReview('strong', 'jungle').active, false);
+  assert.equal(M.create(third).metaReview('strong', 'jungle').sample_patch, null);
+  const otherPass = interim(); otherPass.guidance.build_patch_review.patch = '1.20';
+  assert.equal(M.create(otherPass).metaReview('strong', 'jungle').sample_patch, null);
+  assert.equal(M.create(interim()).metaReview('strong', 'jungle').active, true);
+});
+
+test('a grade names the label of the sample it was judged on, not the loaded one', () => {
+  const b = interim({statzPatch: '1.19'}); b.guidance.meta_review.entries[0].evidence.patch = '1.19';
+  assert.equal(M.create(b).metaReview('strong', 'jungle').judged_patch, '1.19');
+  assert.equal(M.create(interim()).metaReview('strong', 'jungle').judged_patch, null);
+});
+
+test('the grade dialog labels the judged sample and names a different loaded label separately', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui.js'), 'utf8');
+  const line = src.split('\n').find(l => l.includes("on Statz's"));
+  assert.match(line, /sample\$\{r\.judged_patch\?` labelled \$\{esc\(r\.judged_patch\)\}`/);
+  assert.match(line, /shown on a sample labelled \$\{esc\(r\.current\.patch\)\}/);
+  assert.doesNotMatch(line, /sample\$\{r\.current\?\.patch\?` labelled/);
+});

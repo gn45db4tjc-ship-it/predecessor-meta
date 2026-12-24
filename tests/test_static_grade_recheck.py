@@ -79,8 +79,10 @@ class GradeRecheckValidationTests(unittest.TestCase):
         slugs = {e['slug'] for e in self.entries} | {p['slug'] for p in self.packet['guidance']['builds']}
         heroes = {s: {'abilities': [{'key': k} for k in ('LMB', 'RMB', 'Q', 'E', 'R', 'Passive')]} for s in slugs if s != 'valmont'}
         # Faith (official additions) carries the official kit source her counterplay cites.
-        heroes['faith']['official_kit'] = {'source': self.packet['guidance']['strategic_review']['heroes']['faith']['source']}
-        m.validate_guidance_packet(self.packet, {'heroes': heroes})
+        entry = next(e for e in m.patch_support.load_additions()['additions'] if 'faith' in e['heroes'])
+        heroes['faith']['official_kit'] = {'source': self.packet['guidance']['strategic_review']['heroes']['faith']['source'],
+                                           'patch': entry['patch'], 'fingerprint': entry['fingerprint']}
+        m.validate_guidance_packet(self.packet, {'heroes': heroes, 'official': {'articles': [{'version': entry['patch'], 'fingerprint': entry['fingerprint']}]}})
 
     def faith_bundle(self):
         slugs = {e['slug'] for e in self.entries} | {p['slug'] for p in self.packet['guidance']['builds']}
@@ -115,6 +117,25 @@ class GradeRecheckValidationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
                     m.validate_guidance_packet(self.packet, bundle)
 
+    def test_roster_official_kit_needs_its_patch_and_verified_fingerprint(self):
+        # Codex VERIFY-4 on PR 281: a kit the bundle's roster records (the 21 Dec form, before Statz listed Faith) gets the
+        # same patch and fingerprint check as the additions-file fallback.
+        entry = next(e for e in m.patch_support.load_additions()['additions'] if 'faith' in e['heroes'])
+        kit = dict(entry['heroes']['faith']['official_kit'], patch=entry['patch'], fingerprint=entry['fingerprint'])
+        good = self.faith_bundle(); good['heroes']['faith']['official_kit'] = kit
+        m.validate_guidance_packet(self.packet, good)
+        for change in ({'fingerprint': '0' * 64}, {'fingerprint': None}, {'patch': '1.17'}):
+            bad = self.faith_bundle(); bad['heroes']['faith']['official_kit'] = dict(kit, **change)
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'Counterplay needs'):
+                m.validate_guidance_packet(self.packet, bad)
+
+    def test_reference_sample_label_must_be_the_review_or_sample_patch(self):
+        for label in ('1.17', '', 119):
+            packet = copy.deepcopy(self.packet)
+            packet['guidance']['meta_review']['entries'][0]['evidence']['patch'] = label
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, 'reference sample label'):
+                m.validate_guidance_packet(packet, None)
+
     def test_recheck_must_be_a_date(self):
         self.rejects(self.moved, lambda e: e.update(rechecked_at=20260927), 'recheck')
 
@@ -139,6 +160,7 @@ class StatzSampleReviewTests(unittest.TestCase):
     def pred(self):
         # The plain (non-interim) form: graded on the packet's own patch.
         self.meta.pop('sample_patch', None); self.meta['patch'] = self.packet['patch']
+        for e in self.meta['entries']: e['evidence'].pop('patch', None)
 
     def test_missing_patch_identities_are_rejected_without_a_build_pass(self):
         # PR 281 verification: with no build pass, a missing patch must not match Python None.

@@ -86,3 +86,38 @@ class RoleReviewTests(unittest.TestCase):
             self.assertEqual(first['cohorts']['gold']['sha256'],second['cohorts']['gold']['sha256'])
             self.assertEqual(p.load_publication(root,'gold')['generated_at'],b['generated_at'])
             self.assertEqual(p.load_publication(root,'gold')['sources'],b['sources'])
+
+
+class NewlyOfferedPlanTests(unittest.TestCase):
+    """24 Dec 2026 (Muse and Codex reviews of PR 281): the five plans for pairs the 23 Dec collection newly offered stay
+    experimental, and every packet plan's preconditions equal the Gold+ source text of that collection."""
+    NEW=(('skylar','midlane'),('twinblast','midlane'),('grux','support'),('mourn','offlane'),('faith','midlane'))
+
+    def setUp(self):
+        self.packet=json.loads((p.base.TOOL_DIR/'reviewed_guidance.json').read_text(encoding='utf8'))
+        self.plans={(r['slug'],r['role']):r for r in self.packet['guidance']['builds']}
+
+    def test_newly_offered_pairs_are_experimental_manual_plans(self):
+        for key in self.NEW:
+            with self.subTest(plan=key):
+                r=self.plans[key]
+                self.assertIs(r['experimental_role'],True);self.assertIs(r['auto_recommend'],False)
+                self.assertEqual(r['role_confidence'],'Experimental role; manual planning')
+                self.assertEqual(r['patch'],'1.19');self.assertEqual(r['patch_review']['result'],'changed')
+                self.assertNotIn('previous_review',r)
+
+    def test_preconditions_match_the_23_dec_gold_source_text(self):
+        import gzip
+        src=json.loads(gzip.decompress((Path(__file__).parent/'fixtures'/'gold-source-text-2026-12-23.json.gz').read_bytes()))
+        self.assertEqual(src['patch'],'1.19')
+        for key,r in self.plans.items():
+            pre=r['source_preconditions']
+            with self.subTest(plan=key):
+                for k,text in pre['abilities'].items():self.assertEqual(text,src['abilities'][r['slug']][k],(key,k))
+                for name,fields in pre['items'].items():
+                    for field,value in fields.items():self.assertEqual(value,src['items'][name][field],(key,name,field))
+
+    def test_faith_midlane_levels_binding_verse_first(self):
+        r=self.plans['faith','midlane']
+        self.assertIn('rank Binding Verse first',r['why'])
+        self.assertEqual(r['skill_priority'][0],'Primary') # skill_guide.js: Primary is Q, Binding Verse.

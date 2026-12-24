@@ -5807,14 +5807,19 @@ def validate_guidance_packet(packet,bundle):
         # the roster no longer records that kit (a source supplied her), so the additions file's own entry still names
         # the official source (24 Dec 2026, after Statz added Faith on 23 Dec).
         def official_kit_source(slug,source):
+            # Either kit, the roster's or the additions file's, holds only on this packet's or build pass's patch and, with a
+            # bundle, only while its fingerprint matches the bundle's verified article of that patch (24 Dec 2026, Muse and
+            # Codex reviews of PR 281).
+            patches={packet['patch'],(packet['guidance'].get('build_patch_review') or {}).get('patch')}-{None}
+            articles={a.get('version'):a.get('fingerprint') for a in ((bundle or {}).get('official') or {}).get('articles') or [] if isinstance(a,dict)}
+            def verified(kit,patch):
+                return isinstance(kit,dict) and bool(kit.get('source')) and patch in patches and (not bundle or (bool(kit.get('fingerprint')) and articles.get(patch)==kit.get('fingerprint')))
             kit=((bundle.get('heroes',{}).get(slug) or {}).get('official_kit') or {}) if bundle else {}
-            if not kit.get('source'):
-                # The fallback holds only for an additions entry of this packet's or build pass's patch whose fingerprint
-                # still matches the bundle's verified article of that patch (24 Dec 2026, Muse review of PR 281).
-                patches={packet['patch'],(packet['guidance'].get('build_patch_review') or {}).get('patch')}-{None}
-                articles={a.get('version'):a.get('fingerprint') for a in ((bundle or {}).get('official') or {}).get('articles') or [] if isinstance(a,dict)}
-                kit=next((h.get('official_kit') or {} for e in patch_support.load_additions().get('additions',[]) for s,h in e.get('heroes',{}).items()
-                          if s==slug and e.get('patch') in patches and (not bundle or articles.get(e.get('patch'))==e.get('fingerprint'))),{})
+            if kit.get('source'):
+                if not verified(kit,kit.get('patch')):return False
+            else:
+                kit=next((dict(h.get('official_kit') or {},fingerprint=e.get('fingerprint')) for e in patch_support.load_additions().get('additions',[]) for s,h in e.get('heroes',{}).items()
+                          if s==slug and verified(dict(h.get('official_kit') or {},fingerprint=e.get('fingerprint')),e.get('patch'))),{})
             return bool(kit.get('source')) and source==kit['source'] and source.startswith(OFFICIAL_ORIGIN+'/en-US/news/patch-notes/')
         def ability_texts(slug,texts):
             return isinstance(texts,dict) and bool(texts) and all(k in ('LMB','RMB','Q','E','R','Passive') and isinstance(t,str) and t.strip() for k,t in texts.items()) and (not bundle or slug in bundle.get('heroes',{}))
@@ -5921,6 +5926,8 @@ def validate_guidance_packet(packet,bundle):
             e=row.get('evidence',{});n=_games(e.get('matches'));w=_games(e.get('wonGames'));rate=e.get('winRate')
             if n<100 or w>n or type(rate) not in (int,float) or not math.isfinite(rate) or abs(rate-100*w/n)>0.05:raise ValueError('Meta review needs a valid observed reference sample of at least 100 games')
             if not str(e.get('url','')).startswith('https://statz.gg/predecessor/heroes/' if statz_sample else 'https://pred.gg/') or not e.get('fetched_at'):raise ValueError('Meta review reference sample requires its source and fetch date')
+            # The label of the sample a grade was judged on, when recorded, is the review's own or interim sample patch.
+            if 'patch' in e and (not isinstance(e['patch'],str) or e['patch'] not in {meta.get('patch'),meta.get('sample_patch')}-{None}):raise ValueError('Meta review reference sample label must be the review or sample patch')
             if set(row)-{'slug','role','tier','why','watch','ability_keys','evidence','rechecked_at','previous_tier'}:raise ValueError('Unknown meta review entry fields')
             if 'previous_tier' in row and ('rechecked_at' not in row or row['previous_tier'] not in ('S','A','B','C') or row['previous_tier']==row['tier']):raise ValueError('A previous grade needs a recheck and a different grade')
             if 'rechecked_at' in row:
