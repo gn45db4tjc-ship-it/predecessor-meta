@@ -641,12 +641,13 @@
     }
     // A Statz-backed grade also needs the role row to name its own cohort (PR 281 verification): its own page date, its own
     // patch label equal to the collection's, the rank's Statz field, and the exact hero page for this rank. A row copied from
-    // another rank or patch, or one without a date, never borrows the enclosing collection's identity.
+    // another rank or patch, or one without a date, never borrows the enclosing collection's identity. A collection that
+    // does not name its rank's Statz field cannot show the row is its own (24 Dec 2026, Muse review of PR 281).
     function statzRowMatchesCohort(slug,role){
       const obs=bundle.heroes?.[slug]?.roles?.[role],segment=bundle.bracket?.segment,fields=bundle.bracket?.statz_ranked_field;
       return !!obs&&typeof obs.fetched_at==='string'&&!!obs.fetched_at&&Number.isFinite(Date.parse(obs.fetched_at))&&
         typeof obs.patch==='string'&&obs.patch===bundle.patch&&
-        (!Array.isArray(fields)||fields.includes(obs.ranked))&&
+        Array.isArray(fields)&&fields.includes(obs.ranked)&&
         typeof segment==='string'&&obs.url==='https://statz.gg/predecessor/heroes/'+slug+'/build/'+role+'/'+segment;
     }
     function metaReview(slug,role) {
@@ -654,12 +655,16 @@
       if(!row)return null;
       // An interim review (owner's decision of 21 Dec 2026) grades the build pass's patch on a Statz sample still labelled the
       // previous patch: it follows the build pass's readiness instead of the strategy packet's, and accepts either label.
-      const interim=review.sample_source==='statz'&&!!review.sample_patch;
+      const interim=review.sample_source==='statz'&&typeof review.sample_patch==='string'&&!!review.sample_patch&&review.sample_patch!==review.patch;
       const patchOK=review.patch===bundle.official?.live?.version&&bundle.official?.status==='verified'&&(interim?buildPatchReady(review.patch):reviewReady());
       // A review names the sample it was authored against (owner's decision of 20 Dec 2026: Statz's rank sample may back
       // reviewed grades while Pred.gg cannot). Only that same source can activate it; the two are never compared or swapped.
       const statz=review.sample_source==='statz';
-      const cohortOK=statz?review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.bracket?.label&&(review.patch===bundle.patch||(interim&&review.sample_patch===bundle.patch)):
+      // A Statz grade never activates on a role sample older than the one it was judged on (24 Dec 2026, Muse review of
+      // PR 281): once a review is rechecked on a newer sample, an earlier collection, whichever label it carries, is outside it.
+      const judgedAt=Date.parse(row.evidence?.fetched_at),seenAt=Date.parse(bundle.heroes?.[slug]?.roles?.[role]?.fetched_at);
+      const notOlder=!statz||(Number.isFinite(judgedAt)&&Number.isFinite(seenAt)&&seenAt>=judgedAt);
+      const cohortOK=statz?review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.bracket?.label&&(review.patch===bundle.patch||(interim&&review.sample_patch===bundle.patch))&&notOlder:
         review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.scoped_statistics?.bracket_label&&review.patch===bundle.scoped_statistics?.patch&&bundle.scoped_statistics?.gameModes?.length===1&&bundle.scoped_statistics.gameModes[0]===review.mode;
       const current=performance({slug,role},{source:statz?'statz':'pred'}),sampleOK=!!current&&(statz?statzSampleFresh(slug,role)&&statzRowMatchesCohort(slug,role):bundle.scoped_statistics?.status==='ok')&&!current.retained&&current.played>=100,active=patchOK&&cohortOK&&sampleOK;
       const moved=active&&current?.played>=500&&finite(row.evidence?.winRate)&&Math.abs(current.wr-row.evidence.winRate)>=3;

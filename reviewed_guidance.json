@@ -45160,6 +45160,1693 @@
         "role_note": "An experimental alternative, not a default meta recommendation. It appears in automatic fill only if you deliberately lock it first."
       },
       {
+        "slug": "skylar",
+        "role": "midlane",
+        "title": "Poke the mid laner with Plasma Grenade, reposition with Air Assault, scale the carry core with solo experience",
+        "damage": "physical",
+        "style": "attack",
+        "core": [
+          "Plasma Blade",
+          "Vanquisher",
+          "Imperator"
+        ],
+        "finish": [
+          "Demolisher",
+          "Terminus",
+          "Legacy"
+        ],
+        "crest": "Liberator",
+        "augment": "Assault MK-II",
+        "eternal": "Satariel",
+        "blessings": [
+          "Demonic Bargain",
+          "Broken Wings"
+        ],
+        "skill_priority": [
+          "Alternate",
+          "Primary",
+          "Secondary"
+        ],
+        "why": "Mid Skylar keeps the carry plan's attack core; the solo lane gives her experience and gold without sharing, so she reaches her ability ranks sooner. 1.19 strengthened exactly the tools a solo lane uses: Plasma Grenade's damage, scaling and slow (1.5s), Air Assault's damage and her base physical power and Starfire scaling. Trade with Plasma Grenade and basic attacks, keep Air Assault to change angle or leave, and save Hypercharge for a target that cannot leave.",
+        "caution": "Mid laners burst harder than carries and her health growth fell sharply in 1.19, so do not spend Air Assault to start a trade against a mage with a stun. Liberator is a carry crest; its cleanse is the plan's answer to one catch. Experimental: carry stays her reviewed role.",
+        "rune_note": "Authored for the stated kit and role. Blessings are checked against their Eternal and slot. No whole-loadout win rate is inferred.",
+        "sources": [
+          {
+            "title": "Official 1.19 Crown of Winter patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+            "fetched_at": "2026-12-20T23:32:10+00:00"
+          },
+          {
+            "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+            "fetched_at": "2026-12-20T23:32:08+00:00"
+          },
+          {
+            "title": "Official 1.18.2 balance patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+            "fetched_at": "2026-12-20T23:32:11+00:00"
+          }
+        ],
+        "author": "Claude, 1.19 low-data plan review",
+        "reviewed_at": "2026-12-24T06:45:00+00:00",
+        "patch": "1.19",
+        "item_notes": [
+          {
+            "item": "Plasma Blade",
+            "reason": "Both powers, speed and temporary hero-hit crit fit the firing modes. During Hypercharge, speed is converted into damage rather than faster firing.",
+            "ability_keys": [
+              "LMB",
+              "RMB"
+            ]
+          },
+          {
+            "item": "Vanquisher",
+            "reason": "Power and crit support grenade-plus-attack pressure with a conditional execute. The execute does not guarantee the opening trade.",
+            "ability_keys": [
+              "Q",
+              "LMB"
+            ]
+          },
+          {
+            "item": "Imperator",
+            "reason": "Critical damage builds on the earlier crit purchases for ordinary attacks. Hypercharge retains its explicitly modified damage and on-hit rules.",
+            "ability_keys": [
+              "LMB"
+            ]
+          },
+          {
+            "item": "Demolisher",
+            "reason": "Physical penetration helps against armor; Hypercharge has its own bonus-armor rule. Do not assume two separate effects are additive percentages.",
+            "ability_keys": [
+              "LMB",
+              "RMB"
+            ]
+          },
+          {
+            "item": "Terminus",
+            "reason": "Purchased lifesteal supports safe attacks and conditional overheal shielding. A shield is not granted merely by starting flight.",
+            "ability_keys": [
+              "LMB"
+            ]
+          },
+          {
+            "item": "Legacy",
+            "reason": "Magical defense and the low-health cleanse help against a spell catch. Flight still needs a safe landing and allied protection.",
+            "ability_keys": [
+              "E",
+              "R"
+            ]
+          }
+        ],
+        "review_scope": "1.19 low-data plan review (24 Dec 2026): a new plan reasoned from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, with preconditions pinned to the 1.19 source text.",
+        "source_preconditions": {
+          "abilities": {
+            "R": "Channel for a short period of time before firing a large orb of unstable energy. The orb stops on the first hero hit, exploding, dealing 200/330/460 (+150% physical power)(+90% magical power)(+20/25/30% of target’s missing health) physical damage.",
+            "Passive": "Skylar gains additional Jump Height.\nKilling an Enemy Unit makes it explode after 0.75s, dealing 30 (+5 per level) physical damage to nearby targets.\nExplosions from Enemy Heroes are 3x larger and deal 3x more damage.",
+            "LMB": "Ranged basic attack dealing 54/56.1/58.31/60.64/63.08/65.63/68.29/71.06/73.95/76.95/80.06/83.29/86.63/90.08/93.64/97.31/101.1/105 (+70% physical power) physical damage.",
+            "RMB": "Skylar hypercharges Starfire for 5s (refreshes on Hero Takedown):\nConvert bonus attack speed into on-hit physical damage and attack at a fixed rate of 10 attacks per second while also ignoring 25% of your Target's Bonus Physical Armor. Starfire's damage is modified to 1/2.5/4/5.5/7 (+10% physical power)(+4% magical power)(+10% attack speed) per instance and it applies on-hit effects at 10% effectiveness. Damaging Enemy Units with Hypercharge increases its damage by 0.75% for 1s, stacking up to 30 times.\nPassive: Basic Attacks deal 4/8/12/16/20 (+10% physical power) bonus physical damage on-hit.",
+            "Q": "Launch a bouncing nano bubble that attaches to the first target hit for 0.75s and deals 20/30/40/50/60 (+20% physical power) physical damage.\nAfter the duration, the target and nearby enemies take 70/100/130/160/190 (+145% physical power)(+80% magical power) physical damage and are Slowed by 45/50/55/60/65% for 1s.",
+            "E": "Skylar thrusts upwards in her current movement direction, gaining the ability to hover for 3.75s.\nDuring this time, Skylar's basic attack range is increased by +100. Dealing damage while hovering also fires a missile that deals 10/15/20/25/30 (+16% physical power)(+10% magical power) physical damage to the same target. This can only occur intermittently with Hypercharge but the time decreases with bonus attack speed."
+          },
+          "items": {
+            "Plasma Blade": {
+              "stats": {
+                "Attack speed": "30.0%",
+                "Critical chance": "20.0%",
+                "Magical power": "45.0",
+                "Physical power": "35.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On Basic Attacking Heroes:",
+                  "cooldown": null,
+                  "name": "Vibro Cutter",
+                  "text": "• Gain 4% Critical Strike Chance for 3s.\n• Stacks up to 5 times."
+                }
+              ],
+              "completed_item": true
+            },
+            "Vanquisher": {
+              "stats": {
+                "Critical chance": "20.0%",
+                "Physical penetration": "12.0",
+                "Physical power": "50.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On taking a Hero below 5% Health:",
+                  "cooldown": null,
+                  "name": "Annihilate",
+                  "text": "• Execute them."
+                }
+              ],
+              "completed_item": true
+            },
+            "Imperator": {
+              "stats": {
+                "Critical chance": "20.0%",
+                "Physical power": "65.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Precision",
+                  "text": "• Critical Strikes deal 30% more damage."
+                }
+              ],
+              "completed_item": true
+            },
+            "Demolisher": {
+              "stats": {
+                "Critical chance": "20.0%",
+                "Physical power": "45.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Puncture",
+                  "text": "• Ignore 25% of Physical Armor."
+                },
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Trauma",
+                  "text": "• Additionally, your Basic Attacks and Critical Strikes ignore 30% of Bonus Physical Armor."
+                }
+              ],
+              "completed_item": true
+            },
+            "Terminus": {
+              "stats": {
+                "Critical chance": "20.0%",
+                "Lifesteal": "12.0%",
+                "Physical power": "60.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On Overhealing from Lifesteal:",
+                  "cooldown": null,
+                  "name": "Anon",
+                  "text": "• Convert excess Healing into a Shield.\n• Max Shield size: (+85% physical power).\n• The Shield slowly decays 15s after leaving combat."
+                }
+              ],
+              "completed_item": true
+            },
+            "Legacy": {
+              "stats": {
+                "Health": "225.0",
+                "Magical armor": "40.0",
+                "Physical power": "40.0",
+                "Tenacity": "75.0%"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On going below 40% Health:",
+                  "cooldown": "60s",
+                  "name": "Tenacious Bravery",
+                  "text": "• Self Cleanse.\n• Gain CC Immunity for 3s."
+                }
+              ],
+              "completed_item": true
+            },
+            "Liberator": {
+              "stats": {
+                "Attack speed": "15.0%",
+                "Lifesteal": "7.0%",
+                "Physical power": "12.0"
+              },
+              "effects": [
+                {
+                  "active": true,
+                  "condition": "",
+                  "cooldown": "180s",
+                  "name": "Purifying Guard",
+                  "text": "• Cleanse all Debuffs.\n• Gain a 80 (+100% physical power) Shield for 2.5s."
+                }
+              ],
+              "completed_item": false
+            }
+          },
+          "perks": {
+            "Assault MK-II": "Air Assault hovers for 0.5s longer and fires an additional missile with each attack.",
+            "Satariel": "Takedowns grant a stack of Fearless, up to 6 times. Your Max Health is reduced by 6% (+6.5% Melee/+7.5% Ranged per Fearless). Gain +4% (+4% per Fearless) Physical Power, Magical Power and Attack Speed. Fearless stacks are lost on Death.",
+            "Demonic Bargain": "Gain 350 additional Gold at Levels 1/0.",
+            "Broken Wings": "Your Movement Speed cannot be altered by Items or Abilities."
+          }
+        },
+        "patch_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-24T06:45:00+00:00",
+          "reviewer": "Claude, 1.19 low-data plan review",
+          "reason": "New plan (24 Dec 2026) for a role the 23 Dec collection newly offers, authored from the kit, the hero's reviewed carry plan, the official 1.18.2, 1.19 and 1.19.1 notes and the current 1.19 item and blessing text (owner's standing instruction of 21 Dec 2026). Statz lists this role only on Gold+ (141 games, 58.2%), Platinum+ (71 games, 49.3%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
+          "alternative": "Play the carry plan when the draft has another mid laner.",
+          "limitation": "Statz lists mid Skylar on Gold+ (about 141 games) and Platinum+ (about 71). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "sources": [
+            {
+              "title": "Official 1.19 Crown of Winter patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+              "fetched_at": "2026-12-20T23:32:10+00:00"
+            },
+            {
+              "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+              "fetched_at": "2026-12-20T23:32:08+00:00"
+            },
+            {
+              "title": "Official 1.18.2 balance patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+              "fetched_at": "2026-12-20T23:32:11+00:00"
+            },
+            {
+              "title": "Statz Gold+ hero build page (sample labelled 1.19; coverage only)",
+              "url": "https://statz.gg/predecessor/heroes/skylar/build/midlane/gold",
+              "fetched_at": "2026-12-23T12:18:01-06:00"
+            },
+            {
+              "title": "Statz Platinum+ hero build page (sample labelled 1.19; coverage only)",
+              "url": "https://statz.gg/predecessor/heroes/skylar/build/midlane/platinum",
+              "fetched_at": "2026-12-23T12:19:37-06:00"
+            }
+          ]
+        },
+        "maintenance_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-24T06:45:00+00:00",
+          "reason": "New plan (24 Dec 2026). Statz lists this role only on Gold+ (141 games, 58.2%), Platinum+ (71 games, 49.3%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
+          "limitation": "Statz lists mid Skylar on Gold+ (about 141 games) and Platinum+ (about 71). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
+          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_samples": [
+            {
+              "bracket": "bronze",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "silver",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "gold",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "platinum",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "diamond",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "master",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "paragon",
+              "status": "unavailable"
+            }
+          ]
+        },
+        "experimental_role": true,
+        "auto_recommend": false,
+        "role_confidence": "Experimental role; manual planning",
+        "role_note": "An experimental alternative, not a default meta recommendation. It appears in automatic fill only if you deliberately lock it first.",
+        "review_evidence": {
+          "source": "Statz",
+          "url": "https://statz.gg/predecessor/heroes/skylar/build/midlane/gold",
+          "dataset": "1.19",
+          "bracket": "Gold+",
+          "fetched_at": "2026-12-23T12:18:01-06:00",
+          "playedGames": 141,
+          "note": "One role observation used to identify coverage, not an efficacy claim. Sample counts are not pooled across brackets."
+        }
+      },
+      {
+        "slug": "twinblast",
+        "role": "midlane",
+        "title": "Clear and poke with Vaporize, dash out of the mage's range, keep the ability-carry core",
+        "damage": "physical",
+        "style": "ability_carry",
+        "core": [
+          "Solaris",
+          "Vanquisher",
+          "Tainted Rounds"
+        ],
+        "finish": [
+          "Demolisher",
+          "Terminus",
+          "Mesmer"
+        ],
+        "crest": "Liberator",
+        "augment": "Amplified Burst",
+        "eternal": "Thraex",
+        "blessings": [
+          "Alpha's Court",
+          "Ferocity"
+        ],
+        "skill_priority": [
+          "Primary",
+          "Alternate",
+          "Secondary"
+        ],
+        "why": "Mid TwinBlast keeps the carry plan's ability-carry core: Vaporize clears the wave and pokes, Solaris's empowered attack follows each cast, and the solo lane's experience reaches his ability ranks sooner. Use the roll to dodge the mid laner's skillshot and step back in while it is on cooldown.",
+        "caution": "1.19 lowered Vaporize's bonus against units hit from 200% to 150%, so the wave takes longer to clear than in earlier patches; do not push past vision to finish it. Mesmer is the plan's only spell shield against a mage's stun. Experimental: carry stays his reviewed role.",
+        "rune_note": "Authored for the stated kit and role. Blessings are checked against their Eternal and slot. No whole-loadout win rate is inferred.",
+        "sources": [
+          {
+            "title": "Official 1.19 Crown of Winter patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+            "fetched_at": "2026-12-20T23:32:10+00:00"
+          },
+          {
+            "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+            "fetched_at": "2026-12-20T23:32:08+00:00"
+          },
+          {
+            "title": "Official 1.18.2 balance patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+            "fetched_at": "2026-12-20T23:32:11+00:00"
+          }
+        ],
+        "author": "Claude, 1.19 low-data plan review",
+        "reviewed_at": "2026-12-24T06:45:00+00:00",
+        "patch": "1.19",
+        "item_notes": [
+          {
+            "item": "Solaris",
+            "reason": "Each cast empowers the next attack with crit-capable damage that heals you, which matches weaving attacks between Vaporize and Vortex Grenade.",
+            "ability_keys": [
+              "Q",
+              "RMB",
+              "LMB"
+            ]
+          },
+          {
+            "item": "Vanquisher",
+            "reason": "Power, crit and penetration support the ability/attack weave with a conditional execute. The execute does not supply target access.",
+            "ability_keys": [
+              "Q",
+              "LMB"
+            ]
+          },
+          {
+            "item": "Tainted Rounds",
+            "reason": "Attacks reduce healing by 45% and add magic damage that grows as the target's health falls. Move it earlier against heavy healing; the magic portion does not benefit from physical penetration.",
+            "ability_keys": [
+              "LMB"
+            ]
+          },
+          {
+            "item": "Demolisher",
+            "reason": "Physical penetration supports Vaporize and attacks into armor. The grenade’s secondary magical damage does not gain physical armor bypass.",
+            "ability_keys": [
+              "Q",
+              "LMB"
+            ]
+          },
+          {
+            "item": "Terminus",
+            "reason": "Lifesteal supports the personal firing pattern and only produces a shield when it overheals. It does not erase projectile-specific modifiers.",
+            "ability_keys": [
+              "LMB"
+            ]
+          },
+          {
+            "item": "Mesmer",
+            "reason": "A single-block spell shield can preserve the dash decision or ultimate opening. Save the actual movement resource for the remaining threat.",
+            "ability_keys": [
+              "E",
+              "R"
+            ]
+          }
+        ],
+        "review_scope": "1.19 low-data plan review (24 Dec 2026): a new plan reasoned from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, with preconditions pinned to the 1.19 source text.",
+        "source_preconditions": {
+          "abilities": {
+            "LMB": "Ranged basic attack that fires two projectiles, each dealing 33 (+42.5% physical power) physical damage and applying on-hit effects at 55% effectiveness.",
+            "RMB": "Launch a grenade in target direction that explodes upon contact with an Enemy Target, dealing 35/60/85/110/135 (+45% physical power) magical damage in a small area and Slowing by 30% for 0.75s.\nMax Charges: 2",
+            "Q": "TwinBlast charges and fires two superheated piercing projectiles in the target direction, dealing a total of 100/140/180/220/260 (+95% physical power)(+120% magical power) physical damage and applying on-hit effects to all Enemy Units hit at 150% effectiveness.",
+            "E": "Passive: When TwinBlast deals damage to an Enemy Hero with a Basic Attack or Ability, Rocket Dash's cooldown is decreased by 8/9/10/11/12%. Reduced to 3.2/3.6/4/4.4/4.8% when damaging Non-Heroes.\nActive: TwinBlast dashes in his current movement direction.",
+            "R": "Transform your guns into fully automatic machine guns, unleashing a barrage of 30 (+10% Total Attack Speed) bullets over 3s dealing 15/20/25 (+9% physical power)(+9% magical power) physical damage per bullet. \nCan Critically Strike at 75% effectiveness.",
+            "Passive": "Casting an ability grants TwinBlast 20% increased Total Attack Speed and will cause his next basic attack within 4s to fire three times for a total of 142.5% damage, with each shot applying on-hit effects at 60% effectiveness."
+          },
+          "items": {
+            "Solaris": {
+              "stats": {
+                "Ability haste": "10.0",
+                "Critical chance": "20.0%",
+                "Mana": "350.0",
+                "Physical power": "50.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On Ability Cast:",
+                  "cooldown": "1.5s",
+                  "name": "Solarblade",
+                  "text": "• Empower your next Basic Attack within 4s. \n• Deal 45 (+35% physical power) Damage On-Hit.\n• Can Critically Strike.\n• Heals you for 50% of damage dealt."
+                }
+              ],
+              "completed_item": true
+            },
+            "Vanquisher": {
+              "stats": {
+                "Critical chance": "20.0%",
+                "Physical penetration": "12.0",
+                "Physical power": "50.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On taking a Hero below 5% Health:",
+                  "cooldown": null,
+                  "name": "Annihilate",
+                  "text": "• Execute them."
+                }
+              ],
+              "completed_item": true
+            },
+            "Tainted Rounds": {
+              "stats": {
+                "Attack speed": "30.0%",
+                "Critical chance": "20.0%",
+                "Physical power": "35.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On Successful Basic Attacks:",
+                  "cooldown": null,
+                  "name": "Blighted Strikes",
+                  "text": "• Reduce the Target's Healing by 45% for 3s.\n• Deal (+10% physical power) (+20% [BonusDamage]) Damage On-Hit.\n• Increases by up to 100% as the Target's Health decreases."
+                }
+              ],
+              "completed_item": true
+            },
+            "Demolisher": {
+              "stats": {
+                "Critical chance": "20.0%",
+                "Physical power": "45.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Puncture",
+                  "text": "• Ignore 25% of Physical Armor."
+                },
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Trauma",
+                  "text": "• Additionally, your Basic Attacks and Critical Strikes ignore 30% of Bonus Physical Armor."
+                }
+              ],
+              "completed_item": true
+            },
+            "Terminus": {
+              "stats": {
+                "Critical chance": "20.0%",
+                "Lifesteal": "12.0%",
+                "Physical power": "60.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On Overhealing from Lifesteal:",
+                  "cooldown": null,
+                  "name": "Anon",
+                  "text": "• Convert excess Healing into a Shield.\n• Max Shield size: (+85% physical power).\n• The Shield slowly decays 15s after leaving combat."
+                }
+              ],
+              "completed_item": true
+            },
+            "Mesmer": {
+              "stats": {
+                "Health": "250.0",
+                "Physical penetration": "10.0",
+                "Physical power": "55.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": "60s",
+                  "name": "Vengeful Shroud",
+                  "text": "• Gain a Spell Shield that blocks the next Ability."
+                }
+              ],
+              "completed_item": true
+            },
+            "Liberator": {
+              "stats": {
+                "Attack speed": "15.0%",
+                "Lifesteal": "7.0%",
+                "Physical power": "12.0"
+              },
+              "effects": [
+                {
+                  "active": true,
+                  "condition": "",
+                  "cooldown": "180s",
+                  "name": "Purifying Guard",
+                  "text": "• Cleanse all Debuffs.\n• Gain a 80 (+100% physical power) Shield for 2.5s."
+                }
+              ],
+              "completed_item": false
+            }
+          },
+          "perks": {
+            "Amplified Burst": "Vaporize has 15% more range.",
+            "Thraex": "Basic Attacks Mark an Enemy Hero for 3s. You deal +3% (+0.4% per level) Damage to them and take 1.5% (+0.35% per level) less Damage from them.",
+            "Alpha's Court": "Deal +6% Damage when no Allied Hero is within 800 Units.",
+            "Ferocity": "Gain +1% Total Attack Speed per Second in Hero Combat. Stacks infinitely and resets when Out of Combat."
+          }
+        },
+        "patch_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-24T06:45:00+00:00",
+          "reviewer": "Claude, 1.19 low-data plan review",
+          "reason": "New plan (24 Dec 2026) for a role the 23 Dec collection newly offers, authored from the kit, the hero's reviewed carry plan, the official 1.18.2, 1.19 and 1.19.1 notes and the current 1.19 item and blessing text (owner's standing instruction of 21 Dec 2026). Statz lists this role only on Diamond+ (18 games, 38.9%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
+          "alternative": "Play the carry plan when the draft has another mid laner.",
+          "limitation": "Statz lists mid TwinBlast only on Diamond+ (about 18 games). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "sources": [
+            {
+              "title": "Official 1.19 Crown of Winter patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+              "fetched_at": "2026-12-20T23:32:10+00:00"
+            },
+            {
+              "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+              "fetched_at": "2026-12-20T23:32:08+00:00"
+            },
+            {
+              "title": "Official 1.18.2 balance patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+              "fetched_at": "2026-12-20T23:32:11+00:00"
+            },
+            {
+              "title": "Statz Diamond+ hero build page (sample labelled 1.19; coverage only)",
+              "url": "https://statz.gg/predecessor/heroes/twinblast/build/midlane/diamond",
+              "fetched_at": "2026-12-23T12:20:10-06:00"
+            }
+          ]
+        },
+        "maintenance_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-24T06:45:00+00:00",
+          "reason": "New plan (24 Dec 2026). Statz lists this role only on Diamond+ (18 games, 38.9%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
+          "limitation": "Statz lists mid TwinBlast only on Diamond+ (about 18 games). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
+          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_samples": [
+            {
+              "bracket": "bronze",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "silver",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "gold",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "platinum",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "diamond",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "master",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "paragon",
+              "status": "unavailable"
+            }
+          ]
+        },
+        "experimental_role": true,
+        "auto_recommend": false,
+        "role_confidence": "Experimental role; manual planning",
+        "role_note": "An experimental alternative, not a default meta recommendation. It appears in automatic fill only if you deliberately lock it first."
+      },
+      {
+        "slug": "grux",
+        "role": "support",
+        "title": "Pull with Smash 'n Grab, drag a target into your carry with Stampede, stun the group with Warlord's Challenge",
+        "damage": "physical",
+        "style": "tank",
+        "core": [
+          "Dynamo",
+          "Xenia",
+          "Citadel"
+        ],
+        "finish": [
+          "Legacy",
+          "Unbroken Will",
+          "Giant's Ring"
+        ],
+        "crest": "Sanctification",
+        "augment": "Lust For Blood",
+        "eternal": "Krix",
+        "blessings": [
+          "Voracity",
+          "Cannibalism"
+        ],
+        "skill_priority": [
+          "Primary",
+          "Secondary",
+          "Alternate"
+        ],
+        "why": "Support Grux uses his crowd control rather than his duelling: Smash 'n Grab pulls everything in its path and stuns for 0.75s, Stampede drags heroes along his charge and slows by 40%, and Warlord's Challenge stuns everyone near him. Level Smash 'n Grab first, since it is the catch. The items are a support tank's: Dynamo makes each pull or stun a window in which the target takes 8% more damage, Xenia shields the ally you stand beside, and Citadel lowers the armor of heroes near you for your carry. Krix, reworked in 1.19, pays for the basic attacks a melee support lands in lane.",
+        "caution": "A missed Smash 'n Grab leaves him in melee range with no escape; channel it from behind the minions. Stampede carries him into the enemy team, so use it to bring a target back, not to dive. On support income his damage is low, and Lust For Blood needs full Bloodlust stacks, which a support rarely builds. Experimental: offlane and jungle stay his reviewed roles.",
+        "rune_note": "Authored for the stated kit and role. Blessings are checked against their Eternal and slot. No whole-loadout win rate is inferred.",
+        "sources": [
+          {
+            "title": "Official 1.19 Crown of Winter patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+            "fetched_at": "2026-12-20T23:32:10+00:00"
+          },
+          {
+            "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+            "fetched_at": "2026-12-20T23:32:08+00:00"
+          },
+          {
+            "title": "Official 1.18.2 balance patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+            "fetched_at": "2026-12-20T23:32:11+00:00"
+          }
+        ],
+        "author": "Claude, 1.19 low-data plan review",
+        "reviewed_at": "2026-12-24T06:45:00+00:00",
+        "patch": "1.19",
+        "item_notes": [
+          {
+            "item": "Dynamo",
+            "reason": "Health, armor and haste; immobilising an enemy makes them take 8% more damage for 2.5s, so Smash 'n Grab's stun, Stampede's drag and Warlord's Challenge each open a damage window for your team.",
+            "ability_keys": [
+              "Q",
+              "E",
+              "R"
+            ]
+          },
+          {
+            "item": "Xenia",
+            "reason": "Health, both armors and haste; standing within 200u of an ally shields them for 4s, so stay next to your carry when you are not engaging.",
+            "ability_keys": [
+              "Q"
+            ]
+          },
+          {
+            "item": "Citadel",
+            "reason": "Physical armor and nearby armor reduction support the committed melee trade. Bring the magic-defense slot forward against a magical lane.",
+            "ability_keys": [
+              "Q",
+              "R"
+            ]
+          },
+          {
+            "item": "Legacy",
+            "reason": "Magical defense and a threshold cleanse help preserve target access. Use Stampede deliberately; owning a cleanse does not stop every disengage.",
+            "ability_keys": [
+              "E"
+            ]
+          },
+          {
+            "item": "Unbroken Will",
+            "reason": "Health, magical armor and tenacity; being immobilised raises both armors by 25% for 2.5s. Buy it earlier into a magical lane.",
+            "ability_keys": [
+              "E",
+              "R"
+            ]
+          },
+          {
+            "item": "Giant's Ring",
+            "reason": "Health, armor and haste; basic attacks that hit you take 0.25s off your basic cooldowns, doubled for 6s after Warlord's Challenge, so Smash 'n Grab returns sooner in a long fight.",
+            "ability_keys": [
+              "R",
+              "Q"
+            ]
+          }
+        ],
+        "review_scope": "1.19 low-data plan review (24 Dec 2026): a new plan reasoned from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, with preconditions pinned to the 1.19 source text.",
+        "source_preconditions": {
+          "abilities": {
+            "LMB": "Melee basic attack dealing 62/64.87/67.89/71.07/74.4/77.89/81.53/85.32/89.27/93.37/97.62/102.03/106.59/111.3/116.17/121.19/126.37/131.7 (+85% physical power) physical damage.",
+            "RMB": "Using both weapons, Grux cleaves all Enemies in front of him, dealing [DoublePain_Damage] (+115/127.5/140/152.5/165% physical power) physical damage. \nDouble Pain applies on-hit effects twice and restores (+2% Max Health) (+4/6.5/9/11.5/14% Missing Health) Health for each Enemy Hero or Camp Leader it hits.",
+            "Q": "Grux raises his clubs in the air before smashing the ground, sending forth a shockwave that Pulls all Enemies in its path towards Grux, dealing 60/85/110/135/160 (+100% physical power) physical damage and Stunning them for 0.75s.\nRange increases based on Channel Duration.",
+            "E": "After a brief delay, Grux charges forward a long distance, dealing 80/125/170/215/260 (+120% physical power) physical damage to all Enemies he passes through and Slowing them by 40% for 1.2s.\nEnemy Heroes are dragged along the path with Grux.",
+            "R": "Grux slams his clubs together, Stunning all nearby Enemy Heroes for 0.75s. \nFor the next 8/10/12s, Grux gains 30/60/90% Attack Speed and empowers his attacks against Enemy Heroes to repeatedly steal 3/4/5 (+1.5% magical power) Physical Power on-hit, returning after 4s.\nThis abilities duration is extended by 0.5s on-hit when Grux attacks Enemy Heroes that are afflicted with Max Bloodlust stacks.",
+            "Passive": "Grux's basic attacks apply a Bleed on-hit, dealing 8/9/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24/25 (+1 per Level) (+30% physical power)(+20% magical power) physical damage over 5s, stacking up to 6 times."
+          },
+          "items": {
+            "Dynamo": {
+              "stats": {
+                "Ability haste": "10.0",
+                "Health": "300.0",
+                "Physical armor": "30.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On Immobilizing an Enemy:",
+                  "cooldown": null,
+                  "name": "Immobilizer",
+                  "text": "• They take 8% more damage for 2.5s."
+                },
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Adaptive Aggression",
+                  "text": "• Gain 20 Physical Power.\n• When your Magical Power > Bonus Physical Power.\n• Gain 30 Magical Power instead."
+                }
+              ],
+              "completed_item": true
+            },
+            "Xenia": {
+              "stats": {
+                "Ability haste": "10.0",
+                "Health": "200.0",
+                "Magical armor": "25.0",
+                "Physical armor": "30.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "When within 200u to an Ally Hero:",
+                  "cooldown": "10s",
+                  "name": "Xenos Guard",
+                  "text": "• Grant them a 50 (+10% health)(+5 per Level) Shield for 4s.\n• Cooldown is per Target."
+                },
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "",
+                  "text": "Restriction:\n• Subsequent applications to the same Hero within 10s are 50% effective."
+                }
+              ],
+              "completed_item": true
+            },
+            "Citadel": {
+              "stats": {
+                "Health": "300.0",
+                "Physical armor": "40.0",
+                "Physical power": "40.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "For each nearby Enemy Hero:",
+                  "cooldown": null,
+                  "name": "Fortification",
+                  "text": "• Gain 5 Physical Armor."
+                },
+                {
+                  "active": false,
+                  "condition": "Nearby Enemy Heroes:",
+                  "cooldown": null,
+                  "name": "Intimidation",
+                  "text": "• Have their Physical Armor decreased by 20%."
+                }
+              ],
+              "completed_item": true
+            },
+            "Legacy": {
+              "stats": {
+                "Health": "225.0",
+                "Magical armor": "40.0",
+                "Physical power": "40.0",
+                "Tenacity": "75.0%"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On going below 40% Health:",
+                  "cooldown": "60s",
+                  "name": "Tenacious Bravery",
+                  "text": "• Self Cleanse.\n• Gain CC Immunity for 3s."
+                }
+              ],
+              "completed_item": true
+            },
+            "Unbroken Will": {
+              "stats": {
+                "Health": "400.0",
+                "Magical armor": "45.0",
+                "Tenacity": "70.0%"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On being Immobilized:",
+                  "cooldown": null,
+                  "name": "Undying",
+                  "text": "• Increase your Physical Armor by 25% for 2.5s.\n• Increase your Magical Armor by 25% for 2.5s."
+                }
+              ],
+              "completed_item": true
+            },
+            "Giant's Ring": {
+              "stats": {
+                "Ability haste": "15.0",
+                "Health": "300.0",
+                "Physical armor": "50.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "When hit by Basic Attacks:",
+                  "cooldown": "0.5s",
+                  "name": "Retribution",
+                  "text": "• Reduce your Non-Ultimate Cooldowns by 0.25s."
+                },
+                {
+                  "active": false,
+                  "condition": "On casting your Ultimate:",
+                  "cooldown": "30s",
+                  "name": "Gigantism",
+                  "text": "• Gain 20% Hero Size.\n• Mitigate 8% of damage taken.\n• Double the effectiveness of Retribution for 6s."
+                }
+              ],
+              "completed_item": true
+            },
+            "Sanctification": {
+              "stats": {
+                "Base health regeneration": "50.0%",
+                "Gold per second": "1.75",
+                "Health": "120.0"
+              },
+              "effects": [
+                {
+                  "active": true,
+                  "condition": "",
+                  "cooldown": "120s",
+                  "name": "Safeguard",
+                  "text": "• Grants yourself and nearby Heroes a 150 (+8% health) Shield for 3s.\n• While the Shield holds, Heroes gain 50% Tenacity."
+                },
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Visionary",
+                  "text": "Gain Solstone.\n• Increase Ward Cap from 2 to 3."
+                },
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Pacifist",
+                  "text": "Receive diminishing Gold from Minion kills."
+                }
+              ],
+              "completed_item": false
+            }
+          },
+          "perks": {
+            "Lust For Blood": "Heal for 4-12.5% of damage dealt to Enemies afflicted with Max Bloodlust stacks. Increases with Hero Level.",
+            "Krix": "Damaging an Enemy Hero with a Basic Attack grants +5 Max Health, deals Bonus True Damage equal to 2% of your Max Health (minimum 10–60), and heals you for the damage dealt. The Damage and Max Health gain are 40% effective on Ranged Heroes (8–4s CD per Hero).",
+            "Voracity": "Heal for 3.5% of damage dealt to Heroes.",
+            "Cannibalism": "Takedowns permanently grant +25 Max Health."
+          }
+        },
+        "patch_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-24T06:45:00+00:00",
+          "reviewer": "Claude, 1.19 low-data plan review",
+          "reason": "New plan (24 Dec 2026) for a role the 23 Dec collection newly offers, authored from the kit, the hero's reviewed offlane plan, the official 1.18.2, 1.19 and 1.19.1 notes and the current 1.19 item and blessing text (owner's standing instruction of 21 Dec 2026). Statz lists this role only on Diamond+ (15 games, 66.7%), Master+ (9 games, 66.7%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
+          "alternative": "Play the offlane plan when the draft has another support.",
+          "limitation": "Statz lists support Grux only on Diamond+ (about 15 games) and Master+ (about 9). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "sources": [
+            {
+              "title": "Official 1.19 Crown of Winter patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+              "fetched_at": "2026-12-20T23:32:10+00:00"
+            },
+            {
+              "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+              "fetched_at": "2026-12-20T23:32:08+00:00"
+            },
+            {
+              "title": "Official 1.18.2 balance patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+              "fetched_at": "2026-12-20T23:32:11+00:00"
+            },
+            {
+              "title": "Statz Diamond+ hero build page (sample labelled 1.19; coverage only)",
+              "url": "https://statz.gg/predecessor/heroes/grux/build/support/diamond",
+              "fetched_at": "2026-12-23T12:19:55-06:00"
+            },
+            {
+              "title": "Statz Master+ hero build page (sample labelled 1.19; coverage only)",
+              "url": "https://statz.gg/predecessor/heroes/grux/build/support/master",
+              "fetched_at": "2026-12-23T12:20:22-06:00"
+            }
+          ]
+        },
+        "maintenance_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-24T06:45:00+00:00",
+          "reason": "New plan (24 Dec 2026). Statz lists this role only on Diamond+ (15 games, 66.7%), Master+ (9 games, 66.7%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
+          "limitation": "Statz lists support Grux only on Diamond+ (about 15 games) and Master+ (about 9). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
+          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_samples": [
+            {
+              "bracket": "bronze",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "silver",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "gold",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "platinum",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "diamond",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "master",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "paragon",
+              "status": "unavailable"
+            }
+          ]
+        },
+        "experimental_role": true,
+        "auto_recommend": false,
+        "role_confidence": "Experimental role; manual planning",
+        "role_note": "An experimental alternative, not a default meta recommendation. It appears in automatic fill only if you deliberately lock it first."
+      },
+      {
+        "slug": "mourn",
+        "role": "offlane",
+        "title": "Trade with Extract and Contagion, pull the offlaner with Abduct, mesmerize their engage with Beguile",
+        "damage": "magical",
+        "style": "tank",
+        "core": [
+          "Hexbound Bracers",
+          "Astral Catalyst",
+          "Unbroken Will"
+        ],
+        "finish": [
+          "Tainted Guard",
+          "Giant's Ring",
+          "Citadel"
+        ],
+        "crest": "Saphir's Mantle",
+        "augment": "Nightstalker",
+        "eternal": "Knell",
+        "blessings": [
+          "Frequency",
+          "Resonant Repair"
+        ],
+        "skill_priority": [
+          "Primary",
+          "Alternate",
+          "Secondary"
+        ],
+        "why": "Offlane Mourn trades in melee range: Extract empowers the next basic attack with magical damage that scales with physical power, magical power and 6% of his health and heals him for a share of his maximum health, and Contagion heals and armors him while it shreds the enemy's base armors. Abduct pulls the offlaner back into the trade and Beguile mesmerizes them when they jump in. Health items therefore raise both his damage and his healing, so the plan keeps Hexbound Bracers and Astral Catalyst from the support plan and adds health and armor for the longer lane.",
+        "caution": "Beguile and Abduct are channels that slow him, so a ranged offlaner can kite him; start trades only when Abduct lands. Eclipse is a map-wide vision and Contagion effect, not a duel tool in lane. Experimental: support stays his reviewed role.",
+        "rune_note": "Authored for the stated kit and role. Blessings are checked against their Eternal and slot. No whole-loadout win rate is inferred.",
+        "sources": [
+          {
+            "title": "Official 1.19 Crown of Winter patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+            "fetched_at": "2026-12-20T23:32:10+00:00"
+          },
+          {
+            "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+            "fetched_at": "2026-12-20T23:32:08+00:00"
+          },
+          {
+            "title": "Official 1.18.2 balance patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+            "fetched_at": "2026-12-20T23:32:11+00:00"
+          }
+        ],
+        "author": "Claude, 1.19 low-data plan review",
+        "reviewed_at": "2026-12-24T06:45:00+00:00",
+        "patch": "1.19",
+        "item_notes": [
+          {
+            "item": "Hexbound Bracers",
+            "reason": "Health, mana, haste and heal power; damage taken restores mana, and hero basic attacks deal less damage to you. Its heal and shield power was reduced to 8% in 1.17.",
+            "ability_keys": [
+              "Q",
+              "Passive"
+            ]
+          },
+          {
+            "item": "Astral Catalyst",
+            "reason": "Takedowns return Eclipse sooner and damage against shielded targets rises; mana and haste support repeated Contagion.",
+            "ability_keys": [
+              "R",
+              "Q"
+            ]
+          },
+          {
+            "item": "Unbroken Will",
+            "reason": "Health, magical armor and tenacity; being immobilised raises both armors by 25% for 2.5s, which keeps him in the trade while he channels.",
+            "ability_keys": [
+              "RMB",
+              "E"
+            ]
+          },
+          {
+            "item": "Tainted Guard",
+            "reason": "Health, physical armor and haste; basic attacks that hit you cut the attacker's healing by 45% and make them bleed, which answers a sustaining melee offlaner.",
+            "ability_keys": [
+              "Passive"
+            ]
+          },
+          {
+            "item": "Giant's Ring",
+            "reason": "Health, armor and haste; basic attacks that hit you take 0.25s off your basic cooldowns, so Contagion and Abduct return sooner in an extended trade, and its health raises Extract.",
+            "ability_keys": [
+              "Passive",
+              "Q"
+            ]
+          },
+          {
+            "item": "Citadel",
+            "reason": "Health, armor and physical power; nearby enemy heroes lose 20% physical armor, and its physical power adds to Extract and Clobber.",
+            "ability_keys": [
+              "LMB",
+              "Passive"
+            ]
+          }
+        ],
+        "review_scope": "1.19 low-data plan review (24 Dec 2026): a new plan reasoned from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, with preconditions pinned to the 1.19 source text.",
+        "source_preconditions": {
+          "abilities": {
+            "LMB": "Melee basic attack dealing 63/66.22/69.61/73.18/76.91/80.82/84.91/89.16/93.59/98.19/102.96/107.91/113.02/118.31/123.78/129.41/135.22/141.2 (+85% physical power) physical damage.",
+            "RMB": "Channel for up to 3s, Slowing yourself by 25% and wind up your vines, increasing their range over 1s. After 3s the ability will be cancelled and go on a 50% cooldown.\nConfirm to unleash the vines that will collide with the first enemy target hit dealing 80/125/170/215/260 (+85% magical power) magical damage, Pulling them towards Mourn and Slowing them by 90% for 0.75s.",
+            "Q": "Mourn vomits magical bugs that attach to nearby Heroes and Monsters. \nMourn and Allied Heroes hit restore 3/6/9/12/15 (+7% magical power) health every 0.5s for 3s, gaining 5 (+8% Physical Armor) Physical Armor and 5 (+8% Magical Armor) Magical Armor for the same duration.\nEnemies take 8/12/16/20/24 (+8% magical power) magical damage every 0.5s for 3s and have their Base Physical Armor and Base Magical Armor reduced by 5 and their Bonus Physical Armor and Bonus Magical Armor reduced by 12%.",
+            "E": "Mourn channels energy into his fist for up to 2.1s, expanding up to 800u over 1.5s. While channeling, Mourn gains 20% Damage Reduction and Slows himself by 30%.\nAt the end of the duration, or upon reactivation, Enemies within take 80/110/140/170/200 (+45% magical power) magical damage and are Mesmerized for 0.45-1.2s (based on 0-1.5s channel duration).",
+            "R": "Mourn channels to absorb all light from the map for 4s, causing all Enemy Heroes to have massively reduced vision.\nAdditionally, Mourn applies Contagion to all Heroes in the world and gains 40/60/80% Movement Speed for the duration.",
+            "Passive": "Mourn's next basic attack will deal an additional 20/28/36/44/52/60/68/76/84/92/100/108/116/124/132/140/148/156 (+50% magical power)(+90% physical power)(+6% health) magical damage to all targets hit. Damaging an Enemy Target will restore (3%/5%/7%/9% Maximum Health) Health."
+          },
+          "items": {
+            "Hexbound Bracers": {
+              "stats": {
+                "Ability haste": "10.0",
+                "Heal and shield power": "8.0%",
+                "Health": "375.0",
+                "Mana": "300.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Mana Reactor",
+                  "text": "• Restore Mana equal to 15% of damage taken.\n• Reduced to 5% when damaged by Non-Heroes.\n• Based on your Missing Mana, gain 1-3 additional Mana Regen."
+                },
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Hexed Guard",
+                  "text": "• Take 8 (+1 per Level) less damage from Hero Basic Attacks."
+                }
+              ],
+              "completed_item": true
+            },
+            "Astral Catalyst": {
+              "stats": {
+                "Ability haste": "25.0",
+                "Magical power": "85.0",
+                "Mana": "250.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Ravenous",
+                  "text": "• Hero Kills reduce your Ultimate Cooldown by 25%.\n• Hero Assists reduce your Ultimate Cooldown by 15%."
+                },
+                {
+                  "active": false,
+                  "condition": "On damaging a Shielded Target:",
+                  "cooldown": null,
+                  "name": "Event Horizon",
+                  "text": "• Deal 40% bonus Damage.\n• Does not exceed the size of the Shield."
+                }
+              ],
+              "completed_item": true
+            },
+            "Unbroken Will": {
+              "stats": {
+                "Health": "400.0",
+                "Magical armor": "45.0",
+                "Tenacity": "70.0%"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On being Immobilized:",
+                  "cooldown": null,
+                  "name": "Undying",
+                  "text": "• Increase your Physical Armor by 25% for 2.5s.\n• Increase your Magical Armor by 25% for 2.5s."
+                }
+              ],
+              "completed_item": true
+            },
+            "Tainted Guard": {
+              "stats": {
+                "Ability haste": "8.0",
+                "Health": "250.0",
+                "Physical armor": "55.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On being hit by a Basic Attack:",
+                  "cooldown": null,
+                  "name": "Blighted Thorns",
+                  "text": "• Reduce the Source's Healing by 45% for 3s.\n• Apply a Bleed dealing 30 (+30% physical armor) Damage over 3s."
+                }
+              ],
+              "completed_item": true
+            },
+            "Giant's Ring": {
+              "stats": {
+                "Ability haste": "15.0",
+                "Health": "300.0",
+                "Physical armor": "50.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "When hit by Basic Attacks:",
+                  "cooldown": "0.5s",
+                  "name": "Retribution",
+                  "text": "• Reduce your Non-Ultimate Cooldowns by 0.25s."
+                },
+                {
+                  "active": false,
+                  "condition": "On casting your Ultimate:",
+                  "cooldown": "30s",
+                  "name": "Gigantism",
+                  "text": "• Gain 20% Hero Size.\n• Mitigate 8% of damage taken.\n• Double the effectiveness of Retribution for 6s."
+                }
+              ],
+              "completed_item": true
+            },
+            "Citadel": {
+              "stats": {
+                "Health": "300.0",
+                "Physical armor": "40.0",
+                "Physical power": "40.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "For each nearby Enemy Hero:",
+                  "cooldown": null,
+                  "name": "Fortification",
+                  "text": "• Gain 5 Physical Armor."
+                },
+                {
+                  "active": false,
+                  "condition": "Nearby Enemy Heroes:",
+                  "cooldown": null,
+                  "name": "Intimidation",
+                  "text": "• Have their Physical Armor decreased by 20%."
+                }
+              ],
+              "completed_item": true
+            },
+            "Saphir's Mantle": {
+              "stats": {
+                "Health": "180.0",
+                "Magical armor": "5.0",
+                "Physical armor": "8.0"
+              },
+              "effects": [
+                {
+                  "active": true,
+                  "condition": "",
+                  "cooldown": "75s",
+                  "name": "Atlas",
+                  "text": "• Increase your Size and Max Health by 10% for 6s.\n• Deal 60 (+1.25% health) Damage to nearby Heroes.\n• After the duration, permanently increase your Max Health by 20% of the Damage dealt."
+                }
+              ],
+              "completed_item": false
+            }
+          },
+          "perks": {
+            "Nightstalker": "Eclipse's bonus Movement Speed is increased to 70%/120%/200%.",
+            "Knell": "Basic Attacks and Abilities against Enemy Heroes apply a stack of Rust for 4s. Each stack shreds 2% (+0.2% per Level) Physical Armor and Magical Armor, stacking up to 4 times. You gain 70% of the Armors Shredded.",
+            "Frequency": "Gain 2% Total Attack Speed and 2 Ability Haste per Rust stack currently applied.",
+            "Resonant Repair": "Whenever you are Immobilized, gain +20 Tenacity and restore 3.5% of your Maximum Health over 4s."
+          }
+        },
+        "patch_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-24T06:45:00+00:00",
+          "reviewer": "Claude, 1.19 low-data plan review",
+          "reason": "New plan (24 Dec 2026) for a role the 23 Dec collection newly offers, authored from the kit, the hero's reviewed support plan, the official 1.18.2, 1.19 and 1.19.1 notes and the current 1.19 item and blessing text (owner's standing instruction of 21 Dec 2026). Statz lists this role only on Diamond+ (22 games, 54.5%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
+          "alternative": "Play the support plan when the draft has another offlaner.",
+          "limitation": "Statz lists offlane Mourn only on Diamond+ (about 22 games). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "sources": [
+            {
+              "title": "Official 1.19 Crown of Winter patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+              "fetched_at": "2026-12-20T23:32:10+00:00"
+            },
+            {
+              "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+              "fetched_at": "2026-12-20T23:32:08+00:00"
+            },
+            {
+              "title": "Official 1.18.2 balance patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+              "fetched_at": "2026-12-20T23:32:11+00:00"
+            },
+            {
+              "title": "Statz Diamond+ hero build page (sample labelled 1.19; coverage only)",
+              "url": "https://statz.gg/predecessor/heroes/mourn/build/offlane/diamond",
+              "fetched_at": "2026-12-23T12:19:59-06:00"
+            }
+          ]
+        },
+        "maintenance_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-24T06:45:00+00:00",
+          "reason": "New plan (24 Dec 2026). Statz lists this role only on Diamond+ (22 games, 54.5%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
+          "limitation": "Statz lists offlane Mourn only on Diamond+ (about 22 games). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
+          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_samples": [
+            {
+              "bracket": "bronze",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "silver",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "gold",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "platinum",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "diamond",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "master",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "paragon",
+              "status": "unavailable"
+            }
+          ]
+        },
+        "experimental_role": true,
+        "auto_recommend": false,
+        "role_confidence": "Experimental role; manual planning",
+        "role_note": "An experimental alternative, not a default meta recommendation. It appears in automatic fill only if you deliberately lock it first."
+      },
+      {
+        "slug": "faith",
+        "role": "midlane",
+        "title": "Root and poke as a utility mage, keep Benediction for the fight, heal the lane you roam to",
+        "damage": "magical",
+        "style": "mage",
+        "core": [
+          "Timewarp",
+          "Lunaria",
+          "Megacosm"
+        ],
+        "finish": [
+          "Oblivion Crown",
+          "Caustica",
+          "Spellbreaker"
+        ],
+        "crest": "Epoch",
+        "augment": "Libellus",
+        "eternal": "Exarch",
+        "blessings": [
+          "Revelation",
+          "Fervour"
+        ],
+        "skill_priority": [
+          "Secondary",
+          "Primary",
+          "Alternate"
+        ],
+        "why": "Mid Faith is a utility mage: Binding Verse roots from long range and deals 60% magical power, Sacred Tome slows a group and cuts their damage, and Benediction knocks back, stuns and heals the team. The solo lane gives her the levels to rank Binding Verse first. Timewarp's haste and Chime return Binding Verse and Sacred Tome sooner, Lunaria keeps her heals useful by storing your damage as healing for the next ally you heal, and Megacosm adds health-based damage to every spell. Libellus's tomes still cut your basic cooldowns when they hit a hero.",
+        "caution": "Her damage is lower than a mage built only for damage, and she has no dash: her airborne double jump repositions but does not escape a stun. Epoch's stasis is the plan's answer to a diver. Experimental: support stays her reviewed role.",
+        "rune_note": "Authored for the stated kit and role. Blessings are checked against their Eternal and slot. No whole-loadout win rate is inferred.",
+        "sources": [
+          {
+            "title": "Official 1.19 Crown of Winter patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+            "fetched_at": "2026-12-21T12:12:42-06:00"
+          },
+          {
+            "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+            "fetched_at": "2026-12-21T12:12:40-06:00"
+          },
+          {
+            "title": "Official 1.18.2 balance patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+            "fetched_at": "2026-12-21T12:12:44-06:00"
+          }
+        ],
+        "author": "Claude, 1.19 low-data plan review",
+        "reviewed_at": "2026-12-24T06:45:00+00:00",
+        "patch": "1.19",
+        "item_notes": [
+          {
+            "item": "Timewarp",
+            "reason": "Magical power, 25 haste and mana regeneration; every 8s Chime removes 1s from your basic cooldowns, so Binding Verse and Sacred Tome return sooner.",
+            "ability_keys": [
+              "Q",
+              "RMB"
+            ]
+          },
+          {
+            "item": "Lunaria",
+            "reason": "The most magical power and heal and shield power of the three; damage you deal fills charges that Mending spends to heal the lowest ally, so Binding Verse, Sacred Tome and Libellus poke become healing.",
+            "ability_keys": [
+              "Q",
+              "RMB",
+              "LMB"
+            ]
+          },
+          {
+            "item": "Megacosm",
+            "reason": "Magical power, haste and health; ability damage burns 2.5% of the target's maximum health over 3s, so Binding Verse and Sacred Tome deal more to tanks.",
+            "ability_keys": [
+              "Q",
+              "RMB"
+            ]
+          },
+          {
+            "item": "Oblivion Crown",
+            "reason": "Raises magical power by 25%; buy it once Binding Verse and Benediction already hit reliably.",
+            "ability_keys": [
+              "Q",
+              "R"
+            ]
+          },
+          {
+            "item": "Caustica",
+            "reason": "Magical power and mana regeneration; ignores 35% of magical armor, for teams that stack it.",
+            "ability_keys": [
+              "Q",
+              "RMB",
+              "R"
+            ]
+          },
+          {
+            "item": "Spellbreaker",
+            "reason": "Magical power, magical armor and haste; its spell shield blocks the next ability, which protects her from a catch.",
+            "ability_keys": [
+              "R"
+            ]
+          }
+        ],
+        "review_scope": "1.19 low-data plan review (24 Dec 2026): a new plan reasoned from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, with preconditions pinned to the 1.19 source text.",
+        "source_preconditions": {
+          "abilities": {
+            "LMB": "Ranged basic attack dealing 52 (+55% physical power) physical damage.",
+            "RMB": "Faith lobs a holy tome that bounces off walls, dealing 55/80/105/130/155 (+35% magical power) magical damage on impact, applying a 35/37.5/40/42.5/45% Slow for 1.5s and reducing enemy damage dealt by 6/7/8/9/10% for 1.75s.\nThe tome expands over 2.5s, up to 350u, dealing 10/15/20/25/30 (+5% magical power) damage every 0.5s. Enemies hit will receive the Slow and the reduced damage dealt debuff again for another 1s.",
+            "Q": "Release a radiant sigil of binding energy that pierces Enemies, dealing 80/115/150/185/220 (+60% magical power) damage and Rooting Enemies hit for 1.45/1.5/1.55/1.6/1.65s.",
+            "E": "Faith targets an ally and channels a heal, restoring 42/66.5/91/115.5/140 (+35% magical power) health over 1.4s.\nAfter the channel, the ally will be blessed again, restoring 35/60/85/110/135 (+35% magical power) health instantly and granting both of you 40% decaying movement speed for 1.5s.",
+            "R": "Unleash a shockwave that deals 100/200/300 (+50% magical power) magical damage and Knocks Back Enemies, Stunning them for 0.75s. \nThe shockwave also restores 125/250/375 (+65% magical power) Health to Faith and her Allies.\nAfterwards, a heavenly aura is projected for 5.5s, Healing Faith and her Allies for a total of 400/680/960 (+110% magical power) over the duration. Faith also gains 20/28/36% Movement Speed while the aura is active.",
+            "Passive": "While airborne, Faith can jump again to twirl upwards 800u in her current movement direction. \nAdditionally, damaging Heroes has a chance to drop Heavenly Shards near the target that last for 12s:\n• Basic Attacks: 12% chance.\n• Ability hits: 30% chance.\n• Killing Minions or Monsters also has a 20% chance to drop Heavenly Shards.\nHeavenly Shards can be picked up by walking over them, granting Faith 30% decaying movement speed and 4% Max Mana Regen for 2s."
+          },
+          "items": {
+            "Timewarp": {
+              "stats": {
+                "Ability haste": "25.0",
+                "Base mana regeneration": "125.0%",
+                "Magical power": "75.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "Every 8s:",
+                  "cooldown": null,
+                  "name": "Chime",
+                  "text": "• Subtract 1s from Non-Ultimate Cooldowns."
+                }
+              ],
+              "completed_item": true
+            },
+            "Lunaria": {
+              "stats": {
+                "Ability haste": "10.0",
+                "Heal and shield power": "15.0%",
+                "Magical power": "55.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On dealing damage to Heroes:",
+                  "cooldown": null,
+                  "name": "Incandescence",
+                  "text": "• Gain charges equal to 25% of damage dealt.\n• Charge Limit: 100-250, based on Level."
+                },
+                {
+                  "active": false,
+                  "condition": "On Healing or Shielding an Ally Hero:",
+                  "cooldown": null,
+                  "name": "Mending",
+                  "text": "• Consume all Incandescence charges.\n• Heal them for the amount.\n• Prioritizes Lowest Health Target."
+                }
+              ],
+              "completed_item": true
+            },
+            "Megacosm": {
+              "stats": {
+                "Ability haste": "15.0",
+                "Health": "250.0",
+                "Magical power": "65.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On dealing Ability Damage:",
+                  "cooldown": null,
+                  "name": "Disintegrate",
+                  "text": "• Deal 2.5% of Target's Max Health as Damage over 3s.\n• Additional applications refresh the duration."
+                },
+                {
+                  "active": false,
+                  "condition": "On dealing Ability Damage to Heroes:",
+                  "cooldown": null,
+                  "name": "Star Killer",
+                  "text": "• Deal 6% of Target's Bonus Health as Damage over 3s."
+                }
+              ],
+              "completed_item": true
+            },
+            "Oblivion Crown": {
+              "stats": {
+                "Magical power": "120.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Eradicate",
+                  "text": "• Increase your Magical Power by 25%."
+                }
+              ],
+              "completed_item": true
+            },
+            "Caustica": {
+              "stats": {
+                "Base mana regeneration": "100.0%",
+                "Magical power": "75.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Magus",
+                  "text": "• Ignore 35% of Magical Armor."
+                },
+                {
+                  "active": false,
+                  "condition": "On dealing Ability Damage to a Hero:",
+                  "cooldown": null,
+                  "name": "Arcane Might",
+                  "text": "• While they are above 50% Health.\n• For every point of Bonus Magical Armor they possess.\n• Deal 0.2% more Damage."
+                }
+              ],
+              "completed_item": true
+            },
+            "Spellbreaker": {
+              "stats": {
+                "Ability haste": "15.0",
+                "Magical armor": "40.0",
+                "Magical power": "75.0"
+              },
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": "60s",
+                  "name": "Veil",
+                  "text": "• Gain a Spell Shield that blocks the next Ability."
+                },
+                {
+                  "active": false,
+                  "condition": "While Veil is active:",
+                  "cooldown": null,
+                  "name": "Malefic",
+                  "text": "• Increase your Magical Power by 15%."
+                }
+              ],
+              "completed_item": true
+            },
+            "Epoch": {
+              "stats": {
+                "Ability haste": "8.0",
+                "Magical power": "30.0",
+                "Mana": "200.0"
+              },
+              "effects": [
+                {
+                  "active": true,
+                  "condition": "",
+                  "cooldown": "165s",
+                  "name": "Stasis Device",
+                  "text": "• Enter Stasis for 2.5s."
+                }
+              ],
+              "completed_item": false
+            }
+          },
+          "perks": {
+            "Libellus": "Casting an Ability grants you a small Tome for 5s (Max: 2). Basic Attacking an Enemy sends the tome at them, dealing 8 (+4 per Level) (+20% magical power) magical damage. If it's a Hero, reduce Basic Ability Cooldowns by 1s.",
+            "Exarch": "Heals or Shields grant the Target (including self) +10% Total Attack Speed and +10% Magic Damage On-Hit for 4s.",
+            "Revelation": "Ability casts reduce Basic Ability Cooldowns by 0.3s.",
+            "Fervour": "Basic Attacks against Enemy Heroes heal you and Allies within 1000 Units for 2 (+0.5 per level)(+5% Magical Power)."
+          }
+        },
+        "patch_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-24T06:45:00+00:00",
+          "reviewer": "Claude, 1.19 low-data plan review",
+          "reason": "New plan (24 Dec 2026) for a role the 23 Dec collection newly offers, authored from the kit, the hero's reviewed support plan, the official 1.18.2, 1.19 and 1.19.1 notes and the current 1.19 item and blessing text (owner's standing instruction of 21 Dec 2026). Statz lists this role only on Master+ (26 games, 57.7%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
+          "alternative": "Play the support plan when the draft has another mid laner.",
+          "limitation": "Statz lists mid Faith only on Master+ (about 26 games). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "sources": [
+            {
+              "title": "Official 1.19 Crown of Winter patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+              "fetched_at": "2026-12-21T12:12:42-06:00"
+            },
+            {
+              "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+              "fetched_at": "2026-12-21T12:12:40-06:00"
+            },
+            {
+              "title": "Official 1.18.2 balance patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+              "fetched_at": "2026-12-21T12:12:44-06:00"
+            },
+            {
+              "title": "Statz Master+ hero build page (sample labelled 1.19; coverage only)",
+              "url": "https://statz.gg/predecessor/heroes/faith/build/midlane/master",
+              "fetched_at": "2026-12-23T12:20:24-06:00"
+            }
+          ]
+        },
+        "maintenance_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-24T06:45:00+00:00",
+          "reason": "New plan (24 Dec 2026). Statz lists this role only on Master+ (26 games, 57.7%), samples labelled patch 1.19 and too small to judge a build. They are not pooled.",
+          "limitation": "Statz lists mid Faith only on Master+ (about 26 games). Experimental: the 23 Dec 2026 collection is the first to offer this role, on a small sample, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the current item and blessing text, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
+          "rank_note": "Pred.gg game data cannot be read since late November 2026, so no rank sample is attached.",
+          "rank_samples": [
+            {
+              "bracket": "bronze",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "silver",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "gold",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "platinum",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "diamond",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "master",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "paragon",
+              "status": "unavailable"
+            }
+          ]
+        },
+        "experimental_role": true,
+        "auto_recommend": false,
+        "role_confidence": "Experimental role; manual planning",
+        "role_note": "An experimental alternative, not a default meta recommendation. It appears in automatic fill only if you deliberately lock it first."
+      },
+      {
         "slug": "wukong",
         "style": "bruiser",
         "damage": "physical",
@@ -51093,7 +52780,7 @@
       "kind": "1.18 strategy review",
       "patch": "1.18",
       "summary": {
-        "changed": 16,
+        "changed": 21,
         "checked and retained": 92,
         "unresolved": 0
       },
@@ -51386,11 +53073,11 @@
         }
       },
       "summary": {
-        "changed": 39,
+        "changed": 44,
         "checked and retained": 69,
         "unresolved": 0
       },
-      "new_hero_gap": "Faith, new in 1.19, has a reviewed support plan from 21 Dec 2026, reasoned from her official kit and the item text; she has no grade because no source this app reads has a Faith role sample yet. Kaelen Support, Kaelen Offlane and Zinx Midlane received their first plans the same day, and after the PR 281 verification every other hero and role a rank offers did too (Morigesh Offlane, Yin Carry, and experimental plans for Dekker Carry, Murdock Offlane, Eden Jungle, Midlane and Offlane, Howitzer Offlane, Lt. Belica Carry, Maco Midlane, Yurei Offlane and, in the supplement, Baron Valmont Offlane). Baron Valmont Midlane (the 1.17 supplement) moves to 1.19 with the packet; its loadout definitions cite the six live checksum bundles.",
+      "new_hero_gap": "Faith, new in 1.19, has a reviewed support plan from 21 Dec 2026, reasoned from her official kit and the item text; she has no grade because no source this app reads has a Faith role sample yet. Kaelen Support, Kaelen Offlane and Zinx Midlane received their first plans the same day, and after the PR 281 verification every other hero and role a rank offers did too (Morigesh Offlane, Yin Carry, and experimental plans for Dekker Carry, Murdock Offlane, Eden Jungle, Midlane and Offlane, Howitzer Offlane, Lt. Belica Carry, Maco Midlane, Yurei Offlane and, in the supplement, Baron Valmont Offlane). On 24 Dec 2026 the first 1.19 collection offered five more pairs, which received experimental plans: Skylar Midlane, TwinBlast Midlane, Grux Support, Mourn Offlane and Faith Midlane. Baron Valmont Midlane (the 1.17 supplement) moves to 1.19 with the packet; its loadout definitions cite the six live checksum bundles.",
       "loadout_definitions": {
         "Adaptive Plating": {
           "description": "Taking Physical Damage or Magical Damage grants +1% Armor of that type (Max 10 Stacks per type). Stacks reset out of Hero Combat.",

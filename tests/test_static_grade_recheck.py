@@ -1,4 +1,5 @@
 import copy, datetime as dt, json, unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import predecessor_meta as m
@@ -83,7 +84,9 @@ class GradeRecheckValidationTests(unittest.TestCase):
 
     def faith_bundle(self):
         slugs = {e['slug'] for e in self.entries} | {p['slug'] for p in self.packet['guidance']['builds']}
-        return {'heroes': {s: {'abilities': [{'key': k} for k in ('LMB', 'RMB', 'Q', 'E', 'R', 'Passive')]} for s in slugs if s != 'valmont'}}
+        entry = next(e for e in m.patch_support.load_additions()['additions'] if 'faith' in e['heroes'])
+        return {'heroes': {s: {'abilities': [{'key': k} for k in ('LMB', 'RMB', 'Q', 'E', 'R', 'Passive')]} for s in slugs if s != 'valmont'},
+                'official': {'articles': [{'version': entry['patch'], 'fingerprint': entry['fingerprint']}]}}
 
     def test_official_kit_counterplay_holds_once_a_source_lists_the_hero(self):
         # 24 Dec 2026: Statz listed Faith on 23 Dec, so the roster no longer records her official kit; the additions
@@ -98,6 +101,19 @@ class GradeRecheckValidationTests(unittest.TestCase):
                 m.validate_guidance_packet(self.packet, self.faith_bundle())
             with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
                 m.validate_guidance_packet(self.packet, None)
+
+    def test_official_kit_fallback_needs_the_entry_patch_and_its_verified_article(self):
+        # Muse review of PR 281: the additions-file fallback holds only for an entry of the packet's or build pass's patch
+        # whose fingerprint matches the bundle's verified article.
+        stale = self.faith_bundle(); stale['official']['articles'][0]['fingerprint'] = '0' * 64
+        with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
+            m.validate_guidance_packet(self.packet, stale)
+        additions = copy.deepcopy(m.patch_support.load_additions())
+        for e in additions['additions']: e['patch'] = '1.17'
+        with patch.object(m.patch_support, 'load_additions', return_value=additions):
+            for bundle in (None, self.faith_bundle()):
+                with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
+                    m.validate_guidance_packet(self.packet, bundle)
 
     def test_recheck_must_be_a_date(self):
         self.rejects(self.moved, lambda e: e.update(rechecked_at=20260927), 'recheck')

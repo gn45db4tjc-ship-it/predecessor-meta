@@ -5808,7 +5808,13 @@ def validate_guidance_packet(packet,bundle):
         # the official source (24 Dec 2026, after Statz added Faith on 23 Dec).
         def official_kit_source(slug,source):
             kit=((bundle.get('heroes',{}).get(slug) or {}).get('official_kit') or {}) if bundle else {}
-            if not kit.get('source'):kit=next((h.get('official_kit') or {} for e in patch_support.load_additions().get('additions',[]) for s,h in e.get('heroes',{}).items() if s==slug),{})
+            if not kit.get('source'):
+                # The fallback holds only for an additions entry of this packet's or build pass's patch whose fingerprint
+                # still matches the bundle's verified article of that patch (24 Dec 2026, Muse review of PR 281).
+                patches={packet['patch'],(packet['guidance'].get('build_patch_review') or {}).get('patch')}-{None}
+                articles={a.get('version'):a.get('fingerprint') for a in ((bundle or {}).get('official') or {}).get('articles') or [] if isinstance(a,dict)}
+                kit=next((h.get('official_kit') or {} for e in patch_support.load_additions().get('additions',[]) for s,h in e.get('heroes',{}).items()
+                          if s==slug and e.get('patch') in patches and (not bundle or articles.get(e.get('patch'))==e.get('fingerprint'))),{})
             return bool(kit.get('source')) and source==kit['source'] and source.startswith(OFFICIAL_ORIGIN+'/en-US/news/patch-notes/')
         def ability_texts(slug,texts):
             return isinstance(texts,dict) and bool(texts) and all(k in ('LMB','RMB','Q','E','R','Passive') and isinstance(t,str) and t.strip() for k,t in texts.items()) and (not bundle or slug in bundle.get('heroes',{}))

@@ -5,6 +5,7 @@
 // Synthetic observations; this fixture never enters a published bundle.
 const test = require('node:test'), assert = require('node:assert/strict'), M = require('../engine.js');
 const recent = new Date(Date.now() - 2 * 3600000).toISOString();
+const judged = new Date(Date.now() - 3 * 3600000).toISOString(); // the sample a grade was judged on
 function bundle({source = 'statz', statzPatch = '1.19', played = 1200, pages = 'ok', segment = 'gold', label = 'Gold+'} = {}) {
   const ranked = segment[0].toUpperCase() + segment.slice(1);
   return {schema: 3, generated_at: recent, patch: statzPatch, bracket: {segment, label, statz_ranked_field: [ranked]},
@@ -15,7 +16,7 @@ function bundle({source = 'statz', statzPatch = '1.19', played = 1200, pages = '
     scoped_statistics: {status: 'failed', patch: null, roles: {}},
     guidance: {status: 'reviewed for current patch', patch: '1.19', meta_review: {...(source ? {sample_source: source} : {}),
       bracket: 'gold', bracket_label: 'Gold+', patch: '1.19', mode: 'RANKED',
-      entries: [{slug: 'strong', role: 'jungle', tier: 'A', evidence: {winRate: 53, matches: 1100}}]}}};
+      entries: [{slug: 'strong', role: 'jungle', tier: 'A', evidence: {winRate: 53, matches: 1100, fetched_at: judged}}]}}};
 }
 
 test('a Statz-authored grade is active on a fresh Statz sample of the same rank and patch', () => {
@@ -106,5 +107,36 @@ test('a Statz-backed grade is withheld when the role row names another rank, pat
     assert.equal(M.create(unlabelled).metaReview('strong', 'jungle').active, false);
     const undated = make(); delete undated.heroes.strong.roles.jungle.fetched_at;
     assert.equal(M.create(undated).metaReview('strong', 'jungle').active, false);
+  }
+});
+
+// 24 Dec 2026 (Muse review of PR 281): the rank field is checked on its own, a collection that does not name its Statz
+// field proves nothing, an interim review needs a sample label distinct from its patch, and a grade never activates on a
+// role sample older than the one it was judged on (so grades rechecked on Statz's 1.19 sample ignore earlier collections).
+test('the role row rank field alone withholds a Statz-backed grade', () => {
+  for (const make of [bundle, interim]) {
+    const ranked = make(); ranked.heroes.strong.roles.jungle.ranked = 'Silver';
+    assert.equal(M.create(ranked).metaReview('strong', 'jungle').active, false);
+    const unnamed = make(); delete unnamed.bracket.statz_ranked_field;
+    assert.equal(M.create(unnamed).metaReview('strong', 'jungle').active, false);
+  }
+});
+
+test('an interim review whose sample label equals its patch is not interim', () => {
+  const same = interim({samplePatch: '1.19'});
+  assert.equal(M.create(same).metaReview('strong', 'jungle').active, false);
+  assert.equal(M.create(same).metaReview('strong', 'jungle').sample_patch, null);
+});
+
+test('a Statz grade never activates on a role sample older than the one it was judged on', () => {
+  const earlier = new Date(Date.now() - 4 * 3600000).toISOString();
+  for (const make of [bundle, interim]) {
+    const older = make(); older.heroes.strong.roles.jungle.fetched_at = earlier;
+    const r = M.create(older).metaReview('strong', 'jungle');
+    assert.equal(r.active, false); assert.equal(r.status, 'Review covers a different cohort');
+    const undatedReview = make(); delete undatedReview.guidance.meta_review.entries[0].evidence.fetched_at;
+    assert.equal(M.create(undatedReview).metaReview('strong', 'jungle').active, false);
+    const same = make(); same.heroes.strong.roles.jungle.fetched_at = judged;
+    assert.equal(M.create(same).metaReview('strong', 'jungle').active, true);
   }
 });
