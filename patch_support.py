@@ -152,6 +152,15 @@ def apply(bundle, packet, validate, clean, capabilities):
         validate(supplement, bundle)
         for plan in data['plans']:
             g['builds'] = [p for p in g.get('builds', []) if (p['slug'], p['role']) != (plan['slug'], plan['role'])] + [copy.deepcopy(plan)]
+            # A supplement plan's role is selectable like a packet plan's (predecessor_meta.add_planning_roles runs before this
+            # step, so it never saw these plans; Codex VERIFY-7 on PR 281 found Valmont Offlane unselectable). No sample is
+            # created; a role the source already offers keeps its sample and order.
+            hero = bundle.get('heroes', {}).get(plan['slug'])
+            if isinstance(hero, dict) and plan['role'] not in hero.get('roles_order', []):
+                label = 'Experimental editorial planning role' if plan.get('experimental_role') else 'Reviewed planning role'
+                hero.setdefault('roles_order', []).append(plan['role'])
+                hero.setdefault('role_evidence', {})[plan['role']] = '%s (supplement, build review %s)' % (label, build_pass['patch'])
+                hero.setdefault('roles', {}).setdefault(plan['role'], {'status': 'unavailable', 'error': label + '; no Statz role sample in this bracket.'})
         build_pass['summary'] = {k: sum(p.get('patch_review', {}).get('result') == k for p in g['builds']) for k in ('changed', 'checked and retained', 'unresolved')}
     conflicts = [r['id'] for r in receipts if r['status'].startswith('conflict')]
     bundle['patch_support'] = {'patch': data['patch'], 'reviewed_at': data['reviewed_at'], 'source': data['source'],

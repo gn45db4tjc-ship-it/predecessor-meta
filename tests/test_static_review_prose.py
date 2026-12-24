@@ -12,22 +12,29 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MONTHS = r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*'
 DATE = r'\d{1,2} ' + MONTHS + r'(?: 20\d\d)?|20\d\d-\d\d-\d\d'
-SOURCE = r"(?:Statz|Pred\.gg(?:'s)?|omeda\.city|(?:no|any|every|a|the) (?:current )?sources?|sources)"
-VERB = (r"(?:lists|labels|publishes|shows|(?:has|have)(?! (?:been|had|\w+ed)\b)|reports|carries|says|puts|gives|offers|exists?|is still|are still|now shows"
-        r"|still (?:labels|lists|shows|publishes|has|carries)|do(?:es)?(?:n't| not) (?:list|show|publish|have|label)|cannot be read|can't be read)")
+SOURCE = (r"(?:Statz|Pred\.gg|omeda\.city|(?:no|any|every|a|the) (?:current )?sources?|sources|neither Statz|nor Pred\.gg)"
+          r"(?:'s)?(?: (?:data|game data|text|kit text|tooltip|sample|numbers|labels|page))?")
+VERB = (r"(?:lists|labels|publishes|shows|includes|omits|(?:has|have)(?! (?:been|had|\w+ed)\b)|reports|carries|says|puts|gives|offers"
+        r"|exists?|(?:has|have) been (?:down|unavailable|unreadable|failing)|(?:is|are) (?:unavailable|down|unreadable|on \d|labelled|from \d|thin|not available)|remains|now (?:lists|shows|labels|has|describes|states|publishes)"
+        r"|still (?:labels|lists|shows|publishes|has|carries|contains)|also lists|only lists|no longer \w+|currently \w+|hasn't \w+|has not \w+"
+        r"|do(?:es)?(?:n't| not)(?: currently| yet)? (?:list|show|publish|have|label|include)|cannot(?: currently)? be read|can(?:'t| not) be read)")
 CLAIM = re.compile('|'.join((
     SOURCE + r"\b[^.;,]{0,80}?\b" + VERB + r"\b",
-    r"\b(?:is|are)(?:n't| not)(?: yet)? listed\b",
-    r"\bno (?:statistical |collected |rank |role |Gold\+ |Statz |Pred\.gg |play |build )*(?:role )?samples?\b(?!-)",
-    r"\bno [^.;]{0,40}sample exists\b",
+    r"\b(?:is|are)(?:n't| not)(?: yet)? listed\b|\bnot listed by\b|\bunlisted\b|\b(?:missing|absent) from (?:Statz|Pred\.gg|omeda)",
+    r"\bno (?:statistical |collected |rank |role |Gold\+ |play |build )*(?:role )?(?:samples?|grade)\b(?!-)",
+    r"\bno (?:Statz|Pred\.gg|omeda\.city)(?: Gold\+)? (?:data|page|sample|text|grade)\b|\bno statistical data\b",
+    r"\bno [^.;]{0,40}(?:sample|grade) exists\b|\bno games are recorded\b",
+    r"\bsample is (?:still )?(?:small|thin|labelled|under)\b|\bonly \d[\d,]* (?:Gold\+ )?games\b|\bunder 100 games\b|\bsample:? \d[\d,]* games\b|\bwin rate (?:is|of) \d",
     r"\bcurrent (?:Pred\.gg|Statz|omeda\.city|source)",
     r"\bnot yet (?:listed|published|labelled|available|read|lists?|shows?)\b|\bdo(?:es)? not yet\b",
     r"\b(?:list|lists|listed|publish|publishes|published|label|labels|show|shows|sample)\b[^.;]{0,40}\byet\b")), re.I)
-# A claim is dated when a date comes before or inside it in its sentence, right after it in the same clause ("... on 21 Dec
-# 2026"), or when its text opens a dated era earlier ("From the 1.18 review: ...").
+# A claim is dated when a date comes before or inside it in its own clause, right after it in the same clause ("... on 21
+# Dec 2026"), or when its sentence opens a dated era ("From the 1.18 review: ...", that sentence only). A regex cannot read
+# meaning, so this guard catches the forms that went stale in this repository, not every possible undated claim.
 BEFORE = re.compile(r'\b(?:' + DATE + r')\b', re.I)
-ERA = re.compile(r'\bFrom the \d+\.\d+(?:\.\d+)? (?:strategy |build )?review\b', re.I)
-AFTER = re.compile(r'^[^,;.]{0,40}?\b(?:on|in|as of|since|before|until) (?:the )?(?:' + DATE + r')\b', re.I)
+CLAUSE = re.compile(r'(?:,|\b(?:and|but|while)) (?=(?:Statz|Pred\.gg|omeda\.city|no source|any source|the sources?|sources)\b)', re.I)
+ERA = re.compile(r'^\W*From the \d+\.\d+(?:\.\d+)? (?:strategy |build )?review\b', re.I)
+AFTER = re.compile(r'^[^,;.]{0,60}?(?:\b(?:on|in|as of|since|before|until|from) (?:the )?|\()(?:' + DATE + r')\b', re.I)
 # Source text copied as published, and dated run records, are not review prose.
 SOURCE_TEXT = {'source_preconditions', 'source_abilities', 'item_effects', 'ability_text', 'augment_description', 'description',
                'text', 'before', 'after', 'abilities', 'effects', 'base_stats', 'title', 'url', 'source', 'sources', 'image',
@@ -48,12 +55,12 @@ def strings(value, path=()):
 
 def undated_claims(document):
     for path, text in strings(document):
-        offset = 0
         for sentence in re.split(r'(?<=[.;])\s+', text):
-            offset = text.index(sentence, offset)
-            era = ERA.search(text[:offset])
+            era = ERA.search(sentence)
             for m in CLAIM.finditer(sentence):
-                if not era and not BEFORE.search(sentence[:m.end()]) and not AFTER.search(sentence[m.end():]):
+                before = sentence[:m.end()]
+                clause = before[max([0] + [c.end() for c in CLAUSE.finditer(before) if c.end() <= m.start()]):]
+                if not era and not BEFORE.search(clause) and not AFTER.search(sentence[m.end():]):
                     yield path, sentence
                     break
 
@@ -75,7 +82,16 @@ class ReviewProseTests(unittest.TestCase):
                      # Codex VERIFY-6 on afbc7ff: phrasings and fields the first guard missed.
                      "Faith isn't listed on Statz.", 'No statistical role sample.', "Pred.gg's game data cannot be read.",
                      "Statz doesn't list this role.", 'Statz still carries 1.18 text.', 'Statz reports 1.18.',
-                     'Statz has no sample, unlike on 21 Dec 2026.', 'the current Pred.gg text says the healing can stack.'):
+                     'Statz has no sample, unlike on 21 Dec 2026.', 'the current Pred.gg text says the healing can stack.',
+                     # Codex VERIFY-7 on eb85103: an era label masked later sentences, and more phrasings.
+                     'From the 1.18 review: plan holds. Statz lists no sample for this role.', 'Pred.gg is unavailable.',
+                     "Statz hasn't listed this role.", 'Statz does not currently list this role.', 'Faith has no Pred.gg page.',
+                     'No Pred.gg data for Faith.', 'Not listed by any source.', "Statz's sample is labelled 1.19.",
+                     'The sample is under 100 games.', 'Only 40 games.',
+                     'Patch 1.19 (2026-12-15) is live and Statz lists no sample.',
+                     'Since 21 Dec 2026 the plan is manual, Statz lists no sample.', 'Pred.gg has been down.',
+                     'Statz data for this role is thin.', 'Faith is missing from Statz.', 'Sample: 40 games.',
+                     'Win rate is 52% on Gold+.', 'Pred.gg data is not available.'):
             with self.subTest(text=text):
                 for field in ('limitation', 'why', 'caution', 'rank_note', 'role_evidence', 'pick_when', 'notes'):
                     self.assertTrue(list(undated_claims({field: text})), field)

@@ -665,7 +665,9 @@
       const statz=review.sample_source==='statz';
       // A Statz grade never activates on a role sample older than the one it was judged on (24 Dec 2026, Muse review of
       // PR 281): once a review is rechecked on a newer sample, an earlier collection, whichever label it carries, is outside it.
-      const judgedAt=Date.parse(row.evidence?.fetched_at),seenAt=Date.parse(bundle.heroes?.[slug]?.roles?.[role]?.fetched_at);
+      // Only a zoned ISO timestamp counts: Date.parse also reads '5' or 'Dec 1', which let a grade activate (Codex VERIFY-7).
+      const isoTime=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(v)?Date.parse(v):NaN;
+      const judgedAt=isoTime(row.evidence?.fetched_at),seenAt=isoTime(bundle.heroes?.[slug]?.roles?.[role]?.fetched_at);
       const notOlder=!statz||(Number.isFinite(judgedAt)&&Number.isFinite(seenAt)&&seenAt>=judgedAt);
       const cohortOK=statz?review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.bracket?.label&&(review.patch===bundle.patch||(interim&&review.sample_patch===bundle.patch))&&notOlder:
         review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.scoped_statistics?.bracket_label&&review.patch===bundle.scoped_statistics?.patch&&bundle.scoped_statistics?.gameModes?.length===1&&bundle.scoped_statistics.gameModes[0]===review.mode;

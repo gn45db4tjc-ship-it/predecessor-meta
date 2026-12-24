@@ -5684,16 +5684,32 @@ def make_handler(app):
     return Handler
 
 
+def _zoned_iso(value):
+    """A timestamp the packet cites must be a zoned ISO date-time (Codex VERIFY-7 on PR 281)."""
+    if not isinstance(value,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})',value):return False
+    try:return dt.datetime.fromisoformat(value.replace('Z','+00:00')).tzinfo is not None
+    except ValueError:return False
+
+
 def validate_guidance_packet(packet,bundle):
+    """Raise ValueError for any packet the app must not use. Malformed input is a rejection, never a crash (Codex VERIFY-7)."""
+    try:return _validate_guidance_packet(packet,bundle)
+    except (TypeError,AttributeError,KeyError,IndexError) as error:raise ValueError('Malformed reviewed guidance or bundle: %s: %s'%(type(error).__name__,str(error)[:160])) from error
+
+
+def _validate_guidance_packet(packet,bundle):
     if not isinstance(packet,dict): raise ValueError('Reviewed guidance must be an object')
     if not isinstance(packet.get('guidance'),dict) or not re.fullmatch(r'\d+\.\d+(?:\.\d+)?',str(packet.get('patch',''))): raise ValueError('Invalid reviewed guidance packet')
-    if not packet.get('reviewed_at') or not isinstance(packet.get('article_fingerprints'),dict): raise ValueError('Review date and official article fingerprints are required')
+    if not _zoned_iso(packet.get('reviewed_at')) or not isinstance(packet.get('article_fingerprints'),dict): raise ValueError('Review date and official article fingerprints are required')
     if isinstance(bundle,dict):
         # A hero known from official-additions.json is a valid packet subject on every rank, also where the bundle lacks her
         # (official check failed, live patch older than the entry, or a roster without her), as the supplement's Valmont is.
         # The merge is local to validation and only answers which heroes and ability keys exist (Codex VERIFY-6 on PR 281);
         # the bundle's own heroes win.
-        known={s:h for e in patch_support.load_additions().get('additions',[]) if isinstance(e,dict) for s,h in (e.get('heroes') or {}).items() if isinstance(h,dict)}
+        additions=patch_support.load_additions()
+        entries=additions.get('additions') if isinstance(additions,dict) and isinstance(additions.get('additions'),list) else []
+        known={s:h for e in entries if isinstance(e,dict) and isinstance(e.get('heroes'),dict) for s,h in e['heroes'].items() if isinstance(h,dict)}
+        if not isinstance(bundle.get('heroes',{}),dict):raise ValueError('Bundle heroes must be an object')
         if known:bundle=dict(bundle,heroes={**known,**(bundle.get('heroes') or {})})
     build_pass=packet['guidance'].get('build_patch_review')
     if build_pass is not None:
@@ -5807,7 +5823,7 @@ def validate_guidance_packet(packet,bundle):
         if maintenance.get('summary')!=results:raise ValueError('Maintenance totals do not match plan results')
     strategy=packet['guidance'].get('strategic_review')
     if strategy is not None:
-        if not isinstance(strategy,dict) or set(strategy)!={'patch','reviewed_at','method','heroes','counter_picks','build_adaptations'} or strategy['patch']!=packet['patch'] or any(not isinstance(strategy[k],str) or not strategy[k].strip() for k in ('reviewed_at','method')):raise ValueError('Invalid strategic review')
+        if not isinstance(strategy,dict) or set(strategy)!={'patch','reviewed_at','method','heroes','counter_picks','build_adaptations'} or strategy['patch']!=packet['patch'] or not _zoned_iso(strategy['reviewed_at']) or any(not isinstance(strategy[k],str) or not strategy[k].strip() for k in ('reviewed_at','method')):raise ValueError('Invalid strategic review')
         plans={(r['slug'],r['role']):r for r in packet['guidance'].get('builds',[])}
         # A hero known only from the official notes (official-additions.json, Faith in 1.19) has no Pred.gg page, so her
         # counterplay may cite the official kit source that the roster recorded for her (21 Dec 2026). Once Statz lists her
@@ -5820,22 +5836,30 @@ def validate_guidance_packet(packet,bundle):
             # changed official check never invalidates the packet; whether the article is current is the engine's
             # reviewReady/buildPatchReady question, not the validator's.
             patches={packet['patch'],(packet['guidance'].get('build_patch_review') or {}).get('patch')}-{None}
-            recorded={(s,e.get('patch')):e.get('fingerprint') for e in patch_support.load_additions().get('additions',[]) if isinstance(e,dict) for s in (e.get('heroes') or {})}
+            additions=patch_support.load_additions()
+            entries=[e for e in (additions.get('additions') if isinstance(additions,dict) and isinstance(additions.get('additions'),list) else []) if isinstance(e,dict) and isinstance(e.get('heroes'),dict)]
+            # The record is the fingerprint and the exact article URL the kit was copied from (Codex VERIFY-7: a recorded
+            # fingerprint with another patch-notes URL passed the prefix check).
+            recorded={(s,e.get('patch')):(e.get('fingerprint'),e.get('source')) for e in entries for s in e['heroes']}
             def verified(kit,patch):
-                return isinstance(kit,dict) and bool(kit.get('source')) and patch in patches and bool(kit.get('fingerprint')) and recorded.get((slug,patch))==kit.get('fingerprint')
-            kit=((bundle.get('heroes',{}).get(slug) or {}).get('official_kit') or {}) if bundle else {}
-            if kit:
-                if not verified(kit,kit.get('patch')):return False
+                return (isinstance(kit,dict) and isinstance(patch,str) and patch in patches and isinstance(kit.get('source'),str) and isinstance(kit.get('fingerprint'),str)
+                        and bool(kit['fingerprint']) and recorded.get((slug,patch))==(kit['fingerprint'],kit['source']))
+            hero=(bundle.get('heroes') or {}).get(slug) if bundle else None
+            kit=hero.get('official_kit') if isinstance(hero,dict) and 'official_kit' in hero else None
+            if kit is not None:
+                # Any roster kit takes the roster check; one that is not a verified object is never replaced by the additions file.
+                if not verified(kit,kit.get('patch') if isinstance(kit,dict) else None):return False
             else:
                 # The additions file's kit is used as written: its own patch and fingerprint must be the entry's.
-                kit=next((k for e in patch_support.load_additions().get('additions',[]) if isinstance(e,dict) for s,h in (e.get('heroes') or {}).items()
-                          for k in [(h or {}).get('official_kit') or {}] if s==slug and k.get('patch')==e.get('patch') and k.get('fingerprint')==e.get('fingerprint') and verified(k,e.get('patch'))),{})
-            return bool(kit.get('source')) and source==kit['source'] and source.startswith(OFFICIAL_ORIGIN+'/en-US/news/patch-notes/')
+                kit=next((k for e in entries for s,h in e['heroes'].items() if s==slug and isinstance(h,dict)
+                          for k in [h.get('official_kit')] if isinstance(k,dict) and k.get('patch')==e.get('patch') and k.get('fingerprint')==e.get('fingerprint') and verified(k,e.get('patch'))),None)
+                if kit is None:return False
+            return isinstance(source,str) and source==kit['source'] and source.startswith(OFFICIAL_ORIGIN+'/en-US/news/patch-notes/')
         def ability_texts(slug,texts):
             return isinstance(texts,dict) and bool(texts) and all(k in ('LMB','RMB','Q','E','R','Passive') and isinstance(t,str) and t.strip() for k,t in texts.items()) and (not bundle or slug in bundle.get('heroes',{}))
         if not isinstance(strategy['heroes'],dict) or set(strategy['heroes'])!={s for s,r in plans}:raise ValueError('Strategic review must cover every planned hero')
         for slug,r in strategy['heroes'].items():
-            if not isinstance(r,dict) or set(r)!={'pick_when','counterplay','source_abilities','source','source_fetched_at'} or not ability_texts(slug,r['source_abilities']) or any(not isinstance(r[k],str) or not r[k].strip() for k in ('pick_when','counterplay','source','source_fetched_at')) or not (r['source'].startswith('https://pred.gg/heroes/'+slug+'/hero') or official_kit_source(slug,r['source'])):raise ValueError('Counterplay needs exact named ability evidence and dates')
+            if not isinstance(r,dict) or not _zoned_iso(r.get('source_fetched_at')) or set(r)!={'pick_when','counterplay','source_abilities','source','source_fetched_at'} or not ability_texts(slug,r['source_abilities']) or any(not isinstance(r[k],str) or not r[k].strip() for k in ('pick_when','counterplay','source','source_fetched_at')) or not (r['source'].startswith('https://pred.gg/heroes/'+slug+'/hero') or official_kit_source(slug,r['source'])):raise ValueError('Counterplay needs exact named ability evidence and dates')
         seen=set()
         if not isinstance(strategy['counter_picks'],list):raise ValueError('Counter picks must be a list')
         for r in strategy['counter_picks']:
@@ -5916,7 +5940,7 @@ def validate_guidance_packet(packet,bundle):
         interim_patch=(packet['guidance'].get('build_patch_review') or {}).get('patch')
         if interim and (not statz_sample or not isinstance(interim_patch,str) or not interim_patch or not isinstance(meta.get('patch'),str) or meta['sample_patch']!=packet['patch'] or meta.get('patch')!=interim_patch or meta.get('patch')==packet['patch']):raise ValueError('An interim meta review grades the build pass patch on a Statz sample labelled the packet patch')
         if not isinstance(meta,dict) or (meta.get('patch')!=packet['patch'] and not interim) or meta.get('bracket') not in BRACKETS or not meta.get('bracket_label') or meta.get('mode')!='RANKED':raise ValueError('Meta review requires an exact patch and ranked bracket')
-        if not meta.get('reviewed_at') or not meta.get('author') or not meta.get('method') or set(meta.get('tier_definitions',{}))!={'S','A','B','C'}:raise ValueError('Meta review requires its author, date, method and grade definitions')
+        if not _zoned_iso(meta.get('reviewed_at')) or not meta.get('author') or not meta.get('method') or not isinstance(meta.get('tier_definitions'),dict) or set(meta['tier_definitions'])!={'S','A','B','C'}:raise ValueError('Meta review requires its author, date, method and grade definitions')
         entries=meta.get('entries');seen=set();plans={(x.get('slug'),x.get('role')) for x in packet['guidance'].get('builds',[])}
         # A new hero's reviewed plan can live in the dated patch supplement for the same patch (Valmont, 1.17).
         supplement=patch_support.load() if patch_support.PATH.exists() else {}
@@ -5927,6 +5951,7 @@ def validate_guidance_packet(packet,bundle):
         plans|={(x.get('slug'),x.get('role')) for x in supplement.get('plans',[]) if packet.get('patch') in (supplement.get('patch'),x.get('patch')) or (build_patch and x.get('patch')==build_patch)}
         if not isinstance(entries,list) or not entries:raise ValueError('Meta review has no entries')
         for row in entries:
+            if not isinstance(row,dict) or not isinstance(row.get('evidence'),dict):raise ValueError('Meta review entries need an evidence object')
             identity=(row.get('slug'),row.get('role'))
             if identity in seen or identity not in plans or row.get('tier') not in ('S','A','B','C'):raise ValueError('Unknown or duplicate meta review hero/role/grade')
             seen.add(identity)
@@ -5937,7 +5962,11 @@ def validate_guidance_packet(packet,bundle):
             if n<100 or w>n or type(rate) not in (int,float) or not math.isfinite(rate) or abs(rate-100*w/n)>0.05:raise ValueError('Meta review needs a valid observed reference sample of at least 100 games')
             if not str(e.get('url','')).startswith('https://statz.gg/predecessor/heroes/' if statz_sample else 'https://pred.gg/') or not e.get('fetched_at'):raise ValueError('Meta review reference sample requires its source and fetch date')
             # The label of the sample a grade was judged on, when recorded, is the review's own or interim sample patch.
-            if 'patch' in e and (not isinstance(e['patch'],str) or e['patch'] not in {meta.get('patch'),meta.get('sample_patch')}-{None}):raise ValueError('Meta review reference sample label must be the review or sample patch')
+            # A Statz-backed grade must record that label (Codex VERIFY-7: without it the dialog dropped the judged label).
+            if ('patch' in e or statz_sample) and (not isinstance(e.get('patch'),str) or e['patch'] not in {meta.get('patch'),meta.get('sample_patch')}-{None}):raise ValueError('Meta review reference sample label must be the review or sample patch')
+            if not _zoned_iso(e.get('fetched_at')):raise ValueError('Meta review reference sample fetch date must be a zoned ISO date-time')
+            # A grade cannot cite a sample fetched after it was judged (its recheck date, else the review date).
+            if 'rechecked_at' not in row and dt.datetime.fromisoformat(e['fetched_at'].replace('Z','+00:00'))>dt.datetime.fromisoformat(meta['reviewed_at'].replace('Z','+00:00')):raise ValueError('Meta review reference sample was fetched after the review')
             if set(row)-{'slug','role','tier','why','watch','ability_keys','evidence','rechecked_at','previous_tier'}:raise ValueError('Unknown meta review entry fields')
             if 'previous_tier' in row and ('rechecked_at' not in row or row['previous_tier'] not in ('S','A','B','C') or row['previous_tier']==row['tier']):raise ValueError('A previous grade needs a recheck and a different grade')
             if 'rechecked_at' in row:

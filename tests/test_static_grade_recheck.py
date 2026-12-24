@@ -1,4 +1,4 @@
-import copy, datetime as dt, json, unittest
+import contextlib, copy, datetime as dt, json, unittest
 from unittest.mock import patch
 from pathlib import Path
 
@@ -157,6 +157,52 @@ class GradeRecheckValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
             m.validate_guidance_packet(self.packet, bad)
 
+    def test_official_kit_needs_the_recorded_article_url(self):
+        # Codex VERIFY-7 on eb85103: a kit with the recorded fingerprint but another patch-notes URL passed the prefix check.
+        entry = next(e for e in m.patch_support.load_additions()['additions'] if 'faith' in e['heroes'])
+        kit = dict(entry['heroes']['faith']['official_kit'], patch=entry['patch'], fingerprint=entry['fingerprint'])
+        other = kit['source'].rstrip('/') + '-other'
+        faith = self.packet['guidance']['strategic_review']['heroes']['faith']
+        bad = self.faith_bundle(); bad['heroes']['faith']['official_kit'] = dict(kit, source=other); faith['source'] = other
+        with self.assertRaisesRegex(ValueError, 'Counterplay needs'):
+            m.validate_guidance_packet(self.packet, bad)
+
+    def test_malformed_input_is_rejected_not_crashed(self):
+        # Codex VERIFY-7: malformed kits, heroes, additions and entries raised TypeError/AttributeError instead of ValueError.
+        cases = []
+        b = self.faith_bundle(); b['heroes']['faith']['official_kit'] = 'not a kit'; cases.append(('string kit', self.packet, b, None))
+        b = self.faith_bundle(); b['heroes'] = []; cases.append(('heroes list', self.packet, b, None))
+        cases.append(('additions string', self.packet, self.faith_bundle(), {'additions': 'x'}))
+        cases.append(('additions list', self.packet, self.faith_bundle(), ['x']))
+        p = copy.deepcopy(self.packet); p['guidance']['meta_review']['entries'][0] = 'x'; cases.append(('entry string', p, None, None))
+        p = copy.deepcopy(self.packet); p['guidance']['meta_review']['entries'][0]['evidence'] = None; cases.append(('evidence null', p, None, None))
+        p = copy.deepcopy(self.packet); p['guidance']['meta_review']['tier_definitions'] = ['S', 'A', 'B', 'C']; cases.append(('tier list', p, None, None))
+        p = copy.deepcopy(self.packet); p['guidance']['builds'][0] = None; cases.append(('plan null', p, None, None))
+        for name, packet, bundle, additions in cases:
+            with self.subTest(case=name):
+                ctx = patch.object(m.patch_support, 'load_additions', return_value=additions) if additions is not None else contextlib.nullcontext()
+                with ctx, self.assertRaises(ValueError):
+                    m.validate_guidance_packet(packet, bundle)
+
+    def test_statz_grade_needs_its_sample_label(self):
+        # Codex VERIFY-7: a Statz-backed grade without evidence.patch was accepted, and the dialog then dropped the label.
+        self.rejects(self.plain, lambda e: e['evidence'].pop('patch'), 'reference sample label')
+
+    def test_dates_must_be_zoned_iso_and_not_after_the_review(self):
+        # Codex VERIFY-7: '2026-12-23', 'yesterday' and fetch dates after the review were accepted; the engine's lenient
+        # Date.parse could then activate a grade on them.
+        for value in ('2026-12-23', 'yesterday', '2026-13-40T00:00:00Z', '2026-12-23T12:00:00', 20261223, 'Dec 23 2026 12:00 UTC'):
+            with self.subTest(fetched_at=value):
+                self.setUp(); self.rejects(self.plain, lambda e: e['evidence'].update(fetched_at=value), 'fetch date|source and fetch date|Malformed')
+        self.setUp(); self.rejects(self.plain, lambda e: e['evidence'].update(fetched_at='2027-01-30T00:00:00+00:00'), 'fetched after the review')
+        for where in ('meta', 'packet', 'strategy'):
+            with self.subTest(reviewed_at=where):
+                self.setUp(); g = self.packet['guidance']
+                target = {'meta': g['meta_review'], 'packet': self.packet, 'strategy': g['strategic_review']}[where]
+                target['reviewed_at'] = '24 Dec 2026'
+                with self.assertRaises(ValueError):
+                    m.validate_guidance_packet(self.packet, None)
+
     def test_roster_official_kit_needs_its_patch_and_verified_fingerprint(self):
         # Codex VERIFY-4 on PR 281: a kit the bundle's roster records (the 21 Dec form, before Statz listed Faith) gets the
         # same patch and recorded-fingerprint check as the additions-file fallback.
@@ -200,7 +246,8 @@ class StatzSampleReviewTests(unittest.TestCase):
     def pred(self):
         # The plain (non-interim) form: graded on the packet's own patch.
         self.meta.pop('sample_patch', None); self.meta['patch'] = self.packet['patch']
-        for e in self.meta['entries']: e['evidence'].pop('patch', None)
+        # Each grade records the label of the sample it was judged on (required on a Statz review since VERIFY-7).
+        for e in self.meta['entries']: e['evidence']['patch'] = self.packet['patch']
 
     def test_missing_patch_identities_are_rejected_without_a_build_pass(self):
         # PR 281 verification: with no build pass, a missing patch must not match Python None.

@@ -141,6 +141,18 @@ test('a Statz grade never activates on a role sample older than the one it was j
   }
 });
 
+// Codex VERIFY-7 on eb85103: Date.parse accepted lenient dates ('yesterday' is NaN, but 'Dec 23 2026' or a zone-less
+// time parse), so a grade could activate on a date the validator should reject. Only a zoned ISO date-time counts.
+test('a grade never activates on a lenient or zone-less date', () => {
+  const zoneless = judged.replace(/Z$/, ''), loose = new Date(judged).toUTCString();
+  for (const value of [zoneless, loose, '2026-12-23', 20261223]) {
+    const b = bundle(); b.guidance.meta_review.entries[0].evidence.fetched_at = value;
+    assert.equal(M.create(b).metaReview('strong', 'jungle').active, false, String(value));
+    const r = bundle(); r.heroes.strong.roles.jungle.fetched_at = value;
+    assert.equal(M.create(r).metaReview('strong', 'jungle').active, false, 'role ' + String(value));
+  }
+});
+
 // Codex VERIFY-4 on PR 281: an interim review is interim only in the validator's form (sample label = the strategy
 // packet's patch, graded patch = the build pass's), so an arbitrary third label never widens the cohort.
 test('a malformed third interim label never widens the cohort', () => {
