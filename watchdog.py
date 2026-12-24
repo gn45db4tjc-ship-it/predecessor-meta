@@ -9,7 +9,9 @@ freshness target it names the problem, explains it and says when the next attemp
 - a publication not refreshed for 3 hours;
 - a Windows collector quiet for more than 6 hours (it checks in every 3);
 - a recheck queued for more than 24 hours (before 2.47.0: the current review packet due for more than 24 hours);
-- a live site still running another app release than main 90 minutes after main last changed (2.57.0).
+- a live site still running another app release than main 90 minutes after main last changed (2.57.0);
+- manifest fields of the wrong type (clean_manifest): what they would say is unknown, so no alert closes on them and
+  no refresh is requested.
 
 A problem seen in two consecutive hourly checks gets one GitHub issue, kept up to date and closed when the problem
 clears (.github/workflows/watchdog.yml). The watchdog asks publish.yml for a refresh only where the publisher's own
@@ -20,6 +22,7 @@ or a quiet collector is reported, never "fixed" by a cloud collection. Every mis
 """
 import argparse
 import datetime as dt
+import http.client
 import json
 import os
 import re
@@ -48,6 +51,11 @@ LIMITS = {
     'release_grace_minutes': 90,    # a merge to main publishes in its push run of publish.yml; allow one queued run
 }
 LABEL = 'freshness-watchdog'
+PROBLEMS = frozenset((           # every id check() can raise; an alert that could not be judged is never closed
+    'site-unreachable', 'manifest-fields', 'release-behind', 'recovery-expired', 'rank-missing', 'stats-age', 'pred-age',
+    'attempt-pred-only', 'attempt-failed', 'patch-check', 'publication-quiet', 'collector-quiet', 'queue-overdue'))
+FUTURE_SLACK = dt.timedelta(minutes=5)
+FURTHEST_PLAN = dt.timedelta(days=2)   # the publisher plans a day ahead at most; a retry due in 2099 would never be missed
 MARKER = re.compile(r'<!-- watchdog:([a-z-]+) -->')
 
 
@@ -66,14 +74,119 @@ def utc(value):
         return None
 
 
-def hours_since(value, now):
+def past(value, now):
+    """A time something happened, or None when it is unreadable or later than now (five minutes of clock difference
+    allowed, as predecessor_meta.timestamp_age): a date in 2099 is no proof of freshness."""
     when = utc(value)
+    return when if when is not None and when - now <= FUTURE_SLACK else None
+
+
+def hours_since(value, now):
+    when = past(value, now)
     return None if when is None else (now - when).total_seconds() / 3600
 
 
 def when_text(value):
     when = utc(value)
     return when.strftime('%Y-%m-%d %H:%M UTC') if when else 'not scheduled'
+
+
+# Every manifest field the watchdog reads, with its type. The manifest is checked against this once (clean_manifest),
+# so no rule below meets a wrong type: three reviews of PR #241 in a row each found another field read unchecked.
+TEXT, FLAG, COUNT, NUMBER, PAST, TIME, LIST, OBJECT = 'text', 'true or false', 'a count', 'a number', 'a past time', 'a planned time', 'a list', 'an object'
+MANIFEST_FIELDS = {
+    'published_at': PAST, 'last_full_attempt_at': PAST, 'next_expected_attempt_at': TIME, 'collection_paused_reason': TEXT,
+    'source_pauses': OBJECT, 'cohorts': OBJECT,
+    'app': {'version': TEXT},
+    'patch_check': {'status': TEXT, 'checked_at': PAST},
+    'required_retry': {'pending': FLAG, 'blocked': FLAG, 'attempts': COUNT, 'limit': COUNT, 'next_at': TIME},
+    'local_collector': {'status': TEXT, 'checked_at': PAST},
+    'recovery_expired': {'ranks': LIST, 'since': PAST, 'hold_hours': NUMBER, 'reason': TEXT},
+}
+COHORT_FIELDS = {
+    'label': TEXT, 'status': TEXT, 'optional_pred_only': FLAG,
+    'last_attempt': {'status': TEXT, 'errors': LIST},
+    'health': {'core_statistics': {'status': TEXT, 'source': TEXT, 'updated_at': PAST}},
+    'source_dates': {'statz_hero_pages': {'status': TEXT, 'fetched_at': PAST}, 'pred_scoped': {'status': TEXT, 'fetched_at': PAST}},
+}
+
+
+def _right_type(value, kind, now):
+    if kind is TEXT:
+        return isinstance(value, str)
+    if kind is FLAG:
+        return isinstance(value, bool)
+    if kind is COUNT:
+        return type(value) is int and value >= 0
+    if kind is NUMBER:
+        return type(value) in (int, float)
+    if kind is PAST:
+        return past(value, now) is not None
+    if kind is TIME:
+        when = utc(value)
+        return when is not None and when - now <= FURTHEST_PLAN
+    return isinstance(value, list if kind is LIST else dict)
+
+
+def _clean_fields(value, fields, now, path, bad):
+    """`value` with every field in `fields` of its declared type; a field of another type is left out and named in
+    `bad`. A null field reads as absent."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        bad.append(path or 'the manifest')
+        return {}
+    clean = dict(value)
+    for key, kind in fields.items():
+        name = path + '.' + key if path else key
+        if isinstance(kind, dict):
+            clean[key] = _clean_fields(value.get(key), kind, now, name, bad)
+        elif value.get(key) is None:
+            clean.pop(key, None)
+        elif not _right_type(value[key], kind, now):
+            bad.append(name)
+            clean.pop(key)
+    return clean
+
+
+def clean_manifest(manifest, now):
+    """(manifest, bad): the live manifest with only usable fields, and the names of the fields that are not.
+
+    A field of the wrong type, a time that is unreadable or in the future, and a missing field that render_site always
+    writes and a refresh or an alert depends on are all unknown. Unknown is never healthy, never "no pause" and never
+    "cleared": while `bad` is not empty, unknown_ids keeps every alert that was not raised, and refresh_decision asks
+    for nothing."""
+    bad = []
+    clean = _clean_fields(manifest, MANIFEST_FIELDS, now, '', bad)
+    if not isinstance(manifest, dict):
+        return clean, bad or ['the manifest']
+    missing = [k for k in ('cohorts', 'source_pauses', 'required_retry', 'next_expected_attempt_at') if manifest.get(k) is None]
+    missing += [k for k in ('collection_paused_reason', 'local_collector') if k not in manifest]
+    # An empty retry record means none was needed; a filled one names whether it is pending, blocked and used up.
+    if clean['required_retry']:
+        missing += ['required_retry.' + k for k in ('pending', 'blocked', 'attempts') if manifest['required_retry'].get(k) is None]
+    # Written only when a hold expired, and then with its ranks; an empty record is not "no hold expired".
+    expired = clean['recovery_expired']
+    if 'recovery_expired' in manifest and not (expired.get('ranks') and all(isinstance(r, str) for r in expired['ranks'])):
+        missing.append('recovery_expired.ranks'); expired.pop('ranks', None)
+    cohorts = clean.get('cohorts') or {}
+    clean['cohorts'] = {}
+    for rank in CONFIG.get('brackets') or list(cohorts):
+        if rank not in cohorts:
+            continue   # a missing rank, which rank-missing names
+        name = 'cohorts.' + str(rank)
+        entry = _clean_fields(cohorts[rank], COHORT_FIELDS, now, name, bad)
+        if cohorts[rank] is None:
+            missing.append(name)
+        elif isinstance(cohorts[rank], dict):
+            if cohorts[rank].get('status') is None:
+                missing.append(name + '.status')
+            # An attempt that was never recorded is an empty object; one without a status says nothing.
+            attempt = cohorts[rank].get('last_attempt')
+            if entry.get('status') == 'available' and (attempt is None or (isinstance(attempt, dict) and attempt and attempt.get('status') is None)):
+                missing.append(name + '.last_attempt' + ('' if attempt is None else '.status'))
+        clean['cohorts'][rank] = entry
+    return clean, bad + [m for m in dict.fromkeys(missing) if m not in bad]
 
 
 def label(rank, cohort=None):
@@ -148,11 +261,22 @@ def source_release(root=ROOT):
 PRED_SOURCE = re.compile(r'Pred\.gg(?: .*|)')
 
 
-def optional_pred_attempt(attempt):
-    """static_publish.optional_pred_only as the manifest shows it: a partial attempt with errors, all from Pred.gg."""
+def optional_pred_attempt(cohort, now):
+    """Whether a cohort's last attempt missed only optional Pred.gg data (static_publish.optional_pred_only).
+
+    The publisher also requires a fresh Statz update in the bundle, which the manifest's errors do not show, so
+    render_site records its own answer as the cohort's `optional_pred_only` and that answer is used. A manifest
+    published before the field existed is judged by its errors and its Statz date."""
+    attempt = cohort.get('last_attempt') or {}
     errors = attempt.get('errors') or []
-    return bool(CONFIG.get('pred_optional') and attempt.get('status') == 'partial' and errors
-                and all(isinstance(e, dict) and PRED_SOURCE.fullmatch(str(e.get('source', ''))) for e in errors))
+    if not (CONFIG.get('pred_optional') and attempt.get('status') == 'partial' and errors
+            and all(isinstance(e, dict) and PRED_SOURCE.fullmatch(str(e.get('source', ''))) for e in errors)):
+        return False
+    if 'optional_pred_only' in cohort:
+        return cohort['optional_pred_only']
+    statz = (cohort.get('source_dates') or {}).get('statz_hero_pages') or {}
+    age = hours_since(statz.get('fetched_at'), now)
+    return statz.get('status') == 'discontinued' or (statz.get('status') == 'ok' and age is not None and age <= LIMITS['stats_hours'])
 
 
 def check(manifest, review_index, now, release=None):
@@ -165,8 +289,17 @@ def check(manifest, review_index, now, release=None):
                         'The watchdog could not read manifest.json from the live site.',
                         ['Requested ' + SITE + 'manifest.json three times.'],
                         'Next attempt: the next hourly watchdog check.', False)]
-    problems, cohorts = [], manifest.get('cohorts') or {}
+    manifest, bad = clean_manifest(manifest, now)
+    problems, cohorts = [], manifest['cohorts']
     ranks = CONFIG.get('brackets') or list(cohorts)
+
+    if bad:
+        problems.append(problem(
+            'manifest-fields', 'The live manifest has fields the watchdog cannot read',
+            'The live manifest was read, but %d field%s missing or of the wrong type.' % (len(bad), ' is' if len(bad) == 1 else 's are'),
+            ['Unreadable: ' + ', '.join(bad[:20]) + ('' if len(bad) <= 20 else ' and %d more' % (len(bad) - 20)) + '.',
+             'Until they are readable, no open alert is closed and no refresh is requested, because what they would say is unknown.'],
+            'Next attempt: the next hourly publication run writes a new manifest (every hour at :23).', False))
 
     live = (manifest.get('app') or {}).get('version')
     if release and release.get('version') and live != release['version']:
@@ -183,8 +316,8 @@ def check(manifest, review_index, now, release=None):
 
     # Will's decision of 28 Nov 2026 (PR #241): the publisher keeps its 24-hour recovery hold, and when the hold ends
     # with a rank still not restored or replaced it publishes anyway and names that rank here, so this alert opens.
-    expired, alerted = manifest.get('recovery_expired'), []
-    if isinstance(expired, dict) and isinstance(expired.get('ranks'), list) and expired['ranks']:
+    expired, alerted = manifest.get('recovery_expired') or {}, []
+    if expired.get('ranks'):
         alerted = expired['ranks']
         named = 'the live manifest' if expired['ranks'] == ['*'] else ', '.join(str(r) for r in expired['ranks'])
         problems.append(problem(
@@ -253,8 +386,8 @@ def check(manifest, review_index, now, release=None):
               if r in cohorts and r not in missing and (cohorts[r].get('last_attempt') or {}).get('status') not in (None, 'ok')]
     # A partial attempt whose only errors are optional Pred.gg sources is the publisher's optional_pred_only: GitHub
     # cannot read Pred.gg, so a cloud collection cannot fix it and must not be requested (audit #239 F13).
-    optional = [(r, a) for r, a in failed if optional_pred_attempt(a)]
-    failed = [(r, a) for r, a in failed if not optional_pred_attempt(a)]
+    optional = [(r, a) for r, a in failed if optional_pred_attempt(cohorts[r], now)]
+    failed = [(r, a) for r, a in failed if not optional_pred_attempt(cohorts[r], now)]
     if optional:
         problems.append(problem(
             'attempt-pred-only', "A rank's last attempt missed only optional Pred.gg data",
@@ -301,7 +434,7 @@ def check(manifest, review_index, now, release=None):
 
     # 2.47.0: the recheck queue (review/index.json rechecks) lists each item with the date it was first queued; one
     # waiting over 24 hours is overdue (the scheduled reviewer runs once a day since 28 Oct 2026). Older indexes have only packets.
-    if not queue_readable(review_index):
+    if not queue_readable(review_index, now):
         return problems   # unknown, never cleared: unknown_ids keeps an open overdue alert open
     rechecks = review_index.get('rechecks')
     if isinstance(rechecks, list):
@@ -329,13 +462,15 @@ def check(manifest, review_index, now, release=None):
     return problems
 
 
-def queue_readable(review_index):
+def queue_readable(review_index, now=None):
     """Whether the review index can be judged (audit #239 F11): an object whose rechecks and packets are each absent
     or a list of objects, with at least one of them a list. A wrong-typed rechecks beside a packets list (Muse review of
     PR #241) is unreadable, so packets alone never clear the overdue alert, and a non-object entry never raises.
     Codex verify of PR #241 (VERIFY-4 g): an explicit null rechecks is the producer's "queue unknown"
     (review_queue.cjs), and the list that judges the queue (rechecks, or packets in an older index without rechecks)
-    must date every entry, so neither an unknown queue nor an undated entry clears an open alert."""
+    must date every entry, so neither an unknown queue nor an undated entry clears an open alert. An entry dated in
+    the future is undated, and an older index's newest packet must say whether its review is due."""
+    now = now or dt.datetime.now(dt.timezone.utc)
     if not isinstance(review_index, dict):
         return False
     if 'rechecks' in review_index and review_index['rechecks'] is None:
@@ -351,17 +486,27 @@ def queue_readable(review_index):
     if lists == 0:
         return False
     judged, stamp = (review_index['rechecks'], 'first_queued_at') if 'rechecks' in review_index else (review_index['packets'], 'generated_at')
-    return all(utc(entry.get(stamp)) is not None for entry in judged)
+    if not all(past(entry.get(stamp), now) is not None for entry in judged):
+        return False
+    return stamp == 'first_queued_at' or not judged or isinstance(max(judged, key=lambda p: utc(p[stamp])).get('review_due'), bool)
 
 
-def unknown_ids(manifest, review_index, state):
+def unknown_ids(manifest, review_index, state, now=None):
     """Problems this check could not judge, so their open alerts stay open (audit #239 F11). An unreadable manifest
-    leaves every earlier problem unknown; an unreadable review index (missing, not JSON, or without a rechecks or
-    packets list) leaves the overdue queue unknown. Unknown is never "cleared"."""
-    previous = set(((state or {}).get('open') or {}))
+    leaves every problem unknown, whether or not the saved state remembers it (a lost state closed open issues), and
+    so does a manifest with unreadable fields, except the problems check() still raises. An unreadable review index
+    (missing, not JSON, or without a rechecks or packets list) leaves the overdue queue unknown. A missing rank has no
+    dates or attempt to judge, so the alerts about them stay. Unknown is never "cleared"."""
+    now = now or dt.datetime.now(dt.timezone.utc)
     if not isinstance(manifest, dict):
-        return previous - {'site-unreachable'}
-    return set() if queue_readable(review_index) else {'queue-overdue'}
+        return (PROBLEMS | set((state or {}).get('open') or {})) - {'site-unreachable'}
+    clean, bad = clean_manifest(manifest, now)
+    if bad:
+        return set(PROBLEMS) - {'site-unreachable'}
+    unknown = set() if queue_readable(review_index, now) else {'queue-overdue'}
+    if any((clean['cohorts'].get(r) or {}).get('status') != 'available' for r in CONFIG.get('brackets') or []):
+        unknown |= {'stats-age', 'pred-age', 'attempt-failed', 'attempt-pred-only'}
+    return unknown
 
 
 def clean_state(raw):
@@ -407,6 +552,10 @@ def refresh_decision(manifest, problems, state, now):
         return {'dispatch': False, 'reason': 'Nothing a GitHub refresh can fix.'}
     if not any(persistent(state, p['id'], now) for p in fixable):
         return {'dispatch': False, 'reason': 'First sighting; the next check confirms it before any refresh.'}
+    manifest, bad = clean_manifest(manifest, now)
+    if bad:
+        return {'dispatch': False, 'reason': 'The live manifest has unreadable fields (' + ', '.join(bad[:5])
+                + '), so its pauses, retries and dates are not known; no refresh is requested.'}
     if manifest.get('collection_paused_reason'):
         return {'dispatch': False, 'reason': 'Collection is paused: ' + str(manifest['collection_paused_reason'])}
     if manifest.get('source_pauses'):
@@ -432,7 +581,7 @@ def refresh_decision(manifest, problems, state, now):
             and now - daily_boundary(now) < grace):
         return {'dispatch': False, 'reason': "Waiting for the Windows collector's daily run until "
                 + when_text((daily_boundary(now) + grace).isoformat()) + ', as the publisher does.'}
-    sent = sorted(t for t in (utc(d) for d in (state or {}).get('dispatches') or []) if t)
+    sent = sorted(t for t in (past(d, now) for d in (state or {}).get('dispatches') or []) if t)   # a future time would block for good
     if sent and now - sent[-1] < dt.timedelta(hours=LIMITS['cooldown_hours']):
         return {'dispatch': False, 'reason': 'Refresh cooldown: the watchdog asked for one at ' + when_text(sent[-1].isoformat()) + '.'}
     if len([t for t in sent if now - t < dt.timedelta(hours=24)]) >= LIMITS['daily_refreshes']:
@@ -464,7 +613,7 @@ def next_state(state, problems, decision, now, unknown=(), notes=()):
             misses.append({'id': pid, 'event': 'cleared', 'at': stamp, 'started_at': record.get('first_seen'),
                            'hours': round((now - start).total_seconds() / 3600, 1) if start else None})
     keep = dt.timedelta(days=LIMITS['dispatch_memory_days'])
-    dispatches = [d for d in state.get('dispatches') or [] if utc(d) and now - utc(d) <= keep]
+    dispatches = [d for d in state.get('dispatches') or [] if past(d, now) and now - utc(d) <= keep]
     if decision.get('dispatch'):
         dispatches.append(stamp)
     return {'schema': 1, 'checked_at': stamp, 'open': opened, 'dispatches': dispatches,
@@ -557,10 +706,19 @@ def fetch_json(url, attempts=3):
                                              headers={'User-Agent': 'predecessor-meta-watchdog', 'Cache-Control': 'no-cache'})
             with urllib.request.urlopen(request, timeout=30) as response:
                 return json.loads(response.read())
-        except (OSError, ValueError):
+        # A body cut short raises IncompleteRead, an HTTPException, which is not an OSError; a deeply nested one RecursionError.
+        except (OSError, ValueError, http.client.HTTPException, RecursionError):
             if attempt + 1 < attempts:
                 time.sleep(10)
     return None
+
+
+def read_file(path):
+    """A JSON file, or None when it is missing or unreadable (judged like an unreadable download)."""
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError, RecursionError):
+        return None
 
 
 def main(argv=None):
@@ -577,18 +735,21 @@ def main(argv=None):
     if args.state and args.state.exists():
         try:
             state, notes = clean_state(json.loads(args.state.read_text(encoding='utf-8') or '{}'))
-        except ValueError:
+        except (OSError, ValueError, RecursionError):
             state, notes = {}, ['state is not JSON']
     for note in notes:
         print('::warning::Watchdog state repaired: ' + note + '. Valid history was kept.')
-    manifest = json.loads(args.manifest.read_text(encoding='utf-8')) if args.manifest else fetch_json(args.site + 'manifest.json')
-    index = (json.loads(args.review_index.read_text(encoding='utf-8')) if args.review_index
+    manifest = read_file(args.manifest) if args.manifest else fetch_json(args.site + 'manifest.json')
+    index = (read_file(args.review_index) if args.review_index
              else fetch_json(args.site + 'review/index.json') if manifest is not None else None)
-    problems = check(manifest, index, now, release=None if args.manifest else source_release())
-    unknown = unknown_ids(manifest, index, state)
-    if 'queue-overdue' in unknown and isinstance(manifest, dict):
+    release = None if args.manifest else source_release()
+    problems = check(manifest, index, now, release=release)
+    unknown = unknown_ids(manifest, index, state, now)
+    if not (release or {}).get('version'):
+        unknown = unknown | {'release-behind'}   # main's release was not read, so the live one was not compared
+    if isinstance(manifest, dict) and not queue_readable(index, now):
         print('::warning::The review queue index could not be read; an open overdue-queue alert stays open.')
-    decision = refresh_decision(manifest or {}, problems, state, now)
+    decision = refresh_decision(manifest, problems, state, now)
     new = next_state(state, problems, decision, now, unknown, notes)
     if args.sync_issues:
         api = GitHubIssues(os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_TOKEN'])

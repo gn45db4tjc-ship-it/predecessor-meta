@@ -369,7 +369,7 @@ class ImportNeverRegresses(unittest.TestCase):
                     p.write_json(receipt_path, dict(receipt, checked_at=incoming))
                     # Since PRED-M11 (audit #239 F3) a refused receipt is reported, not raised, so the cloud path runs.
                     result = import_feed(self.windows / 'feed', self.cloud)
-                    self.assertEqual(result, {'status': 'rejected', 'reason': 'Local collector receipt time is unreadable'})
+                    self.assertEqual(result, {'status': 'rejected', 'reason': 'Local collector receipt time is unreadable or later than now'})
 
     def paragon(self, minutes, fetched, discontinued_at=None):
         """A synthetic Paragon+ bundle; with discontinued_at, Statz is discontinued with its last date there."""

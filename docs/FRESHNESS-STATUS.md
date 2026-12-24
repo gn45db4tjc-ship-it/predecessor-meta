@@ -72,7 +72,9 @@ In order. Grades first, as the brief asks.
   - the patch check failed;
   - the site has not been republished for 3 hours;
   - the Windows collector has been quiet for 6 hours (it checks in every 3; `local_collector.checked_at`);
-  - the current review packet has been due for over 24 hours.
+  - the current review packet has been due for over 24 hours;
+  - the live manifest has a field that is missing or of the wrong type, or a date later than now (`manifest-fields`).
+- **Unknown is never healthy:** while the manifest, the review index or one of their fields cannot be read, no alert it would answer is closed and no refresh is requested. The publisher's own verdict on a gap that is only optional Pred.gg data is published as each rank's `optional_pred_only`, and the watchdog uses it.
 - **Issues:** a problem seen in two consecutive checks gets one issue (label `freshness-watchdog`) with the diagnosis and the next attempt. The issue is updated while the problem lasts and closed when it clears. Other issues are never touched.
 - **Refreshes:** the watchdog asks publish.yml for a refresh (`refresh=true`) only for problems a cloud collection can fix, and only where the publisher's rules allow:
   - no pause, block or exhausted retry;
@@ -89,7 +91,7 @@ In order. Grades first, as the brief asks.
   - a quiet Windows collector;
   - otherwise, when the last collection finished.
   The phone Paused status says when the patch notes are next checked. The desktop patch strip keeps its short label, with the explanation as its tooltip; the notice below it says it in full.
-- **Tests:** `tests/test_static_watchdog.py` (21: decisions, refresh rules, state, issue sync, workflow contract); audit probe FR2.
+- **Tests:** `tests/test_static_watchdog.py` (21: decisions, refresh rules, state, issue sync, workflow contract); audit probe FR2. `tests/test_static_wrong_shaped_inputs.py` sets every field to every wrong type, null, missing and a date in 2099.
 
 ## Phase 4 (2.47.0): automatic rechecks with an auto-merge gate
 

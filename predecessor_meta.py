@@ -3303,11 +3303,14 @@ def pred_payloads(html):
         if 'data-sveltekit-fetched' not in attrs: continue
         if not re.search(r'type=["\']application/json["\']',attrs): continue
         outer=json.loads(raw)
+        if not isinstance(outer,dict): raise ValueError('Pred.gg embedded response is not an object')
         # Both errors reach the public bundle, so neither repeats the server's text: only a numeric status, and the fixed
         # wording for a query error (Codex verify of PR #241, VERIFY-7 e).
         status=outer.get('status')
         if status!=200: raise ValueError('Pred.gg embedded response returned '+(str(status) if type(status) is int else 'no usable status'))
+        if not isinstance(outer.get('body'),str): raise ValueError('Pred.gg embedded response has no body text')
         data=json.loads(outer['body'])
+        if not isinstance(data,dict): raise ValueError('Pred.gg embedded response body is not an object')
         if data.get('errors'): raise ValueError('Pred.gg embedded query reported an error')
         if isinstance(data.get('data'),dict): result.append(data['data'])
     if not result: raise ValueError('Pred.gg: no structured page responses found')
@@ -3862,9 +3865,11 @@ class PredPages:
         if self.access_file.exists():
             try:
                 access=json.loads(self.access_file.read_text(encoding='utf-8'))
-                if access.get('status')=='blocked':
-                    self.public_stop='Public access stopped at '+access['checked_at']+': '+access['reason']
-            except (ValueError,KeyError,TypeError,AttributeError):
+                # stop_access is the only writer and the file is removed to lift the stop, so a file that says anything
+                # but "blocked" is damaged, and a damaged stop still stops ({} or a null status used to lift it).
+                if access['status']!='blocked':raise ValueError('unknown access status')
+                self.public_stop='Public access stopped at '+access['checked_at']+': '+access['reason']
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError):
                 self.public_stop='Public access state is invalid; review it before requesting this source again.'
         # A public-page stop belongs to the public pages (audit #239 F9): an approved API client (pred_source_fetch) is
         # still asked, and its fallback to the pages honours the stop. Without the API the stop pauses every request.
@@ -4964,6 +4969,11 @@ def previous_omeda_items(bracket):
         except Exception:   # a damaged saved file is skipped
             pass
     for _, value in sorted(candidates, key=lambda pair: pair[0]):
+        # A saved file whose records are not objects is damaged and skipped, like one that is not JSON.
+        kept = value.get('retained_sources') or {}
+        if not all(isinstance(v, dict) for v in (value.get('sources') or {}, kept, value.get('collector') or {})) \
+                or not all(isinstance(v, dict) for v in ((value.get('sources') or {}).get('omeda_items') or {}, kept.get('omeda_items') or {})):
+            continue
         source = (value.get('sources') or {}).get('omeda_items') or {}
         index = value.get('omeda_items')
         if source.get('status') not in ('ok', 'retained') or source.get('offline') or timestamp_age(source.get('fetched_at')) is None or not isinstance(index, dict):
@@ -5103,8 +5113,9 @@ def collect_bundle(settings, progress=lambda s: None, fixture_dir=None):
         if slug and slug not in bundle['items'] and norm_key(item.get('display_name')) not in present:
             bundle['items'][slug]={'name':item.get('display_name'), 'total_price':item.get('total_price'),
                 'stats':item.get('stats') or {}, 'effects':[{'name':e.get('name'),'active':e.get('active'),
-                'cooldown':e.get('cooldown'),'condition':clean_text(e.get('condition')),'text':clean_text(e.get('menu_description'))} for e in item.get('effects',[])],
-                'source':'omeda.city/items.json', 'image_url':urllib.parse.urljoin(OMEDA_BASE,item['image']) if item.get('image') else None}
+                'cooldown':e.get('cooldown'),**{to:clean_text(e[k] if isinstance(e.get(k),str) else '') for to,k in (('condition','condition'),('text','menu_description'))}}
+                for e in (item['effects'] if isinstance(item.get('effects'),list) else []) if isinstance(e,dict)],
+                'source':'omeda.city/items.json', 'image_url':urllib.parse.urljoin(OMEDA_BASE,item['image']) if item.get('image') and isinstance(item['image'],str) else None}
     # Keep the complete Omeda roster even if all Statz detail pages fail.
     for o in kits:
         if o['slug'] not in bundle['heroes']:

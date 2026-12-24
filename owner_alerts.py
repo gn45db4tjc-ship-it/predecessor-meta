@@ -203,6 +203,8 @@ def plan(snapshot, previous, now):
         state['holds'] = holds
 
     problems = check(m if isinstance(manifest, dict) else None, review, now)
+    # Fields the watchdog could not read leave its other answers unknown, so nothing is reported cleared.
+    complete = complete and not any(p['id'] == 'manifest-fields' for p in problems)
     held = _held_age_ids(holds)
     current = _diagnoses(problems + observed, held)
     old -= held

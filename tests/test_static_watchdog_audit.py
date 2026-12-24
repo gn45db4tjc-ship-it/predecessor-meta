@@ -10,6 +10,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -52,7 +53,23 @@ class UnreadableQueue(unittest.TestCase):
 
     def test_an_unreadable_manifest_closes_nothing(self):
         state = {'open': {'stats-age': {'first_seen': iso(3)}, 'collector-quiet': {'first_seen': iso(3)}}}
-        self.assertEqual(watchdog.unknown_ids(None, None, state), {'stats-age', 'collector-quiet'})
+        self.assertLessEqual({'stats-age', 'collector-quiet'}, watchdog.unknown_ids(None, None, state))
+
+    def test_an_unreadable_manifest_closes_nothing_after_the_state_is_lost(self):
+        # Poller verify of PR #241 on d02b3ec: only ids in the saved state were unknown, so a lost or repaired state
+        # closed every open alert issue while the manifest could not be read.
+        for lost in ({}, None, watchdog.clean_state([1])[0], watchdog.clean_state({'open': 'x'})[0]):
+            with self.subTest(lost=lost):
+                api = FakeIssues([{'number': n, 'title': 't', 'body': '<!-- watchdog:%s -->' % pid}
+                                  for n, pid in enumerate(sorted(watchdog.PROBLEMS), 1)])
+                problems, unknown = watchdog.check(None, None, NOW), watchdog.unknown_ids(None, None, lost, NOW)
+                watchdog.sync_issues(problems, watchdog.next_state(lost, problems, {'dispatch': False}, NOW, unknown),
+                                     {'dispatch': False}, api, NOW, unknown)
+                self.assertEqual([c for c in api.calls if c[0] == 'close'], [])
+
+    def test_every_problem_id_is_listed(self):
+        raised = set(re.findall(r"problem\(\s*'([a-z-]+)'", Path(watchdog.__file__).read_text(encoding='utf-8')))
+        self.assertEqual(raised, set(watchdog.PROBLEMS))
 
 
 class OverflowingTimes(unittest.TestCase):

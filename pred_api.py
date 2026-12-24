@@ -122,7 +122,11 @@ def client_credentials_token(client_id, client_secret, *, post=None):
         # the body is the server's text, and it once replaced the status in the diagnostics (VERIFY-4 e). Published
         # diagnostics carry the type and `code` only (predecessor_meta.api_failure_detail).
         code = payload.get('error') if isinstance(payload, dict) else None
-        named = ', ' + code if code in OAUTH_ERRORS else ''
+        named = ', ' + code if isinstance(code, str) and code in OAUTH_ERRORS else ''
+        if status not in (400, 401, 403):
+            # An outage or a rate limit (5xx, 429) says nothing about the credentials. Read as a refusal, it was saved
+            # and the API stayed unused until the credentials changed.
+            raise PredApiError('Pred.gg token endpoint returned HTTP ' + str(status) + named, status=status)
         raise PredApiUnauthorized('Pred.gg refused the application credentials (HTTP ' + str(status) + named + ')', status=status)
     token = payload.get('access_token') if isinstance(payload, dict) else None
     if not isinstance(token, str) or not token.strip() or str(payload.get('token_type', 'bearer')).lower() != 'bearer':

@@ -174,9 +174,12 @@ def load_state(folder, default=None):
         problem = state_problem(state)
     except FileNotFoundError:
         return copy.deepcopy(default)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         problem = 'unreadable: ' + str(error)[:200]
     if problem is None:
+        dropped = drop_future_times(state)
+        if dropped:
+            base.log('Saved times later than now ignored: ' + ', '.join(dropped))
         return state
     repaired = repaired_recovery(state)
     if repaired is not None:
@@ -202,6 +205,37 @@ def utc_time(value):
     if not date.tzinfo:
         raise ValueError('Publication timestamps require a time zone')
     return date.astimezone(UTC)
+
+
+def past_time(value, now=None):
+    """A time something happened as a UTC datetime, or None when it is unreadable or later than now (five minutes of
+    clock difference allowed, as base.timestamp_age). A date in 2099 is a damaged value: taken as real it stopped the
+    daily collection, refused every later receipt and held publication for good."""
+    try:
+        when = utc_time(value)
+        return when if when - (now or base.now_utc()) <= dt.timedelta(minutes=5) else None
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def drop_future_times(state):
+    """Remove saved times later than now from a usable state, in place, and return their names. A missing time is
+    already handled everywhere: the collection is due, the hold clock restarts, a newer receipt is accepted."""
+    dropped = []
+    records = [(state, 'last_full_attempt_at', ''), (state, 'patch_transition_at', ''),
+               (state.get('live_recovery'), 'since', 'live_recovery '), (state.get('local_collector'), 'checked_at', 'local_collector ')]
+    records += [(attempt, 'at', 'attempt ' + str(name)[:40] + ' ') for name, attempt in state['attempts'].items()]
+    for record, key, name in records:
+        if not isinstance(record, dict) or record.get(key) is None:
+            continue
+        try:
+            utc_time(record[key])
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            continue   # unreadable, not future: judged where it is read
+        if past_time(record[key]) is None:
+            del record[key]
+            dropped.append(name + key)
+    return dropped
 
 
 def daily_boundary(now):
@@ -249,7 +283,7 @@ def collection_reason(state, official, now, manual=False):
     if manual:
         return 'Manual update'
     last = state.get('last_full_attempt_at')
-    if not last:
+    if past_time(last, now) is None:   # none, or a damaged one
         return 'Daily update'
     if utc_time(last) < daily_boundary(now) and not waits_for_local_collector(state, now):
         return 'Daily update'
@@ -651,6 +685,15 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
             pending(dict(recovery.get('pending') or {}, **{'*': None}), report['error'])
         return report
     wanted = [b for b in CONFIG['brackets'] if isinstance(cohorts.get(b), dict) and cohorts[b].get('status') == 'available']
+    # render_site gives every rank it lists a status and never publishes without an available one. A listed rank that is
+    # not an object with a known status, an available rank without a usable date, or no available rank at all means the
+    # manifest is damaged, not that the site has fewer ranks: which ranks it had is unknown, so '*' stays pending and
+    # the deployment is held, while the ranks it does describe are still restored.
+    damaged = [b for b in CONFIG['brackets'] if b in cohorts and not (isinstance(cohorts[b], dict) and (
+        cohorts[b].get('status') == 'unavailable'
+        or cohorts[b].get('status') == 'available' and past_time(cohorts[b].get('generated_at'))))]
+    unsure = ('the live manifest has no usable entry for ' + ', '.join(damaged) if damaged
+              else None if wanted else 'the live manifest lists no available rank')
     if state is not None:
         wanted = [b for b in wanted if not replaced(load_publication(folder, b), cohorts[b].get('generated_at'))]
     restored = {}
@@ -665,13 +708,19 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
             bundle = json.loads(raw)
             if bundle.get('generated_at') != entry.get('generated_at'):
                 raise ValueError('generated_at differs from the live manifest')
+            if past_time(bundle['generated_at']) is None:
+                raise ValueError('generated_at is later than now')
             retain_publication(bundle, folder)
             restored[bracket] = entry
         except Exception as error:
             report['rejected'][bracket] = str(error)[:200]
             base.log('Cache restore rejected the live ' + bracket + ' bundle: ' + report['rejected'][bracket])
     report['restored'] = sorted(restored)
-    left = {b: (cohorts.get(b) or {}).get('generated_at') for b in sorted(report['rejected'])}
+    left = {b: cohorts[b].get('generated_at') for b in sorted(report['rejected']) if b not in damaged}
+    if unsure:
+        left['*'] = None
+        report['rejected']['*'] = unsure
+        base.log('Cache restore from the live site is incomplete: ' + unsure + '.')
     if state is not None:
         # A later pass over pending ranks: only the recovery record and the restored attempts change.
         state = load_state(folder) or state
@@ -711,9 +760,10 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
     for key in ('last_full_attempt_at', 'patch_check', 'last_verified_patch_check', 'local_collector', 'required_retry'):
         if manifest.get(key) is not None:
             state[key] = copy.deepcopy(manifest[key])
-    signatures = {e.get('source_signature') for e in restored.values()}
-    if len(signatures) == 1 and None not in signatures:
-        state['last_attempted_signature'] = state['last_completed_signature'] = signatures.pop()
+    # A signature that is not text is unknown: the next check compares nothing and the article counts as new.
+    signatures = [e.get('source_signature') for e in restored.values()]
+    if isinstance(signatures[0], str) and all(s == signatures[0] for s in signatures):
+        state['last_attempted_signature'] = state['last_completed_signature'] = signatures[0]
     if os.environ.get('COLLECTION_RELEASE'):
         state['collection_release'] = os.environ['COLLECTION_RELEASE']
     state['restored_from_live'] = {'at': now, 'site': site_url, 'published_at': manifest.get('published_at'),
@@ -763,11 +813,8 @@ def held_ranks(folder, state, now=None):
     ranks = recovery.get('pending') or {}
     if not isinstance(ranks, dict) or not ranks:
         return []
-    try:
-        since = utc_time(recovery.get('since'))
-    except (AttributeError, TypeError, ValueError, OverflowError):
-        since = None
     now = now or base.now_utc()
+    since = past_time(recovery.get('since'), now)
     # A pending rank with no readable start time stays held (Muse review of PR #241: a missing `since` lifted the
     # hold at once). restore_from_live gives it a start time on its next pass, so the window still ends.
     if since is not None and now - since > dt.timedelta(hours=CONFIG.get('live_recovery_hold_hours', 24)):
@@ -783,9 +830,8 @@ def expired_hold(folder, state, now=None):
     ranks = recovery.get('pending') or {}
     if not isinstance(ranks, dict) or not ranks:
         return {}
-    try:
-        since = utc_time(recovery.get('since'))
-    except (AttributeError, TypeError, ValueError, OverflowError):
+    since = past_time(recovery.get('since'), now)
+    if since is None:
         return {}   # no readable start time: the hold still lasts (held_ranks)
     hours = CONFIG.get('live_recovery_hold_hours', 24)
     if (now or base.now_utc()) - since <= dt.timedelta(hours=hours):
@@ -946,7 +992,9 @@ def render_site(folder, out, state):
     for bracket in CONFIG['brackets']:
         bundle = load_publication(folder, bracket)
         attempt = state.get('attempts', {}).get(bracket, {})
-        entry = {'label': bracket.capitalize() + '+', 'last_attempt': attempt}
+        # The watchdog asks for no refresh when only optional Pred.gg data is missing. The bundle decides that too, and
+        # the watchdog never sees it, so the publisher's own answer is published (watchdog.optional_pred_attempt).
+        entry = {'label': bracket.capitalize() + '+', 'last_attempt': attempt, 'optional_pred_only': optional_pred_only(attempt, bundle)}
         if bundle:
             reviewed = base.review_saved_sources(bundle)
             if reviewed is not bundle:

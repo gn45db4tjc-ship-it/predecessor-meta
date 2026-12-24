@@ -62,7 +62,7 @@ class OwnerEmail(unittest.TestCase):
         snapshot = self.snapshot()
         snapshot['observer_problems'] = []
         snapshot['manifest']['source_pauses'] = {'pred': 'owner hold'}
-        snapshot['manifest']['required_retry'] = {'pending': True, 'next_at': iso(-3)}
+        snapshot['manifest']['required_retry'] = {'pending': True, 'blocked': False, 'attempts': 1, 'next_at': iso(-3)}
         first = self.run_entry(snapshot)
         self.assertEqual(first['proposed_state']['active'], ['publication-quiet', 'stats-age'])
         self.assertIn('Intentional source hold: pred', first['email_preview']['body'])

@@ -8,13 +8,9 @@ import static_publish as p
 
 def readable_time(stamp):
     """An attempt or collection time as a UTC datetime, or None when it is missing or unreadable: not text, not an
-    ISO time, or out of range (VERIFY-6: a number, an object or an extreme offset raised before)."""
-    if not stamp:
-        return None
-    try:
-        return p.utc_time(stamp)
-    except Exception:
-        return None
+    ISO time, or out of range (VERIFY-6: a number, an object or an extreme offset raised before), or later than now.
+    A receipt dated 2099 was accepted, and every later one was then "older" (static_publish.past_time)."""
+    return p.past_time(stamp)
 
 
 def dated_statz(bundle, key):
@@ -88,7 +84,7 @@ def receipt_problem(receipt):
         return 'Local collector receipt schema changed'
     if not readable_time(receipt.get('checked_at')):
         # A receipt without a readable check time is invalid, refused like a changed schema.
-        return 'Local collector receipt time is unreadable'
+        return 'Local collector receipt time is unreadable or later than now'
     if not all(isinstance(row,dict) for row in receipt['bundles'].values()):
         return 'Local collector receipt has a bundle row that is not an object'
     # The producer always writes a map; an explicit null is a wrong shape, not "no attempts" (VERIFY-7 b).
@@ -130,7 +126,7 @@ def import_feed(feed, state_folder):
         return reject_receipt(state_folder,'Local collector receipt is missing or invalid')
     try:
         receipt=json.loads(receipt_path.read_text(encoding='utf8'))
-    except (OSError,ValueError) as error:
+    except (OSError,ValueError,RecursionError) as error:
         return reject_receipt(state_folder,'Local collector receipt is not readable JSON: '+str(error)[:200])
     problem=receipt_problem(receipt)
     if problem:
@@ -165,6 +161,8 @@ def import_feed(feed, state_folder):
             bundle=p.validate_publication_bundle(json.loads(raw),bracket)
             if bundle['generated_at']!=row.get('generated_at'):
                 raise ValueError('Local bundle date differs from receipt')
+            if readable_time(bundle['generated_at']) is None:
+                raise ValueError('Local bundle date is later than now')
             if (bundle.get('collector') or {}).get('host')=='cloud':
                 raise ValueError('A Windows feed cannot carry a bundle that claims cloud collection')
             old=p.load_publication(state_folder,bracket)
