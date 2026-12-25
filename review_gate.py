@@ -67,6 +67,7 @@ PENDING_LABEL = 'review-gate-pending'
 PENDING_MARK = '<!-- review-gate-pending -->'
 RESUME_AFTER_MINUTES = 160
 RESUME_LIMIT = 3
+GIT_SILENCE = 5      # readings in a row without git before a failed live check stops counting against the merge
 MERGE_ANSWERS = 7   # readings 20 seconds apart, two minutes in all
 MERGED_WITHIN_MINUTES = 20   # a merge long after the record was written was not the gate's
 # Only issues the workflow's own GITHUB_TOKEN opened are records: a person with Triage access can open and label an
@@ -466,12 +467,12 @@ def verify_live(sha, tiers, required, minutes=VERIFY_MINUTES, state=None, sleep=
     state, sleep, clock = state or live_state, sleep or time.sleep, clock or time.time
     packets = packets or (lambda: expected_packets(sha, tiers))
     deadline = clock() + minutes * 60
-    problems, expected, unread = ['not checked yet'], [], None
+    problems, expected, unread, silent = ['not checked yet'], [], None, 0
     while clock() < deadline:
         try:
-            expected, unread = packets(), None
+            expected, silent = packets(), 0
         except (subprocess.CalledProcessError, OSError) + MALFORMED as error:
-            unread = error   # an earlier reading of the packets still serves to verify, never to fail
+            unread, silent = error, silent + 1   # an earlier reading of the packets still serves to verify
         if expected:
             try:
                 ranks = state()
@@ -487,7 +488,7 @@ def verify_live(sha, tiers, required, minutes=VERIFY_MINUTES, state=None, sleep=
                 problems = ['live manifest invalid: %s' % error]
         sleep(60)
     print('Live verification failed after %d minutes: %s' % (minutes, '; '.join(problems)))
-    if unread or not expected:
+    if silent >= GIT_SILENCE or not expected:
         raise Unchecked('git could not be read, so what the live site should carry for %s is unknown: %s' % (sha, unread or 'never read'))
     if len(expected) > 1:
         raise Unchecked('a later commit on main changed the reviewed packet again, and the live site carries neither packet: '
@@ -599,8 +600,10 @@ class GateOps:
         if not data.get('merged'):
             # "Not merged" closes the record for good, so git has the last word: main must not hold the PR's head.
             head = (data.get('head') or {}).get('sha')
-            if head and self.fetch_main() and not subprocess.run(['git', 'merge-base', '--is-ancestor', head, 'origin/main'],
-                                                                 cwd=ROOT, capture_output=True).returncode:
+            if head and not self.fetch_main():
+                raise RuntimeError('GitHub says PR #%s is not merged, and main could not be fetched to confirm it' % pr)
+            if head and not subprocess.run(['git', 'merge-base', '--is-ancestor', head, 'origin/main'],
+                                           cwd=ROOT, capture_output=True).returncode:
                 raise RuntimeError('GitHub says PR #%s is not merged, but main holds its head %s' % (pr, head))
             return None
         return {'sha': data.get('merge_commit_sha'), 'head': (data.get('head') or {}).get('sha'), 'at': data.get('merged_at')}

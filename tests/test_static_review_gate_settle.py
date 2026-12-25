@@ -579,7 +579,7 @@ class NotThisMergesFault(unittest.TestCase):
     """Pre-review of the combined PR: a failed check that says nothing about the merge reverted a good one, and an
     unanswered merge told nobody."""
 
-    def verify(self, fetches, fingerprints, live, minutes=5):
+    def verify(self, fetches, fingerprints, live):
         """GateOps.verify against a fake git and site. Each argument is a list read once per poll; the last one repeats."""
         ops, clock = gate.GateOps(), iter(range(0, 10 ** 6, 60))
         nth = lambda values: values.pop(0) if len(values) > 1 else values[0]
@@ -619,6 +619,8 @@ class NotThisMergesFault(unittest.TestCase):
             self.verify([True], moved, [self.site('later', 'S')])
 
     def test_a_bad_merge_still_fails(self):
+        # Losing git for the last readings only does not save it.
+        self.assertTrue(self.verify([True] * 27 + [False], [{'m': 'new', 'tip': 'new'}], [self.site('old', 'B')]))
         self.assertTrue(self.verify([True], [{'m': 'new', 'tip': 'new'}], [self.site('old', 'B')]))
         self.assertTrue(self.verify([True], [{'m': 'new', 'tip': 'new'}], [self.site('new', 'B')]))
 
@@ -656,6 +658,8 @@ class NotThisMergesFault(unittest.TestCase):
             def run(command, **kwargs):
                 return subprocess.CompletedProcess([], 0 if held else 1, '', '') if 'merge-base' in command else answer
             with unittest.mock.patch.object(gate.time, 'sleep'), unittest.mock.patch.object(gate.subprocess, 'run', side_effect=run):
+                with unittest.mock.patch.object(ops, 'fetch_main', return_value=False), self.assertRaises(RuntimeError):
+                    ops.merged(7)
                 if held:
                     with self.assertRaises(RuntimeError):
                         ops.merged(7)
