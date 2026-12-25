@@ -722,6 +722,26 @@ class WrongShapedRecords(unittest.TestCase):
         self.assertEqual(gate.resume(ops), {'8': 'error', '7': 'verified'})
 
 
+class OnlyTheOwnersPushes(unittest.TestCase):
+    """Codex security review of PR #285: a collaborator who can push to a review PR's branch must not reach main."""
+
+    def run_command(self, pushes, head='head999'):
+        answers = [json.dumps({'head': {'ref': 'review/recheck-1'}}), pushes if isinstance(pushes, str) else json.dumps(pushes)]
+        ops = gate.GateOps(); ops.repo = 'owner/repo'
+        with unittest.mock.patch.object(ops, 'gh', side_effect=[subprocess.CompletedProcess([], 0, a, '') for a in answers]) as asked, \
+                unittest.mock.patch.object(gate, 'GateOps', return_value=ops):
+            code = gate.main(['pushes', '--pr', '7', '--head', head])
+        self.assertIn('activity?ref=refs%2Fheads%2Freview%2Frecheck-1&', asked.call_args.args[1])
+        return code
+
+    def test_every_push_to_the_branch_must_be_the_owners(self):
+        push = lambda login, after: {'actor': {'login': login} if login else None, 'after': after, 'activity_type': 'push'}
+        self.assertEqual(self.run_command([push('owner', 'head999'), push('owner', 'older')]), 0)
+        for refused in ([push('someone', 'head999'), push('owner', 'older')], [push('owner', 'head999'), push('someone', 'older')],
+                        [push(None, 'head999')], [push('owner', 'older')], [], [push('owner', 'head999')] * 100, '{"message": "x"}', 'null', ''):
+            self.assertEqual(self.run_command(refused), 1, refused)
+
+
 class PacketsInGit(unittest.TestCase):
     """Review of PR #285, F1 and F2, on a real repository: the packet a commit publishes, and a revert on main that must
     never pass for a newer packet."""

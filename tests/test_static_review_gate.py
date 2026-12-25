@@ -294,6 +294,9 @@ if name == 'python':
     if 'decide' in args:
         open('gate-now.json', 'w').write('{"decision": "%s"}' % ('hold' if 'now-holds' in scene else 'merge'))
         sys.exit(0)
+    if 'pushes' in args:
+        print('someone changed its branch' if 'foreign-push' in scene else 'Only the repository owner pushed to this branch.')
+        sys.exit(1 if 'foreign-push' in scene else 0)
     if 'record' in args:
         sys.exit(1 if 'record-fails' in scene else 0)
     if 'settle' in args:
@@ -342,7 +345,7 @@ class MergeStepOutcomes(unittest.TestCase):
         self.assertEqual(code, 1); self.assertNotIn('pr merge', calls); self.assertNotIn('settle', calls)
 
     def test_a_pr_that_changed_since_the_decision_is_not_merged(self):
-        for scene in ('retargeted', 'new-head', 'now-holds', 'behind'):
+        for scene in ('retargeted', 'new-head', 'now-holds', 'behind', 'foreign-push'):
             code, calls = self.run_step(scene, 'settle-verifies')
             self.assertEqual(code, 1, scene); self.assertIn('--body Not merged:', calls, scene)
             for step in ('pr merge', 'review_gate.py record', 'review_gate.py settle'):

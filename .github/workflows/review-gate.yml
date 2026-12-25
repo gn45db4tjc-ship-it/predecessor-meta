@@ -190,6 +190,11 @@ jobs:
             gh pr comment "$PR" --body "Not merged: this review PR is $behind commit(s) behind main. Update the branch and the gate decides again."
             exit 1
           fi
+          # Every push to the PR's branch came from the repository owner's account, which the scheduled reviewer uses.
+          if ! pushes=$(python -B review_gate.py pushes --pr "$PR" --head "$HEAD"); then
+            gh pr comment "$PR" --body "Not merged: $pushes. The owner can still review and merge it."
+            exit 1
+          fi
           # The durable pending record comes first: from here on a stopped run is finished by the resume job.
           python -B review_gate.py record --pr "$PR" --head "$HEAD" --changes gate-now.json --out pending.json
           # settle runs even when this command fails: it can time out after GitHub has merged. settle asks GitHub, and

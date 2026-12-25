@@ -587,6 +587,21 @@ class GateOps:
     def now(self):
         return dt.datetime.now(dt.timezone.utc)
 
+    def foreign_pushes(self, pr, head):
+        """Why the PR's branch is not wholly the repository owner's, or None. The gate merges past main's required checks,
+        so anyone else who may push to the branch could otherwise get unreviewed guidance onto main (Codex security
+        review of PR #285). GitHub's own record of each push decides, never a commit's author."""
+        branch = json.loads(self.gh('api', 'repos/%s/pulls/%s' % (self.repo, pr)).stdout)['head']['ref']
+        pushes = json.loads(self.gh('api', 'repos/%s/activity?ref=%s&per_page=100' % (
+            self.repo, urllib.parse.quote('refs/heads/' + branch, safe=''))).stdout)
+        owner = self.repo.split('/', 1)[0]
+        others = sorted({(p.get('actor') or {}).get('login') or 'an unknown account' for p in pushes} - {owner})
+        if others:
+            return '%s changed its branch, not only %s' % (', '.join(others), owner)
+        if len(pushes) >= 100 or head not in [p.get('after') for p in pushes]:
+            return 'GitHub does not show who pushed %s' % head
+        return None
+
     def dispatch_publish(self):
         for attempt in range(3):
             if not self.gh('workflow', 'run', 'publish.yml', '--ref', 'main', check=False).returncode:
@@ -1034,7 +1049,7 @@ def give_up(record, ops):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('command', choices=['scope', 'decide', 'comment', 'validate-live', 'verify-live', 'update-manifest',
-                                            'record', 'settle', 'pending', 'resume'])
+                                            'pushes', 'record', 'settle', 'pending', 'resume'])
     parser.add_argument('paths', nargs='*')
     parser.add_argument('--base'); parser.add_argument('--head'); parser.add_argument('--merge'); parser.add_argument('--pr')
     parser.add_argument('--out', type=Path); parser.add_argument('--changes', type=Path)
@@ -1100,6 +1115,14 @@ def main(argv=None):
             problems = [str(error)]
             print('Not judged: %s' % error)
         return 1 if problems else 0
+
+    if args.command == 'pushes':
+        try:
+            problem = GateOps().foreign_pushes(int(args.pr), args.head)
+        except (RuntimeError, OSError, KeyError, TypeError, AttributeError) + MALFORMED as error:
+            problem = 'GitHub did not show who pushed to its branch (%r)' % error
+        print(problem or 'Only the repository owner pushed to this branch.')
+        return 1 if problem else 0
 
     if args.command == 'record':
         ops = GateOps()
