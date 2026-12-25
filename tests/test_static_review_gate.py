@@ -239,6 +239,20 @@ class LiveVerification(unittest.TestCase):
             with self.assertRaises(gate.LiveManifestError):
                 gate.live_state(fetch=lambda url, body=body: body)
 
+    @unittest.skipUnless(shutil.which('git') and (ROOT / '.git').exists(), 'reads the committed files')
+    def test_the_gate_and_the_publisher_name_the_packet_alike(self):
+        # The gate left out official-additions.json, so no live site could ever match a merge (review of PR #285, F1).
+        import predecessor_meta, patch_support
+        self.assertEqual(gate.packet_files('HEAD'), [predecessor_meta.guidance_packet_path().name, patch_support.PATH.name, patch_support.ADDITIONS_PATH.name])
+        committed = {name: gate.show('HEAD', name) for name in gate.packet_files('HEAD')}
+        with tempfile.TemporaryDirectory() as temp:
+            for name, raw in committed.items():
+                Path(temp, name).write_bytes(raw)
+            with mock.patch.object(predecessor_meta, 'guidance_packet_path', return_value=Path(temp, 'reviewed_guidance.json')), \
+                    mock.patch.object(patch_support, 'PATH', Path(temp, patch_support.PATH.name)), \
+                    mock.patch.object(patch_support, 'ADDITIONS_PATH', Path(temp, patch_support.ADDITIONS_PATH.name)):
+                self.assertEqual(gate.fingerprint('HEAD'), predecessor_meta.guidance_fingerprint())
+
     def test_the_gate_knows_every_published_rank(self):
         import predecessor_meta
         self.assertEqual(list(gate.RANKS), predecessor_meta.BRACKETS)
@@ -255,11 +269,11 @@ if name == 'sleep':
     sys.exit(0)
 if name == 'gh':
     if args[:1] == ['api'] and '.base.ref' in line:
-        print('main ' + os.environ['HEAD'])
+        print({'retargeted': 'release/9 ', 'new-head': 'main x'}.get(scene[0], 'main ') + os.environ['HEAD'])
     elif args[:1] == ['api'] and 'select(.merged)' in line:
         print('' if 'no-merge-sha' in scene else 'merge111')
     elif args[:1] == ['api'] and 'compare/' in line:
-        print('0')
+        print('2' if 'behind' in scene else '0')
     elif args[:2] == ['pr', 'merge']:
         sys.exit(1 if 'merge-fails' in scene else 0)
     elif args[:2] == ['workflow', 'run']:
@@ -278,7 +292,7 @@ if name == 'python':
     if '-c' in args:
         sys.exit(subprocess.call([sys.executable] + args))
     if 'decide' in args:
-        open('gate-now.json', 'w').write('{"decision": "merge"}')
+        open('gate-now.json', 'w').write('{"decision": "%s"}' % ('hold' if 'now-holds' in scene else 'merge'))
         sys.exit(0)
     if 'record' in args:
         sys.exit(1 if 'record-fails' in scene else 0)
@@ -326,6 +340,13 @@ class MergeStepOutcomes(unittest.TestCase):
     def test_no_merge_without_a_pending_record(self):
         code, calls = self.run_step('record-fails', 'settle-verifies')
         self.assertEqual(code, 1); self.assertNotIn('pr merge', calls); self.assertNotIn('settle', calls)
+
+    def test_a_pr_that_changed_since_the_decision_is_not_merged(self):
+        for scene in ('retargeted', 'new-head', 'now-holds', 'behind'):
+            code, calls = self.run_step(scene, 'settle-verifies')
+            self.assertEqual(code, 1, scene); self.assertIn('--body Not merged:', calls, scene)
+            for step in ('pr merge', 'review_gate.py record', 'review_gate.py settle'):
+                self.assertNotIn(step, calls, scene)
 
     def test_a_failed_merge_command_is_still_settled(self):
         # gh can time out after GitHub merged (pre-review of the combined PR). settle asks GitHub, and its answer decides.

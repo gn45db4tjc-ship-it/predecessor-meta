@@ -73,6 +73,8 @@ MERGED_WITHIN_MINUTES = 20   # a merge long after the record was written was not
 # Only issues the workflow's own GITHUB_TOKEN opened are records: a person with Triage access can open and label an
 # issue, but not as this account, and cannot edit its body (Codex security review of PR #243).
 RECORD_AUTHOR = 'github-actions[bot]'
+RECORD_DAYS = 30      # how far back a record is looked for, open or closed
+RECORD_TITLE = 'Review gate: merge of PR #'
 # What a download or its JSON can raise. A cut-off answer is an HTTPException, not an OSError, and an answer nested too
 # deeply is a RecursionError, not a ValueError; either would have ended the live check before its revert.
 UNREADABLE = (OSError, http.client.HTTPException)
@@ -360,11 +362,20 @@ def current_main(fallback):
         return fallback
 
 
+def packet_files(sha):
+    """The files guidance_fingerprint() hashes at a commit, in its order: the packet, then the supplement and the official
+    additions as that commit's patch_support.py names them. Leaving one out reverts every good merge (review of PR #285)."""
+    source = (show(sha, 'patch_support.py') or b'').decode('utf-8')
+    names = [re.search(r"^%s = Path\(__file__\)\.with_name\('([^']+)'\)" % name, source, re.M) for name in ('PATH', 'ADDITIONS_PATH')]
+    if not all(names):
+        raise ValueError('patch_support.py at %s does not name the packet files' % sha)
+    return ['reviewed_guidance.json'] + [match.group(1) for match in names]
+
+
 def fingerprint(sha):
     """guidance_fingerprint() of a commit, from the same bytes the cloud publisher reads."""
     digest = hashlib.sha256()
-    supplement = next((p for p in git('ls-tree', '--name-only', sha).splitlines() if re.fullmatch(r'patch-[0-9.]+\.json', p)), 'patch-1.17.json')
-    for path in ('reviewed_guidance.json', supplement):
+    for path in packet_files(sha):
         raw = show(sha, path)
         digest.update(raw if raw is not None else b'missing:' + path.encode('utf8'))
     return digest.hexdigest()[:16]
@@ -446,12 +457,39 @@ class Unchecked(RuntimeError):
     """The live check could not judge this merge, so it is neither verified nor a reason to revert."""
 
 
+class Undone(Unchecked):
+    """A later commit on main (`commit`) took `sha` back, so main's newer packet says nothing for `sha`."""
+
+    def __init__(self, sha, commit):
+        super().__init__('%s was reverted on main by %s' % (sha, commit))
+        self.commit = commit
+
+
+def undone(sha, tip):
+    """The commit after `sha`, up to `tip`, that took it back, or None while `tip` still carries its packet. Found by git's
+    own revert line, or by a commit that brings back the packet from before `sha`: a revert made on GitHub or by hand
+    need not name the commit (review of PR #285)."""
+    before, merged = fingerprint(sha + '^1'), fingerprint(sha)
+    if merged != before and fingerprint(tip) == merged:
+        return None
+    span = '%s..%s' % (sha, tip)
+    named = git('log', span, '--format=%H', '-n', '1', '--grep', 'This reverts commit %s' % sha).strip()
+    if named or merged == before:
+        return named or None
+    changes = git('rev-list', '--reverse', '--first-parent', span, '--', 'patch_support.py', *packet_files(tip)).split()
+    return next((commit for commit in changes if fingerprint(commit) == before), None)
+
+
 def expected_packets(sha, tiers, tip=None):
     """What the live site may carry once `sha` is published: its own packet and, when a later commit on main (`tip`)
-    changed the packet again, that newer one, which includes it. A list of (fingerprint, gold grades), `sha` first."""
+    changed the packet again, that newer one, which includes it. A list of (fingerprint, gold grades), `sha` first.
+    Raises Undone when a later commit took `sha` back: main's packet then no longer includes it."""
     packets = [(fingerprint(sha), tiers)]
     newest = fingerprint(tip) if tip else packets[0][0]
     if newest != packets[0][0]:
+        gone = undone(sha, tip)
+        if gone:
+            raise Undone(sha, gone)
         grades = entries(show_json(tip, 'reviewed_guidance.json'), 'grades')
         now = {'%s/%s' % k: e.get('tier') for k, e in grades.items()}
         packets.append((newest, {k: now[k] for k in tiers if k in now}))
@@ -566,27 +604,32 @@ class GateOps:
         return False
 
     def verify(self, sha, tiers, required):
+        """`tiers` is None when git could not be read for them yet: they are read again here, never skipped."""
         def packets():
             # Fetched before every reading: a short git outage right after the merge clears, and main can move on.
             if not self.fetch_main():
                 raise OSError('git fetch of main failed')
-            return expected_packets(sha, tiers, git('rev-parse', 'origin/main').strip())
+            grades = merged_tiers(sha) if tiers is None else tiers
+            return expected_packets(sha, grades, git('rev-parse', 'origin/main').strip())
         return verify_live(sha, tiers, required, packets=packets)
 
     def tiers(self, merge):
-        """The gold grades `merge` changed, read from git against its first parent, never from the record body."""
+        """The gold grades `merge` changed, read from git against its first parent, never from the record body. None when
+        git can't be read now: verify() then reads them before it judges the site."""
         self.fetch_main()
         try:
             return merged_tiers(merge)
         except (subprocess.CalledProcessError, OSError, ValueError):
-            return {}   # verify() reads git again; the packet's fingerprint covers the grades as well
+            return None
 
     def find_revert(self, merge):
-        """The revert of `merge` on main, read from git (never from the record body), or None."""
+        """The commit on main that took `merge` back, read from git (never from the record body), or None. When git
+        can't be read, None: verify() looks again before every reading."""
         self.fetch_main()
-        found = subprocess.run(['git', 'log', 'origin/main', '--format=%H', '-n', '1', '--grep', 'This reverts commit %s' % merge],
-                               cwd=ROOT, capture_output=True, text=True)
-        return found.stdout.strip() or None
+        try:
+            return undone(merge, git('rev-parse', 'origin/main').strip())
+        except (subprocess.CalledProcessError, OSError, ValueError):
+            return None
 
     def merged(self, pr):
         # Right after a merge command GitHub can fail to answer or still say "not merged", and settle closes a record
@@ -594,15 +637,18 @@ class GateOps:
         for left in reversed(range(MERGE_ANSWERS)):
             done = self.gh('api', 'repos/%s/pulls/%s' % (self.repo, pr), check=not left)
             data = json.loads(done.stdout) if not done.returncode else {}
+            data = data if isinstance(data, dict) else {}
             if data.get('merged') and data.get('merge_commit_sha') or not left:
                 break
             time.sleep(20)
         if not data.get('merged'):
             # "Not merged" closes the record for good, so git has the last word: main must not hold the PR's head.
             head = (data.get('head') or {}).get('sha')
-            if head and not self.fetch_main():
+            if data.get('merged') is not False or not head:
+                raise RuntimeError('GitHub gave no usable answer about PR #%s' % pr)
+            if not self.fetch_main():
                 raise RuntimeError('GitHub says PR #%s is not merged, and main could not be fetched to confirm it' % pr)
-            if head and not subprocess.run(['git', 'merge-base', '--is-ancestor', head, 'origin/main'],
+            if not subprocess.run(['git', 'merge-base', '--is-ancestor', head, 'origin/main'],
                                            cwd=ROOT, capture_output=True).returncode:
                 raise RuntimeError('GitHub says PR #%s is not merged, but main holds its head %s' % (pr, head))
             return None
@@ -642,7 +688,7 @@ class GateOps:
             print('Issue #%s could not be updated to stage %s; continuing.' % (record['issue'], record.get('stage')), file=sys.stderr)
             return record
         self.gh('label', 'create', PENDING_LABEL, '--force', '--color', 'fbca04', check=False)
-        made = json.loads(self.gh('api', 'repos/%s/issues' % self.repo, '-f', 'title=Review gate: merge of PR #%s in progress' % record['pr'],
+        made = json.loads(self.gh('api', 'repos/%s/issues' % self.repo, '-f', 'title=%s%s in progress' % (RECORD_TITLE, record['pr']),
                                   '-f', 'body=' + body, '-f', 'labels[]=' + PENDING_LABEL).stdout)
         record['issue'], record['created_at'] = made['number'], made.get('created_at') or record.get('created_at')
         self.gh('api', '-X', 'PATCH', 'repos/%s/issues/%s' % (self.repo, record['issue']), '-f', 'body=' + record_body(record))
@@ -652,6 +698,9 @@ class GateOps:
         """True only when GitHub closed the issue. A record left open keeps its finished stage, and the next resume
         only retries the close (Codex review of PR #243)."""
         self.save(record)
+        if record.pop('closed_by_other', None):
+            # Reopened first, so that GitHub shows the gate closed it and later resumes leave it alone.
+            self.gh('api', '-X', 'PATCH', 'repos/%s/issues/%s' % (self.repo, record['issue']), '-f', 'state=open', check=False)
         for attempt in range(3):
             if not self.gh('api', '-X', 'PATCH', 'repos/%s/issues/%s' % (self.repo, record['issue']), '-f', 'state=closed',
                            check=False).returncode:
@@ -660,23 +709,69 @@ class GateOps:
         return False
 
     def open_records(self):
-        issues = json.loads(self.gh('api', 'repos/%s/issues?labels=%s&state=open&per_page=100' % (self.repo, PENDING_LABEL)).stdout)
+        """Every record this gate has not closed itself. A person with Triage access can open, label, unlabel and close
+        issues, so neither the label nor the state is trusted, and GitHub is asked for the workflow's own issues only:
+        others' issues can't push a record off the page (review of PR #285)."""
+        since = (self.now() - dt.timedelta(days=RECORD_DAYS)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        query = 'repos/%s/issues?creator=%s&state=all&since=%s&per_page=100&page=' % (
+            self.repo, urllib.parse.quote(RECORD_AUTHOR), since)
+        issues, page = [], 1
+        while True:
+            found = json.loads(self.gh('api', query + str(page)).stdout)
+            issues += found
+            if len(found) < 100:
+                break
+            page += 1
         records = []
         for issue in issues:
             if (issue.get('user') or {}).get('login') != RECORD_AUTHOR or issue.get('pull_request'):
                 continue
+            closed = issue.get('state') == 'closed'
+            if closed and (issue.get('closed_by') or {}).get('login') == RECORD_AUTHOR:
+                continue
             record = parse_record(issue.get('body'))
+            title = str(issue.get('title') or '')
+            if record is None and (title.startswith(RECORD_TITLE) or PENDING_MARK in str(issue.get('body') or '')
+                                   or PENDING_LABEL in [(x or {}).get('name') for x in issue.get('labels') or []]):
+                # A record whose text was changed until it can't be read is still a merge nobody has finished checking.
+                number = re.match(r'\d{1,9}', title[len(RECORD_TITLE):])
+                record = dict(new_record(int(number.group()) if number else 0, None, {}, None), stage='unreadable', updated_at=None)
             if record is not None:
                 record['issue'] = issue['number']
                 # The time comes from GitHub, never from the body.
                 record['created_at'] = issue.get('created_at')
+                record.pop('closed_by_other', None)
+                if closed:
+                    record['closed_by_other'] = True
                 records.append(record)
         return records
+
+    def other_editors(self, issue):
+        """Who besides the workflow edited the issue's text, from GitHub's own edit history. Raises when it can't be read."""
+        owner, name = self.repo.split('/', 1)
+        done = self.gh('api', 'graphql', '-f', 'query=' + EDITS, '-f', 'owner=' + owner, '-f', 'name=' + name, '-F', 'number=%d' % issue)
+        try:
+            edits = json.loads(done.stdout)['data']['repository']['issue']['userContentEdits']
+            nodes, total = edits['nodes'], edits['totalCount']
+            # GraphQL names a bot without the "[bot]" that REST adds, so its type is checked as well.
+            others = {(e['editor'] or {}).get('login') or 'an unknown account' for e in nodes
+                      if ((e['editor'] or {}).get('__typename'), (e['editor'] or {}).get('login')) != ('Bot', 'github-actions')}
+        except (KeyError, TypeError, AttributeError) + MALFORMED as error:
+            raise RuntimeError('the edit history of issue #%s is not readable: %r' % (issue, error)) from error
+        return sorted(others | ({'an unlisted account'} if total != len(nodes) else set()))
+
+
+# A record holds only a few edits, one per stage; a longer history than one page is treated as edited by someone else.
+EDITS = ('query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) '
+         '{ userContentEdits(first: 100) { totalCount nodes { editor { __typename login } } } } } }')
 
 
 def merged_tiers(merge):
     """The gold grades a merge changed (its packet against its first parent's), as evaluate() records them."""
-    base, head = entries(show_json(merge + '^1', 'reviewed_guidance.json'), 'grades'), entries(show_json(merge, 'reviewed_guidance.json'), 'grades')
+    packets = [show_json(sha, 'reviewed_guidance.json') for sha in (merge + '^1', merge)]
+    if None in packets:
+        raise ValueError('the reviewed packet of %s could not be read' % merge)   # never "no grade changed"
+    base, head = (entries(packet, 'grades') for packet in packets)
     return {'%s/%s' % k: e.get('tier') for k, e in head.items() if base.get(k) != e}
 
 
@@ -784,21 +879,21 @@ def settle(record, ops):
     record['merge'] = merged['sha']
     record['expected_tiers'] = ops.tiers(record['merge'])
     record['expected_ranks'] = trusted_ranks(record.get('expected_ranks'))
-    if record['stage'] != 'merging':
-        # Whether main holds a revert (this gate's or the owner's) is read from git. Without one, the merge is checked
-        # live again first.
-        record['revert'] = ops.find_revert(record['merge'])
-        record['stage'] = 'reverted' if record['revert'] else 'merged'
-        ops.save(record)
-    if record['stage'] == 'merging':
-        record['stage'] = 'merged'
-        ops.save(record)
+    # Whether main holds a revert (this gate's or the owner's) is read from git, whatever stage the record is at: a run
+    # can stop before it saves "merged". Without one, the merge is checked live (again).
+    record['revert'] = ops.find_revert(record['merge'])
+    record['stage'] = 'reverted' if record['revert'] else 'merged'
+    ops.save(record)
     if record['stage'] == 'merged':
         dispatched = ops.dispatch_publish()
         # Verify even when the dispatch failed: the hourly publication may still carry the merge. A failure
         # leads to the revert, never to an early exit with main merged and unverified.
         try:
             problems = ops.verify(record['merge'], record['expected_tiers'], record['expected_ranks'])
+        except Undone as error:
+            # Someone took the merge back while the site was being checked: confirm that revert, and tell the owner.
+            record['revert'], record['stage'], problems = error.commit, 'reverted', []
+            ops.save(record)
         except Unchecked as error:
             # Nothing shows this merge is bad, so it is not reverted; nothing shows it is good, so the record stays open.
             record['problems'] = [str(error)]
@@ -807,15 +902,16 @@ def settle(record, ops):
                        'resume checks again. If the live site looks wrong, revert it by hand.' % (record['merge'], error))
             ops.save(record)
             return record['stage']
-        if not problems:
+        if record['stage'] == 'merged' and not problems:
             ops.comment(pr, 'Merged as %s, published, and verified live: every rank carries the merged packet, or a later '
                             'one from main that includes it, and the changed Gold+ grades match.' % record['merge'])
             record['stage'] = 'verified'
             ops.close(record)
             return record['stage']
-        record['problems'] = ([] if dispatched else ['publish.yml could not be dispatched']) + list(problems)
-        record['stage'] = 'reverting'
-        ops.save(record)
+        if record['stage'] == 'merged':
+            record['problems'] = ([] if dispatched else ['publish.yml could not be dispatched']) + list(problems)
+            record['stage'] = 'reverting'
+            ops.save(record)
     if record['stage'] == 'reverting':
         try:
             record['revert'] = ops.revert(record['merge'], pr)
@@ -841,8 +937,9 @@ def settle(record, ops):
         if not problems:
             record['stage'] = 'revert-confirmed'
             record['notice'] = {'key': 'reverted', 'title': 'Review gate reverted PR #%s' % pr,
-                                'body': 'Merge %s did not verify on the live site and was reverted as %s; the live site '
-                                        'carries the reverted packet again.' % (record['merge'], record['revert'])}
+                                'body': 'Merge %s was reverted on main as %s, by this gate because the live site did not '
+                                        'verify, or by someone else. The live site carries main without it.'
+                                        % (record['merge'], record['revert'])}
             return finish_with_notice(record, ops)
         record['problems'] = list(problems)
         alarm_once(record, ops, 'revert-not-live', 'Review gate: revert of %s not confirmed live (PR #%s)' % (record['merge'], pr),
@@ -869,8 +966,9 @@ def due_records(records, now=None):
     due = []
     for record in records:
         updated = parse_time(record.get('updated_at'))
-        # A time still to come was not written by a run, so it must not hide the record.
-        if updated is None or updated - now > dt.timedelta(minutes=5) or now - updated >= dt.timedelta(minutes=RESUME_AFTER_MINUTES):
+        created = parse_time(record.get('created_at'))
+        # A time still to come was not written by a run, and no run lasts a day, so neither may hide the record.
+        if created and now - created >= dt.timedelta(days=1) or updated is None or updated - now > dt.timedelta(minutes=5) or now - updated >= dt.timedelta(minutes=RESUME_AFTER_MINUTES):
             due.append(record)
     return due
 
@@ -888,24 +986,49 @@ def resume(ops, now=None):
 
 
 def resume_one(record, ops):
-    """Continue one stopped record and return the stage it ended on."""
+    """Continue one stopped record and return the stage it ended on. Nothing in a record someone else edited is believed,
+    not even that it is finished: the owner is told, and nothing is verified, reverted or pushed on its word."""
+    try:
+        editors, unread = ops.other_editors(record['issue']), None
+    except (RuntimeError, OSError) + MALFORMED as error:
+        editors, unread = [], error
+    if editors:
+        record['stage'], record['alarmed'] = 'refused', []
+        record['notice'] = {'key': 'edited', 'title': 'Review gate: the pending record in issue #%s was edited' % record['issue'],
+                            'body': 'Issue #%s records a merge by the review gate, and %s edited it, so the gate no longer trusts '
+                                    'it. It names PR #%s. Nothing was verified, reverted or pushed: check the latest review '
+                                    'merges on main and the live site by hand.' % (record['issue'], ', '.join(editors), record['pr'])}
+        return finish_with_notice(record, ops)
+    if unread:
+        record['attempts'] += 1
+        if record['attempts'] <= RESUME_LIMIT:
+            alarm_once(record, ops, 'history', 'Review gate: cannot check the pending record for PR #%s' % record['pr'],
+                       'GitHub did not show who edited issue #%s (%s), so the gate did not act on it. If main holds the merge, '
+                       'it may be unchecked. The scheduled resume tries again.' % (record['issue'], unread))
+            ops.save(record)
+            return record['stage']
+        record['alarmed'] = []
+        return give_up(record, ops)
     if record.get('stage') in FINISHED:
         # Only a close or a notice is left: retried every time, never counted toward giving up.
         return settle(record, ops)
     record['attempts'] = int(record.get('attempts') or 0) + 1
     if record['attempts'] > RESUME_LIMIT:
-        stage = record.get('stage')
-        record['stage'] = 'abandoned'
-        record['notice'] = {'key': 'abandoned', 'title': 'Review gate: gave up on PR #%s at stage %s' % (record['pr'], stage),
-                            'body': 'The review gate could not finish PR #%s after %d resumes (stage %s, merge %s, revert %s, '
-                                    'last problems: %s). Check main and the live site by hand.'
-                                    % (record['pr'], RESUME_LIMIT, stage, record.get('merge'), record.get('revert'),
-                                       '; '.join(record.get('problems') or []) or 'none')}
-        finish_with_notice(record, ops)
-    else:
-        ops.save(record)
-        settle(record, ops)
-    return record['stage']
+        return give_up(record, ops)
+    ops.save(record)
+    return settle(record, ops)
+
+
+def give_up(record, ops):
+    """Hand a record that could not be finished to the owner."""
+    stage = record.get('stage')
+    record['stage'] = 'abandoned'
+    record['notice'] = {'key': 'abandoned', 'title': 'Review gate: gave up on PR #%s at stage %s' % (record['pr'], stage),
+                        'body': 'The review gate could not finish PR #%s after %d resumes (stage %s, merge %s, revert %s, '
+                                'last problems: %s). Check main and the live site by hand.'
+                                % (record['pr'], RESUME_LIMIT, stage, record.get('merge'), record.get('revert'),
+                                   '; '.join(record.get('problems') or []) or 'none')}
+    return finish_with_notice(record, ops)
 
 
 def main(argv=None):
@@ -992,12 +1115,13 @@ def main(argv=None):
         ops = GateOps()
         # The run that wrote the record settles from its own copy: finding the new issue again could fail, or not list it
         # yet, and leave the merge unverified until the scheduled resume.
-        record = (json.loads(args.record.read_text(encoding='utf-8')) if args.record
-                  else next((r for r in ops.open_records() if r.get('pr') == int(args.pr)), None))
+        if args.record:
+            return 0 if settle(json.loads(args.record.read_text(encoding='utf-8')), ops) == 'verified' else 1
+        record = next((r for r in ops.open_records() if r.get('pr') == int(args.pr)), None)
         if record is None:
             print('No pending record for PR #%s.' % args.pr)
             return 1
-        return 0 if settle(record, ops) == 'verified' else 1
+        return 0 if resume_one(record, ops) == 'verified' else 1
 
     if args.command == 'pending':
         due = due_records(GateOps().open_records())

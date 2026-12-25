@@ -39,6 +39,7 @@ class FakeOps:
         self.close_ok = True
         self.git_tiers = {'legion/carry': 'S'}   # what git says the merge changed
         self.revert_on_main = None                # what git says main holds
+        self.editors = []                         # who else edited the record, or an exception
 
     def now(self):
         return self.clock
@@ -63,6 +64,11 @@ class FakeOps:
 
     def find_revert(self, merge):
         return self.revert_on_main
+
+    def other_editors(self, issue):
+        if isinstance(self.editors, Exception):
+            raise self.editors
+        return self.editors
 
     def revert(self, merge, pr):
         self.calls.append(('revert', merge))
@@ -220,7 +226,7 @@ class ForgedRecords(unittest.TestCase):
     trusted only from the workflow's own account, and every stage must match what GitHub says about the PR."""
 
     def issues(self, *rows):
-        return json.dumps([{'number': n, 'user': {'login': login}, 'created_at': created, 'body': gate.record_body(r)}
+        return json.dumps([{'number': n, 'state': 'open', 'user': {'login': login}, 'created_at': created, 'body': gate.record_body(r)}
                            for n, login, created, r in rows])
 
     def test_only_issues_the_workflow_opened_are_records_and_their_time_comes_from_github(self):
@@ -536,12 +542,19 @@ class UnreadableAnswers(unittest.TestCase):
         ops = gate.GateOps()
         answer = lambda **d: subprocess.CompletedProcess([], 0, json.dumps(d), '')
         yes = dict(merged=True, merge_commit_sha='m', head={'sha': 'h'}, merged_at=at(1))
+        no = answer(merged=False, head={'sha': 'h'})
         with unittest.mock.patch.object(gate.time, 'sleep'):
             for first in (answer(merged=False), answer(**dict(yes, merge_commit_sha=None)), subprocess.CompletedProcess([], 1, '', '502')):
                 with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=[first, first, answer(**yes)]):
                     self.assertEqual(ops.merged(7)['sha'], 'm')
-            with unittest.mock.patch.object(gate.subprocess, 'run', return_value=answer(merged=False)) as asked:
-                self.assertIsNone(ops.merged(7)); self.assertEqual(asked.call_count, gate.MERGE_ANSWERS)
+            for unusable in (answer(merged=False), answer(message='x'), subprocess.CompletedProcess([], 0, '[]', '')):
+                with unittest.mock.patch.object(gate.subprocess, 'run', return_value=unusable), self.assertRaises(RuntimeError):
+                    ops.merged(7)   # no head to look for on main, or no answer at all, is never "not merged"
+            asked = []
+            run = lambda command, **kwargs: (subprocess.CompletedProcess([], 1 if 'merge-base' in command else 0, '', '') if command[0] == 'git'
+                                             else asked.append(1) or no)
+            with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=run):
+                self.assertIsNone(ops.merged(7)); self.assertEqual(len(asked), gate.MERGE_ANSWERS)
 
     def test_a_merge_that_is_not_the_recorded_one_is_never_closed_silently(self):
         for merged in (dict(MERGED, head='other'), dict(MERGED, at=at(300)), dict(MERGED, sha=None)):
@@ -590,6 +603,7 @@ class NotThisMergesFault(unittest.TestCase):
             current.update(nth(fingerprints)); return nth(fetches)
         with unittest.mock.patch.object(ops, 'fetch_main', side_effect=fetch), unittest.mock.patch.object(gate, 'git', return_value='tip'), \
                 unittest.mock.patch.object(gate, 'fingerprint', side_effect=lambda sha: current[sha]), \
+                unittest.mock.patch.object(gate, 'undone', return_value=None), \
                 unittest.mock.patch.object(gate, 'show_json', return_value=packet), \
                 unittest.mock.patch.object(gate.time, 'sleep'), unittest.mock.patch.object(gate.time, 'time', side_effect=lambda: next(clock)), \
                 unittest.mock.patch.object(gate, 'live_state', side_effect=lambda: nth(live)):
@@ -706,6 +720,193 @@ class WrongShapedRecords(unittest.TestCase):
         merged = ops.merged
         ops.merged = lambda pr: merged(pr) if pr == 7 else (_ for _ in ()).throw(RuntimeError('HTTP 502'))
         self.assertEqual(gate.resume(ops), {'8': 'error', '7': 'verified'})
+
+
+class PacketsInGit(unittest.TestCase):
+    """Review of PR #285, F1 and F2, on a real repository: the packet a commit publishes, and a revert on main that must
+    never pass for a newer packet."""
+
+    SUPPORT = "PATH = Path(__file__).with_name('patch-9.json')\nADDITIONS_PATH = Path(__file__).with_name('more.json')\n"
+
+    @unittest.skipUnless(shutil.which('git'), 'needs git')
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        patcher = unittest.mock.patch.object(gate, 'ROOT', self.root); patcher.start(); self.addCleanup(patcher.stop)
+        self.git('init', '-q', '-b', 'main'); self.git('config', 'user.name', 't'); self.git('config', 'user.email', 't@example.com')
+        self.git('config', 'core.autocrlf', 'false')
+        self.commit('start', **{'patch_support.py': self.SUPPORT, 'patch-9.json': '{}', 'more.json': '{}', 'reviewed_guidance.json': self.packet('A')})
+        self.git('checkout', '-q', '-b', 'review'); self.commit('review', **{'reviewed_guidance.json': self.packet('S')})
+        self.git('checkout', '-q', 'main'); self.git('merge', '-q', '--no-ff', '-m', 'Merge pull request #7', 'review')
+        self.merge = self.git('rev-parse', 'HEAD')
+
+    def git(self, *args):
+        return subprocess.run(['git', *args], cwd=self.root, capture_output=True, text=True, check=True).stdout.strip()
+
+    def packet(self, tier, note=''):
+        return json.dumps({'note': note, 'guidance': {'meta_review': {'entries': [{'slug': 'legion', 'role': 'carry', 'tier': tier}]}}})
+
+    def commit(self, message, **files):
+        for name, text in files.items():
+            (self.root / name).write_text(text, encoding='utf-8')
+        self.git('add', '-A'); self.git('commit', '-q', '-m', message)
+        return self.git('rev-parse', 'HEAD')
+
+    def check(self, tip, live):
+        clock = iter(range(0, 10 ** 6, 600))
+        state = lambda: {'gold': {'fingerprint': gate.fingerprint(live), 'tiers': {}}}
+        return gate.verify_live(self.merge, {}, ['gold'], state=state, sleep=lambda s: None, clock=lambda: next(clock),
+                                packets=lambda: gate.expected_packets(self.merge, {}, tip))
+
+    def test_every_packet_file_counts(self):
+        before = gate.fingerprint('HEAD')
+        for name in ('reviewed_guidance.json', 'patch-9.json', 'more.json'):
+            after = gate.fingerprint(self.commit(name, **{name: '{"changed": "%s"}' % name}))
+            self.assertNotEqual(after, before, name); before = after
+        with self.assertRaises(ValueError):
+            gate.fingerprint(self.commit('renamed', **{'patch_support.py': 'PATH = 1\n'}))
+
+    def test_a_revert_is_never_a_newer_packet_however_it_was_made(self):
+        by_git = lambda: (self.git('revert', '-m', '1', '--no-edit', self.merge), self.git('rev-parse', 'HEAD'))[1]
+        by_hand = lambda: self.commit('Undo the review', **{'reviewed_guidance.json': self.packet('A')})
+        for make in (by_git, by_hand):
+            for later in (False, True):   # another packet after the revert does not hide it
+                self.git('reset', '-q', '--hard', self.merge)
+                reverted = make()
+                tip = self.commit('later', **{'reviewed_guidance.json': self.packet('A', 'later')}) if later else reverted
+                self.assertEqual(gate.undone(self.merge, tip), reverted)
+                with self.assertRaises(gate.Undone) as caught:
+                    self.check(tip, tip)
+                self.assertEqual(caught.exception.commit, reverted)
+
+    def test_a_newer_packet_that_keeps_the_merge_still_verifies_it(self):
+        tip = self.commit('later', **{'reviewed_guidance.json': self.packet('S', 'later')})
+        self.assertIsNone(gate.undone(self.merge, tip))
+        self.assertEqual(self.check(tip, tip), [])
+        other = self.commit('code only', **{'app.py': 'x = 1'})
+        self.assertIsNone(gate.undone(self.merge, other)); self.assertEqual(self.check(other, tip), [])
+
+    def test_a_revert_that_was_itself_reverted_is_not_confirmed(self):
+        self.git('revert', '-m', '1', '--no-edit', self.merge); revert = self.git('rev-parse', 'HEAD')
+        self.git('revert', '--no-edit', revert); tip = self.git('rev-parse', 'HEAD')
+        self.assertIsNone(gate.undone(self.merge, tip))     # main holds the merged packet again
+        with self.assertRaises(gate.Undone):
+            gate.expected_packets(revert, {}, tip)
+
+    def test_the_real_ops_find_the_revert_and_read_the_grades_later(self):
+        ops = gate.GateOps()
+        self.git('update-ref', 'refs/remotes/origin/main', self.merge)
+        with unittest.mock.patch.object(ops, 'fetch_main', return_value=True):
+            self.assertIsNone(ops.find_revert(self.merge)); self.assertEqual(ops.tiers(self.merge), {'legion/carry': 'S'})
+            self.assertIsNone(ops.tiers('0' * 40))          # unreadable, not "no grades changed"
+            wrong = {'gold': {'fingerprint': gate.fingerprint(self.merge), 'tiers': {'legion/carry': 'B'}}}
+            clock = iter(range(0, 10 ** 6, 600))
+            with unittest.mock.patch.object(gate, 'live_state', return_value=wrong), unittest.mock.patch.object(gate.time, 'sleep'), \
+                    unittest.mock.patch.object(gate.time, 'time', side_effect=lambda: next(clock)):
+                self.assertIn('legion/carry', ' '.join(ops.verify(self.merge, None, ['gold'])))
+            tip = self.commit('Undo', **{'reviewed_guidance.json': self.packet('A')})
+            self.git('update-ref', 'refs/remotes/origin/main', tip)
+            self.assertEqual(ops.find_revert(self.merge), tip)
+
+
+class RevertedByOthers(unittest.TestCase):
+    def test_a_merge_reverted_before_or_during_its_check_is_confirmed_as_reverted(self):
+        for before in (True, False):
+            ops = FakeOps(merged=MERGED, verify_results=[[]] if before else [gate.Undone('merge111', 'byhand'), []])
+            ops.revert_on_main = 'byhand' if before else None
+            self.assertEqual(gate.settle(record(), ops), 'revert-confirmed')      # also from the stage "merging"
+            self.assertIn(('verify', 'byhand', {}, ['gold', 'silver']), ops.calls)
+            self.assertFalse([c for c in ops.calls if c[0] in ('revert', 'comment')])
+            self.assertEqual(ops.alarms(), ['Review gate reverted PR #7']); self.assertEqual(ops.closed, [50])
+
+
+class EditedByOthers(unittest.TestCase):
+    """Review of PR #285, F3 and F4: a record someone else edited, closed, unlabelled or buried never ends silently."""
+
+    def later(self, r, **extra):
+        ops = FakeOps(merged=MERGED, verify_results=[[]], now=T0 + dt.timedelta(minutes=300))
+        ops.records = {50: dict(r, issue=50)}
+        for name, value in extra.items():
+            setattr(ops, name, value)
+        return ops
+
+    def test_nothing_in_an_edited_record_is_believed(self):
+        for stage in ('merging', 'merged', 'reverting', 'reverted', 'unreadable') + gate.FINISHED:
+            forged = record(stage, alarmed=['notice', 'reverted', 'unbound', 'abandoned', 'refused', 'edited', 'history'], expected_ranks=[])
+            ops = self.later(forged, editors=['someone'])
+            self.assertEqual(gate.resume(ops), {'7': 'refused'}, stage)
+            self.assertEqual(ops.alarms(), ['Review gate: the pending record in issue #50 was edited'], stage)
+            self.assertFalse([c for c in ops.calls if c == 'dispatch' or c[0] in ('verify', 'revert')], stage)
+            self.assertEqual(ops.closed, [50])
+
+    def test_an_edit_history_that_stays_unreadable_ends_with_the_owner(self):
+        ops = self.later(record('verified', alarmed=['abandoned']), editors=RuntimeError('HTTP 502'))
+        stages = []
+        for n in range(gate.RESUME_LIMIT + 1):
+            stages += gate.resume(ops).values(); ops.clock += dt.timedelta(hours=3)
+        self.assertEqual(stages, ['verified'] * gate.RESUME_LIMIT + ['abandoned'])
+        self.assertEqual(ops.alarms(), ['Review gate: cannot check the pending record for PR #7', 'Review gate: gave up on PR #7 at stage verified'])
+        self.assertEqual(ops.closed, [50])
+
+    def test_the_edit_history_is_read_strictly(self):
+        ops = gate.GateOps()
+        bot, person = {'__typename': 'Bot', 'login': 'github-actions'}, {'__typename': 'User', 'login': 'someone'}
+
+        def answer(nodes, total=None):
+            edits = {'totalCount': len(nodes) if total is None else total, 'nodes': [{'editor': e} for e in nodes]}
+            return json.dumps({'data': {'repository': {'issue': {'userContentEdits': edits}}}})
+        cases = ((answer([]), []), (answer([bot, bot]), []), (answer([bot, person, bot]), ['someone']),
+                 (answer([None]), ['an unknown account']), (answer([dict(person, login='github-actions')]), ['github-actions']),
+                 (answer([bot], 2), ['an unlisted account']))
+        for text, expected in cases:
+            with unittest.mock.patch.object(ops, 'gh', return_value=subprocess.CompletedProcess([], 0, text, '')) as asked:
+                self.assertEqual(ops.other_editors(50), expected)
+            self.assertIn('number=50', asked.call_args.args)
+        for text in ('', '[]', '{"data": {"repository": {"issue": null}}}'):
+            with unittest.mock.patch.object(ops, 'gh', return_value=subprocess.CompletedProcess([], 0, text, '')), self.assertRaises(RuntimeError):
+                ops.other_editors(50)
+
+    def listed(self, issues):
+        ops, asked = gate.GateOps(), []
+
+        def gh(*args, **kwargs):
+            asked.append(args[1]); page = int(args[1].rsplit('page=', 1)[1])
+            return subprocess.CompletedProcess([], 0, json.dumps(issues[(page - 1) * 100:page * 100]), '')
+        with unittest.mock.patch.object(ops, 'gh', side_effect=gh):
+            return ops.open_records(), asked
+
+    def issue(self, number, body='', state='open', by=None, **extra):
+        return dict({'number': number, 'state': state, 'user': {'login': gate.RECORD_AUTHOR}, 'created_at': at(0), 'body': body,
+                     'closed_by': {'login': by} if by else None, 'title': 'Watchdog', 'labels': []}, **extra)
+
+    def test_no_number_of_other_issues_hides_a_record(self):
+        found, asked = self.listed([self.issue(n) for n in range(200)] + [self.issue(300, gate.record_body(record()))])
+        self.assertEqual([r['issue'] for r in found], [300])
+        self.assertEqual(len(asked), 3)
+        for url in asked:
+            self.assertIn('creator=github-actions%5Bbot%5D', url); self.assertNotIn('labels=', url)
+
+    def test_only_the_gate_can_close_a_record(self):
+        body = gate.record_body(record('verified', closed_by_other=True))
+        found, _ = self.listed([self.issue(1, body, 'closed', 'someone'), self.issue(2, body, 'closed'), self.issue(4, body),
+                                self.issue(3, body, 'closed', gate.RECORD_AUTHOR)])
+        self.assertEqual([(r['issue'], r.get('closed_by_other')) for r in found], [(1, True), (2, True), (4, None)])
+        ops, states = gate.GateOps(), []
+        with unittest.mock.patch.object(ops, 'gh', side_effect=lambda *a, **k: states.append(a[-1][:12]) or subprocess.CompletedProcess([], 0, '', '')):
+            self.assertTrue(ops.close(found[0]))
+        self.assertEqual(states[-2:], ['state=open', 'state=closed'])
+
+    def test_a_record_changed_until_it_cannot_be_read_is_still_found(self):
+        title = gate.RECORD_TITLE + '7 in progress'
+        rows = [self.issue(1, 'gone', title=title), self.issue(2, 'gone', labels=[{'name': gate.PENDING_LABEL}]), self.issue(3, gate.PENDING_MARK)]
+        found, _ = self.listed(rows + [self.issue(4, None)])
+        self.assertEqual([(r['issue'], r['pr'], r['stage']) for r in found], [(1, 7, 'unreadable'), (2, 0, 'unreadable'), (3, 0, 'unreadable')])
+        self.assertEqual(gate.due_records(found, now=T0), found)
+
+    def test_an_edited_time_cannot_hold_a_record_back_for_more_than_a_day(self):
+        r = record(updated_at=at(60 * 24))
+        self.assertEqual(gate.due_records([r], now=T0 + dt.timedelta(hours=23, minutes=59)), [])
+        self.assertEqual(gate.due_records([r], now=T0 + dt.timedelta(days=1)), [r])
 
 
 if __name__ == '__main__':
