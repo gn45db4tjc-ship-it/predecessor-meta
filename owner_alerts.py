@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from watchdog import check, utc, when_text
+from watchdog import check, unknown_ids, utc, when_text
 
 
 EVIDENCE = re.compile(
@@ -203,6 +203,9 @@ def plan(snapshot, previous, now):
         state['holds'] = holds
 
     problems = check(m if isinstance(manifest, dict) else None, review, now)
+    # A problem reported earlier that this check could not judge keeps the check incomplete, so it is not reported cleared.
+    unknown = unknown_ids(manifest, snapshot.get('review_index'), {}, now) - {p['id'] for p in problems}
+    complete = complete and not unknown & old and not any(p['id'] == 'manifest-fields' for p in problems)
     held = _held_age_ids(holds)
     current = _diagnoses(problems + observed, held)
     old -= held

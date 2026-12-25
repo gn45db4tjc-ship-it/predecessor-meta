@@ -19,8 +19,25 @@ const BUNDLE = /\/bundles\/(bronze|silver|gold|platinum|diamond|master|paragon)-
 const PART = /\/bundles\/(bronze|silver|gold|platinum|diamond|master|paragon)-(core|guide|catalog|history|shared|hero-[a-z0-9-]+)-([a-f0-9]{64})\.json$/;
 const CORE = /\/bundles\/(bronze|silver|gold|platinum|diamond|master|paragon)-core-([a-f0-9]{64})\.json$/;
 
+// PRED-M11 (Codex verify of PR #241, F15): the app document is saved at install only when it is the app. A
+// maintenance or error page served with HTTP 200 fails the install, so this release's worker is not activated and
+// the previous one, with its good shell, stays in charge until a later visit installs it again.
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL)));
+  event.waitUntil(caches.open(SHELL_CACHE).then(async cache => {
+    const root = new URL('./', ROOT).href;
+    const response = await fetch(new Request(root, {cache: 'no-store'}));
+    const text = response.ok ? await response.text() : '';
+    if (!response.ok || !appDocument(text, response)) throw new Error('Install stopped: the page is not the app document.');
+    // Every file is read and checked before any is saved: an icon or font answered with an HTML page is not that file.
+    const files = await Promise.all(SHELL.filter(entry => entry !== './').map(async entry => {
+      const url = new URL(entry, ROOT).href, asset = await fetch(new Request(url, {cache: 'no-store'}));
+      if (!asset.ok || htmlAnswer(asset)) throw new Error('Install stopped: ' + entry + ' was not served.');
+      // The body is read here: unread answers hold the browser's few connections and the install would never finish.
+      return [url, new Response(await asset.arrayBuffer(), {status: asset.status, statusText: asset.statusText, headers: asset.headers})];
+    }));
+    await cache.put(root, new Response(text, {status: response.status, statusText: response.statusText, headers: response.headers}));
+    for (const [url, asset] of files) await cache.put(url, asset);
+  }));
   self.skipWaiting();
 });
 
@@ -54,30 +71,68 @@ async function migrateLegacy(name) {
   await reconcileManifest(data, reference);
 }
 
+// The page saves each publication's manifest once under its own name as well (static_client.js, MANIFEST_COPIES).
+// Two tabs without Web Locks can leave an older publication in the main copy if one stopped mid-save; the newest
+// named copy is then put back as the main copy before anything is served (Muse review of PR #241).
+const MANIFEST_COPY = /\/saved-manifests\/[0-9A-Za-z-]+\.json$/;
+async function adoptNewestCopy(data, manifestURL) {
+  const read = async url => { try { return (await (await data.match(url))?.json()) ?? null; } catch { return null; } };
+  const when = value => Date.parse(value?.published_at);
+  // The same order as static_client.js standsOver: the later publication, except that a saved rollback stands over
+  // every publication it withdrew (saved_rollback.withdrawn and anything between), and of two saves of the same
+  // publication the one that withdrew more stands (Codex verify of PR #241, VERIFY-4 h). Where both saves know when
+  // the site was last seen serving them (saved_seen), the later one stands (VERIFY-7 h).
+  const withdrew = (a, b) => { const w = Date.parse(a?.saved_rollback?.withdrawn); return Number.isFinite(w) && when(a) < when(b) && when(b) <= w; };
+  const mark = value => { const w = Date.parse(value?.saved_rollback?.withdrawn); return Number.isFinite(w) ? w : -Infinity; };
+  const seen = value => { const at = Date.parse(value?.saved_seen); return Number.isFinite(at) ? at : NaN; };
+  const standsOver = (a, b) => !!a && Number.isFinite(when(a)) && (!b || !Number.isFinite(when(b))
+    || (when(a) === when(b) ? mark(a) > mark(b) || (mark(a) === mark(b) && seen(a) > seen(b))
+      : seen(a) > seen(b) || (!(seen(a) < seen(b)) && (withdrew(a, b) || (!withdrew(b, a) && when(a) > when(b))))));
+  // As static_client.js placed: a copy without a readable date or with damaged ranks counts as absent.
+  const placed = value => value && Number.isFinite(when(value)) && value.cohorts && typeof value.cohorts === 'object' && !Array.isArray(value.cohorts)
+    && Object.values(value.cohorts).every(entry => entry && typeof entry === 'object') ? value : null;
+  const main = await read(manifestURL);
+  let newest = placed(main);
+  for (const key of await data.keys()) {
+    if (!MANIFEST_COPY.test(new URL(key.url).pathname)) continue;
+    const copy = placed(await read(key.url));
+    if (standsOver(copy, newest)) newest = copy;
+  }
+  if (newest && newest !== main) await data.put(manifestURL, new Response(JSON.stringify(newest), {headers: {'Content-Type': 'application/json'}}));
+  return newest || main;
+}
+
 // The saved manifest must describe the bundles that are actually saved, each with its own checksum and
 // dates. An entry is rewritten only when its bundle is not saved but another bundle for that bracket is.
+// Returns the manifest that stands, so the caller serves exactly that one: a page's write to the main copy can land
+// between this and a second read of it (Codex verify of PR #241, VERIFY-7 h).
 async function reconcileManifest(data, reference) {
-  const manifestURL = new URL('manifest.json', ROOT).href, saved = await data.match(manifestURL);
-  if (!saved) return;
-  let manifest; try { manifest = await saved.json(); } catch { return; }
+  const manifestURL = new URL('manifest.json', ROOT).href;
+  const manifest = await adoptNewestCopy(data, manifestURL);
+  if (!manifest) return null;
   const urls = (await data.keys()).map(key => key.url);
   let changed = false;
   for (const [bracket, entry] of Object.entries(manifest.cohorts || {})) {
-    if (entry?.status === 'available' && typeof entry.url === 'string' && (urls.includes(new URL(entry.url, ROOT).href) || (entry.projection?.core?.url && urls.includes(new URL(entry.projection.core.url, ROOT).href)))) continue;
+    const held = value => value?.status === 'available' && typeof value.url === 'string' && (urls.includes(new URL(value.url, ROOT).href) || (!!value.projection?.core?.url && urls.includes(new URL(value.projection.core.url, ROOT).href)));
+    // The published bundle was saved after this fallback was written: open that one (VERIFY-8; static_client.js describe).
+    const published = entry?.published_entry || entry;
+    if (published !== entry && held(published)) { manifest.cohorts[bracket] = published; changed = true; continue; }
+    if (held(entry)) continue;
     const url = urls.find(candidate => (new URL(candidate).pathname.match(BUNDLE) || [])[1] === bracket);
     if (!url) continue;   // nothing saved for this bracket: leave the entry as published
     const digest = new URL(url).pathname.match(BUNDLE)[2], known = reference?.cohorts?.[bracket];
-    if (known?.status === 'available' && known.sha256 === digest) manifest.cohorts[bracket] = {...known, saved_copy: true};
+    if (known?.status === 'available' && known.sha256 === digest) manifest.cohorts[bracket] = {...known, saved_copy: true, published_entry: published};
     else {
       let bundle; try { bundle = await (await data.match(url)).json(); } catch { continue; }
       // Its patch signature is unknown, so the page treats it as possibly out of date, never as current.
       manifest.cohorts[bracket] = {label: entry?.label, status: 'available', sha256: digest, url: 'bundles/' + bracket + '-' + digest + '.json', generated_at: bundle.generated_at,
-        source_signature: 'unverified-saved-copy', saved_copy: true,
+        source_signature: 'unverified-saved-copy', saved_copy: true, published_entry: published,
         source_dates: Object.fromEntries(Object.entries(bundle.sources || {}).map(([k, v]) => [k, {status: v?.status, fetched_at: v?.fetched_at}]))};
     }
     changed = true;
   }
   if (changed) await data.put(manifestURL, new Response(JSON.stringify(manifest), {headers: {'Content-Type': 'application/json'}}));
+  return manifest;
 }
 
 self.addEventListener('activate', event => {
@@ -99,9 +154,23 @@ function localRequest(request) {
 
 // 2.52.0: the response goes to the page at once; its copy is saved in the background, kept alive by the fetch
 // event (keep). Awaiting the write first made a slow return visit wait for the whole page to be stored.
-function rememberShell(request, response, keep = null) {
-  if (response.ok) {
-    const copy = response.clone(), save = caches.open(SHELL_CACHE).then(cache => cache.put(request, copy)).catch(error => console.warn('Shell copy not saved:', error));
+// PRED-M11 (audit #239 F15): a page answer replaces the offline app document only when it is the app: HTML that
+// carries the published app's version marker. A maintenance or error page served with HTTP 200 is shown, never saved
+// over the last good shell, so a later offline launch still opens the app with its verified data.
+const APP_MARKER = /<meta name="predecessor-app-version" content="[^"]+">/;
+const htmlAnswer = response => /text\/html/i.test(response.headers.get('Content-Type') || '');
+function appDocument(text, response) {
+  return /text\/html/i.test(response.headers.get('Content-Type') || 'text/html') && APP_MARKER.test(text);
+}
+
+function rememberShell(request, response, keep = null, document = false) {
+  if (response.ok && (document || !htmlAnswer(response))) {   // no file outside the page itself is HTML
+    const copy = response.clone();
+    const save = (document
+      ? copy.text().then(text => appDocument(text, copy)
+        ? caches.open(SHELL_CACHE).then(cache => cache.put(request, new Response(text, {status: copy.status, statusText: copy.statusText, headers: copy.headers})))
+        : console.warn('Shell copy not saved: the page is not the app document.'))
+      : caches.open(SHELL_CACHE).then(cache => cache.put(request, copy))).catch(error => console.warn('Shell copy not saved:', error));
     if (keep) keep(save);
   }
   return response;
@@ -118,12 +187,15 @@ async function networkFirst(request, {data = false, fallback = null, keep = null
   try {
     const response = await fetch(new Request(request, {cache: 'no-store'}));
     if (!response.ok) { refused = response; throw new Error('Publication unavailable'); }
-    return data ? response : rememberShell(request, response, keep);   // data is stored by the page, after verification
+    return data ? response : rememberShell(request, response, keep, true);   // data is stored by the page, after verification
   } catch (error) {
     // Before serving the saved manifest, make sure it describes bundles that are actually saved (a backstop for
     // browsers without Web Locks, where two tabs could commit at the same moment).
     if (data && new URL(request.url).pathname.endsWith('/manifest.json')) {
-      try { await reconcileManifest(await caches.open(DATA_CACHE), null); } catch (problem) { console.warn('Saved manifest left as is:', problem); }
+      try {
+        const standing = await reconcileManifest(await caches.open(DATA_CACHE), null);
+        if (standing) return offlineCopy(new Response(JSON.stringify(standing), {headers: {'Content-Type': 'application/json'}}));
+      } catch (problem) { console.warn('Saved manifest left as is:', problem); }
     }
     const cached = await caches.match(request) || (fallback && await caches.match(fallback));
     if (cached) return offlineCopy(cached);
