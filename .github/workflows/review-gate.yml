@@ -173,11 +173,6 @@ jobs:
           # changed without rerunning this workflow. So right before the merge: the PR still targets main at the same
           # head, and the whole decision (scope, holds, ledgers, grade moves), run again against main as it is now,
           # is still merge.
-          target=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.base.ref + " " + .head.sha')
-          if [ "$target" != "main $HEAD" ]; then
-            gh pr comment "$PR" --body "Not merged: this review PR no longer targets main at the head the gate checked ($target)."
-            exit 1
-          fi
           git fetch -q origin main
           GITHUB_OUTPUT= python -B review_gate.py decide --base "$(git rev-parse origin/main)" --head "$HEAD" --out gate-now.json >/dev/null
           now=$(python -B -c 'import json; print(json.load(open("gate-now.json"))["decision"])')
@@ -185,14 +180,20 @@ jobs:
             gh pr comment "$PR" --body "Not merged: decided again against main as it is now, the gate says $now, not merge."
             exit 1
           fi
-          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$HEAD" --jq .behind_by)
-          if [ "$behind" != 0 ]; then
-            gh pr comment "$PR" --body "Not merged: this review PR is $behind commit(s) behind main. Update the branch and the gate decides again."
-            exit 1
-          fi
           # Every push to the PR's branch came from the repository owner's account, which the scheduled reviewer uses.
           if ! pushes=$(python -B review_gate.py pushes --pr "$PR" --head "$HEAD"); then
             gh pr comment "$PR" --body "Not merged: $pushes. The owner can still review and merge it."
+            exit 1
+          fi
+          # Last, because the steps above take time in which the PR can be retargeted or main can move on.
+          target=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.base.ref + " " + .head.sha')
+          if [ "$target" != "main $HEAD" ]; then
+            gh pr comment "$PR" --body "Not merged: this review PR no longer targets main at the head the gate checked ($target)."
+            exit 1
+          fi
+          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$HEAD" --jq .behind_by)
+          if [ "$behind" != 0 ]; then
+            gh pr comment "$PR" --body "Not merged: this review PR is $behind commit(s) behind main. Update the branch and the gate decides again."
             exit 1
           fi
           # The durable pending record comes first: from here on a stopped run is finished by the resume job.

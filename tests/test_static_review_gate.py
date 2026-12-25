@@ -403,11 +403,14 @@ class WorkflowContract(unittest.TestCase):
         self.assertLess(guard, merge); self.assertIn('if [ "$behind" != 0 ]', decide[guard:merge])
         target = decide.index('.base.ref + " " + .head.sha')                # a retargeted base cannot slip code past scope
         redecide = decide.index('review_gate.py decide --base "$(git rev-parse origin/main)" --head "$HEAD" --out gate-now.json')
-        self.assertLess(target, redecide); self.assertLess(redecide, merge)   # the whole decision, not only scope
+        pushes = decide.index('review_gate.py pushes --pr "$PR" --head "$HEAD"')   # nobody but the owner pushed to the branch
+        # The whole decision, not only scope, runs again; the PR's base and "behind main" are asked last, right before the merge.
+        self.assertLess(redecide, pushes); self.assertLess(pushes, target); self.assertLess(target, guard)
+        self.assertIn('if ! pushes=$(python -B review_gate.py pushes', decide); self.assertIn('exit 1', decide[pushes:target])
         self.assertIn('if [ "$target" != "main $HEAD" ]', decide[target:merge])
         self.assertIn('if [ "$now" != merge ]', decide[redecide:merge])
         record = decide.index('review_gate.py record --pr "$PR" --head "$HEAD" --changes gate-now.json')
-        self.assertLess(redecide, record); self.assertLess(record, merge)   # a durable record before main changes (F2)
+        self.assertLess(guard, record); self.assertLess(record, merge)   # a durable record before main changes (F2)
         self.assertIn('review_gate.py settle --pr "$PR"', decide[merge:])
         resume = text.split('\n  resume:\n', 1)[1]
         self.assertIn("github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch'", resume)

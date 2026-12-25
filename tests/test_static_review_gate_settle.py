@@ -38,7 +38,7 @@ class FakeOps:
         self.alarm_ok = True
         self.close_ok = True
         self.git_tiers = {'legion/carry': 'S'}   # what git says the merge changed
-        self.revert_on_main = None                # what git says main holds
+        self.main = set()                         # the gate's own reverts that main holds, or an exception
         self.editors = []                         # who else edited the record, or an exception
 
     def now(self):
@@ -62,19 +62,22 @@ class FakeOps:
     def tiers(self, merge):
         return dict(self.git_tiers)
 
-    def find_revert(self, merge):
-        return self.revert_on_main
+    def on_main(self, commit):
+        if isinstance(self.main, Exception):
+            raise self.main
+        return str(commit) in self.main
 
     def other_editors(self, issue):
         if isinstance(self.editors, Exception):
             raise self.editors
         return self.editors
 
-    def revert(self, merge, pr):
+    def revert(self, merge, pr, before_push):
         self.calls.append(('revert', merge))
         if isinstance(self.revert_result, Exception):
             raise self.revert_result
-        self.revert_on_main = self.revert_result
+        before_push(self.revert_result)
+        self.main.add(self.revert_result)
         return self.revert_result
 
     def comment(self, pr, text):
@@ -329,23 +332,40 @@ class EditedRecordBody(unittest.TestCase):
         calls = [c for c in ops.calls if c[0] in ('verify', 'revert')]
         self.assertEqual([c[0] for c in calls], ['verify', 'revert', 'verify'])
 
-    def test_an_edited_revert_commit_is_ignored_for_the_one_git_shows(self):
-        ops = FakeOps(merged=MERGED, verify_results=[[]])
-        ops.revert_on_main = 'gitrevert'
-        self.assertEqual(gate.settle(record('reverted', merge='merge111', revert='forged'), ops), 'revert-confirmed')
-        self.assertIn(('verify', 'gitrevert', {}, ['gold', 'silver']), ops.calls)
-        self.assertFalse([c for c in ops.calls if c[0] == 'revert'])
-
     def test_a_reverted_stage_with_no_revert_on_main_checks_the_merge_first(self):
         ops = FakeOps(merged=MERGED, verify_results=[[]])
         self.assertEqual(gate.settle(record('reverted', merge='merge111', revert='forged'), ops), 'verified')
         self.assertFalse([c for c in ops.calls if c[0] == 'revert'])
 
-    def test_a_revert_already_on_main_is_confirmed_not_repeated(self):
+    def test_a_revert_the_gate_recorded_and_pushed_is_confirmed_not_repeated(self):
+        for stage in ('reverting', 'reverted'):
+            ops = FakeOps(merged=MERGED, verify_results=[[]])
+            ops.main = {'revert222'}
+            self.assertEqual(gate.settle(record(stage, merge='merge111', revert='revert222'), ops), 'revert-confirmed')
+            self.assertIn(('verify', 'revert222', {}, ['gold', 'silver']), ops.calls)
+            self.assertFalse([c for c in ops.calls if c[0] == 'revert'])
+
+    def test_the_revert_commit_is_recorded_before_it_is_pushed(self):
+        ops, seen = FakeOps(merged=MERGED, verify_results=[['bad']]), []
+
+        class Stopped(BaseException):
+            pass
+
+        def revert(merge, pr, before_push):
+            before_push('revert222'); seen.append(dict(ops.records[50])); raise Stopped
+        ops.revert = revert
+        with self.assertRaises(Stopped):
+            gate.settle(record(issue=50), ops)
+        self.assertEqual((seen[0]['stage'], seen[0]['revert']), ('reverting', 'revert222'))
+
+    def test_main_that_cannot_be_read_keeps_the_recorded_revert(self):
         ops = FakeOps(merged=MERGED, verify_results=[[]])
-        ops.revert_on_main = 'revert222'
-        self.assertEqual(gate.settle(record('reverting', merge='merge111'), ops), 'revert-confirmed')
-        self.assertFalse([c for c in ops.calls if c[0] == 'revert'])
+        ops.main = gate.Unchecked('main could not be fetched')
+        r = record('reverting', merge='merge111', revert='revert222', issue=50)
+        self.assertEqual(gate.settle(r, ops), 'reverting')
+        self.assertEqual(ops.records[50]['revert'], 'revert222')
+        self.assertEqual(ops.alarms(), ['Review gate: merge merge111 could not be checked (PR #7)'])
+        self.assertFalse([c for c in ops.calls if c[0] in ('verify', 'revert')])
 
     def test_merged_tiers_reads_the_grades_from_git(self):
         packets = {'m^1': {'grades': [{'hero': 'legion', 'role': 'carry', 'tier': 'A'}]},
@@ -398,8 +418,8 @@ class RevertOnNewestMain(unittest.TestCase):
     def test_main_advancing_during_the_revert_is_retried_on_the_new_tip(self):
         moved = []
 
-        def before_push(attempt):
-            if attempt == 0:                      # another commit lands on main after this attempt fetched it
+        def before_push(commit):
+            if not moved:                         # another commit lands on main after this attempt fetched it
                 self.advance_main('later.txt'); moved.append(1)
 
         revert = gate.revert_on_main(self.merge, 7, str(self.remote), git_run=self.runner(), sleep=lambda s: None, before_push=before_push)
@@ -410,25 +430,39 @@ class RevertOnNewestMain(unittest.TestCase):
         self.assertIn('later.txt', files)         # the other commit is kept
         self.assertNotIn('review.json', files)    # and the merge is undone
 
-    def test_a_revert_already_on_main_is_reused_not_repeated(self):
-        first = gate.revert_on_main(self.merge, 7, str(self.remote), git_run=self.runner(), sleep=lambda s: None)
-        again = gate.revert_on_main(self.merge, 7, str(self.remote), git_run=self.runner(), sleep=lambda s: None)
-        self.assertEqual(first, again)
-        self.assertEqual(self.git(self.remote, 'rev-parse', 'main'), first)
+    def test_a_push_that_arrived_but_looked_rejected_is_not_repeated(self):
+        plain, pushed = self.runner(), []
 
-    def test_a_revert_that_was_taken_back_is_not_reused(self):
-        for named in (True, False):
-            first = gate.revert_on_main(self.merge, 7, str(self.remote), git_run=self.runner(), sleep=lambda s: None)
-            self.git(self.other, 'pull', '-q', 'origin', 'main')
-            self.git(self.other, 'revert', '--no-edit', first)
-            if not named:
-                self.git(self.other, 'commit', '-q', '--amend', '-m', 'Bring the review back')
-            self.git(self.other, 'push', '-q', 'origin', 'HEAD:main')
-            self.assertIn('review.json', self.git(self.remote, 'ls-tree', '--name-only', 'main').split())
-            again = gate.revert_on_main(self.merge, 7, str(self.remote), git_run=self.runner(), sleep=lambda s: None)
-            self.assertNotEqual(again, first, named)
-            self.assertEqual(self.git(self.remote, 'rev-parse', 'main'), again)
-            self.assertNotIn('review.json', self.git(self.remote, 'ls-tree', '--name-only', 'main').split())
+        def run(*a):
+            done = plain(*a)
+            if 'push' in a:
+                pushed.append(a); done.returncode, done.stderr = 1, 'connection lost'
+            return done
+        revert = gate.revert_on_main(self.merge, 7, str(self.remote), git_run=run, sleep=lambda s: None)
+        self.assertEqual(len(pushed), 1)
+        self.assertEqual(self.git(self.remote, 'rev-parse', 'main'), revert)
+
+    def test_a_changed_main_stops_the_revert(self):
+        """The check runs on every newly fetched main, so also when main moves on between two attempts."""
+        checked = []
+
+        def check():
+            checked.append(self.git(self.work, 'rev-parse', 'origin/main'))
+            if len(checked) == 2:
+                raise gate.PacketChanged('newer')
+        with self.assertRaises(gate.PacketChanged):
+            gate.revert_on_main(self.merge, 7, str(self.remote), git_run=self.runner(), sleep=lambda s: None, check=check,
+                                before_push=lambda commit: self.advance_main('later.txt'))
+        self.assertEqual(checked[0], self.merge); self.assertNotEqual(checked[1], self.merge)
+        self.assertIn('review.json', self.git(self.remote, 'ls-tree', '--name-only', 'main').split())
+
+    def test_git_that_cannot_revert_raises(self):
+        for broken in ('fetch', 'checkout', 'revert'):
+            plain = self.runner()
+            run = lambda *a: subprocess.CompletedProcess(a, 1, '', 'broken') if broken in a else plain(*a)
+            with self.assertRaises(gate.RevertError):
+                gate.revert_on_main(self.merge, 7, str(self.remote), git_run=run, sleep=lambda s: None)
+        self.assertEqual(self.git(self.remote, 'rev-parse', 'main'), self.merge)
 
     def test_a_push_that_keeps_failing_raises(self):
         with self.assertRaises(gate.RevertError):
@@ -593,13 +627,28 @@ class UnreadableAnswers(unittest.TestCase):
 
     def test_a_brief_github_error_does_not_hide_the_merge(self):
         ops = gate.GateOps()
-        good = subprocess.CompletedProcess([], 0, json.dumps({'merged': True, 'merge_commit_sha': 'm', 'head': {'sha': 'h'}, 'merged_at': at(1)}), '')
+        good = subprocess.CompletedProcess([], 0, json.dumps({'merged': True, 'merge_commit_sha': 'm', 'head': {'sha': 'h'}, 'base': {'ref': 'main'}, 'merged_at': at(1)}), '')
         bad = subprocess.CompletedProcess([], 1, '', 'HTTP 502')
         with unittest.mock.patch.object(gate.time, 'sleep'):
             with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=[bad, bad, good]):
                 self.assertEqual(ops.merged(7), {'sha': 'm', 'head': 'h', 'at': at(1)})
             with unittest.mock.patch.object(gate.subprocess, 'run', return_value=bad), self.assertRaises(RuntimeError):
                 ops.merged(7)
+            for merged, head in ((False, None), (False, 'x'), (True, None)):   # a head that is no object is no crash
+                odd = subprocess.CompletedProcess([], 0, json.dumps({'merged': merged, 'merge_commit_sha': 'm', 'head': head, 'base': head}), '')
+                with unittest.mock.patch.object(gate.subprocess, 'run', return_value=odd):
+                    if merged:
+                        self.assertIsNone(ops.merged(7)['head'])
+                    else:
+                        self.assertRaises(RuntimeError, ops.merged, 7)
+
+    def test_a_merge_into_another_branch_is_refused(self):
+        answer = {'merged': True, 'merge_commit_sha': 'merge111', 'head': {'sha': 'head999'}, 'base': {'ref': 'other'}, 'merged_at': MERGED['at']}
+        done = subprocess.CompletedProcess([], 0, json.dumps(answer), '')
+        with unittest.mock.patch.object(gate.subprocess, 'run', return_value=done):
+            ops = FakeOps(merged=gate.GateOps().merged(7))
+        self.assertEqual(gate.settle(record(), ops), 'refused')
+        self.assertEqual(ops.alarms(), ['Review gate: refused a pending record for PR #7'])
 
 
 class NotThisMergesFault(unittest.TestCase):
@@ -617,7 +666,6 @@ class NotThisMergesFault(unittest.TestCase):
             current.update(nth(fingerprints)); return nth(fetches)
         with unittest.mock.patch.object(ops, 'fetch_main', side_effect=fetch), unittest.mock.patch.object(gate, 'git', return_value='tip'), \
                 unittest.mock.patch.object(gate, 'fingerprint', side_effect=lambda sha: current[sha]), \
-                unittest.mock.patch.object(gate, 'undone', return_value=None), \
                 unittest.mock.patch.object(gate, 'show_json', return_value=packet), \
                 unittest.mock.patch.object(gate.time, 'sleep'), unittest.mock.patch.object(gate.time, 'time', side_effect=lambda: next(clock)), \
                 unittest.mock.patch.object(gate, 'live_state', side_effect=lambda: nth(live)):
@@ -636,15 +684,14 @@ class NotThisMergesFault(unittest.TestCase):
         with self.assertRaises(gate.Unchecked):
             self.verify([True, False], same, [self.site('old', 'B')])
 
-    def test_a_later_packet_on_main_counts_and_never_condemns_the_merge(self):
-        moved = [{'m': 'new', 'tip': 'later'}]
-        self.assertEqual(self.verify([True], moved, [self.site('later', 'A')]), [])
-        self.assertEqual(self.verify([True], moved, [self.site('new', 'S')]), [])
-        self.assertEqual(self.verify([True], [{'m': 'new', 'tip': 'new'}] + moved, [self.site('old', 'B'), self.site('later', 'A')]), [])
-        with self.assertRaises(gate.Unchecked):
-            self.verify([True], moved, [self.site('old', 'B')])
-        with self.assertRaises(gate.Unchecked):   # the newer packet with a grade it does not hold is not verified
-            self.verify([True], moved, [self.site('later', 'S')])
+    def test_a_packet_changed_after_the_merge_is_never_verified(self):
+        """Second review of PR #285, F1: whichever packet the site carries, and also when main changes during the wait."""
+        same, moved = {'m': 'new', 'tip': 'new'}, {'m': 'new', 'tip': 'later'}
+        for site in (self.site('later', 'S'), self.site('new', 'S'), self.site('old', 'B')):
+            with self.assertRaises(gate.PacketChanged):
+                self.verify([True], [moved], [site])
+        with self.assertRaises(gate.PacketChanged):
+            self.verify([True], [same, moved], [self.site('old', 'B'), self.site('later', 'S')])
 
     def test_a_bad_merge_still_fails(self):
         # Losing git for the last readings only does not save it.
@@ -664,12 +711,6 @@ class NotThisMergesFault(unittest.TestCase):
         ops = FakeOps(merged=MERGED, verify_results=[['bad'], gate.Unchecked('git')])
         self.assertEqual(gate.settle(record(), ops), 'reverted')
         self.assertEqual(ops.alarms(), ['Review gate: revert of merge111 not confirmed live (PR #7)'])
-
-    def test_a_merge_the_owner_already_reverted_is_not_called_verified(self):
-        ops = FakeOps(merged=MERGED, verify_results=[[]])
-        ops.revert_on_main = 'byhand'
-        self.assertEqual(gate.settle(record('merged', merge='merge111'), ops), 'revert-confirmed')
-        self.assertFalse([c for c in ops.calls if c[0] == 'revert'])
 
     def test_an_unanswered_merge_alarms_and_stays_pending(self):
         for error in (RuntimeError('HTTP 502'), json.JSONDecodeError('x', '', 0), OSError('gh')):
@@ -790,7 +831,7 @@ class PacketsInGit(unittest.TestCase):
         clock = iter(range(0, 10 ** 6, 600))
         state = lambda: {'gold': {'fingerprint': gate.fingerprint(live), 'tiers': {}}}
         return gate.verify_live(self.merge, {}, ['gold'], state=state, sleep=lambda s: None, clock=lambda: next(clock),
-                                packets=lambda: gate.expected_packets(self.merge, {}, tip))
+                                packet=lambda: gate.expected_packet(self.merge, {}, tip))
 
     def test_every_packet_file_counts(self):
         before = gate.fingerprint('HEAD')
@@ -800,63 +841,89 @@ class PacketsInGit(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate.fingerprint(self.commit('renamed', **{'patch_support.py': 'PATH = 1\n'}))
 
-    def test_a_revert_is_never_a_newer_packet_however_it_was_made(self):
+    def test_any_packet_change_the_gate_did_not_make_goes_to_the_owner(self):
         by_git = lambda: (self.git('revert', '-m', '1', '--no-edit', self.merge), self.git('rev-parse', 'HEAD'))[1]
         by_hand = lambda: self.commit('Undo the review', **{'reviewed_guidance.json': self.packet('A')})
-        for make in (by_git, by_hand):
-            for later in (False, True):   # another packet after the revert does not hide it
-                self.git('reset', '-q', '--hard', self.merge)
-                reverted = make()
-                tip = self.commit('later', **{'reviewed_guidance.json': self.packet('A', 'later')}) if later else reverted
-                self.assertEqual(gate.undone(self.merge, tip), reverted)
-                with self.assertRaises(gate.Undone) as caught:
-                    self.check(tip, tip)
-                self.assertEqual(caught.exception.commit, reverted)
+        reverted_with_more = lambda: self.commit('Undo and add', **{'reviewed_guidance.json': self.packet('A', 'more'), 'more.json': '{"x": 1}'})
+        newer = lambda: self.commit('newer', **{'reviewed_guidance.json': self.packet('S', 'newer')})
+        for make in (by_git, by_hand, reverted_with_more, newer):
+            self.git('reset', '-q', '--hard', self.merge)
+            tip = make()
+            with self.assertRaises(gate.PacketChanged):
+                self.check(tip, tip)
 
-    def test_a_newer_packet_that_keeps_the_merge_still_verifies_it(self):
-        tip = self.commit('later', **{'reviewed_guidance.json': self.packet('S', 'later')})
-        self.assertIsNone(gate.undone(self.merge, tip))
-        self.assertEqual(self.check(tip, tip), [])
+    def test_main_that_holds_the_merged_packet_is_checked_as_usual(self):
         other = self.commit('code only', **{'app.py': 'x = 1'})
-        self.assertIsNone(gate.undone(self.merge, other)); self.assertEqual(self.check(other, tip), [])
-
-    def test_a_revert_that_was_itself_reverted_is_not_confirmed(self):
+        self.assertEqual(self.check(other, self.merge), [])
         self.git('revert', '-m', '1', '--no-edit', self.merge); revert = self.git('rev-parse', 'HEAD')
-        self.git('revert', '--no-edit', revert); tip = self.git('rev-parse', 'HEAD')
-        self.assertIsNone(gate.undone(self.merge, tip))     # main holds the merged packet again
-        newer = self.commit('later', **{'reviewed_guidance.json': self.packet('S', 'later')})
-        self.assertIsNone(gate.undone(self.merge, newer))   # also under a newer packet
-        self.commit('By hand', **{'reviewed_guidance.json': self.packet('A')}); self.commit('Back', **{'reviewed_guidance.json': self.packet('S')})
-        newer = self.commit('later still', **{'reviewed_guidance.json': self.packet('S', 'later')})
-        self.assertIsNone(gate.undone(self.merge, newer))
-        with self.assertRaises(gate.Undone):
-            gate.expected_packets(revert, {}, tip)
+        self.git('revert', '--no-edit', revert); back = self.git('rev-parse', 'HEAD')
+        self.assertEqual(self.check(back, back), [])       # the merged packet is on main again
+        with self.assertRaises(gate.PacketChanged):         # and the gate's own revert is not confirmed
+            gate.expected_packet(revert, {}, back)
 
-    def test_the_real_ops_find_the_revert_and_read_the_grades_later(self):
+    def test_a_missing_packet_file_is_not_judged(self):
+        (self.root / 'more.json').unlink(); tip = self.commit('gone')
+        with self.assertRaises(ValueError):
+            gate.fingerprint(tip)
+        with self.assertRaises(gate.Unchecked):
+            self.check(tip, self.merge)
+
+    def test_the_real_ops_read_main_and_the_grades(self):
         ops = gate.GateOps()
         self.git('update-ref', 'refs/remotes/origin/main', self.merge)
         with unittest.mock.patch.object(ops, 'fetch_main', return_value=True):
-            self.assertIsNone(ops.find_revert(self.merge)); self.assertEqual(ops.tiers(self.merge), {'legion/carry': 'S'})
+            self.assertEqual(ops.tiers(self.merge), {'legion/carry': 'S'})
             self.assertIsNone(ops.tiers('0' * 40))          # unreadable, not "no grades changed"
             wrong = {'gold': {'fingerprint': gate.fingerprint(self.merge), 'tiers': {'legion/carry': 'B'}}}
             clock = iter(range(0, 10 ** 6, 600))
             with unittest.mock.patch.object(gate, 'live_state', return_value=wrong), unittest.mock.patch.object(gate.time, 'sleep'), \
                     unittest.mock.patch.object(gate.time, 'time', side_effect=lambda: next(clock)):
                 self.assertIn('legion/carry', ' '.join(ops.verify(self.merge, None, ['gold'])))
-            tip = self.commit('Undo', **{'reviewed_guidance.json': self.packet('A')})
-            self.git('update-ref', 'refs/remotes/origin/main', tip)
-            self.assertEqual(ops.find_revert(self.merge), tip)
+            self.git('revert', '-m', '1', '--no-edit', self.merge); revert = self.git('rev-parse', 'HEAD')
+            self.assertFalse(ops.on_main(revert))           # built, never pushed
+            self.git('update-ref', 'refs/remotes/origin/main', revert)
+            self.assertTrue(ops.on_main(revert)); self.assertFalse(ops.on_main('--all'))
+            with unittest.mock.patch.dict(gate.os.environ, {'WRITER': 'secret'}), \
+                    unittest.mock.patch.object(gate, 'revert_on_main', side_effect=lambda *a, check, **k: check()), \
+                    self.assertRaises(gate.PacketChanged):  # the real check stops a revert of what main no longer holds
+                ops.revert(self.merge, 7, None)
+        with unittest.mock.patch.object(ops, 'fetch_main', return_value=False), self.assertRaises(gate.Unchecked):
+            ops.on_main(revert)
 
 
-class RevertedByOthers(unittest.TestCase):
-    def test_a_merge_reverted_before_or_during_its_check_is_confirmed_as_reverted(self):
-        for before in (True, False):
-            ops = FakeOps(merged=MERGED, verify_results=[[]] if before else [gate.Undone('merge111', 'byhand'), []])
-            ops.revert_on_main = 'byhand' if before else None
-            self.assertEqual(gate.settle(record(), ops), 'revert-confirmed')      # also from the stage "merging"
-            self.assertIn(('verify', 'byhand', {}, ['gold', 'silver']), ops.calls)
-            self.assertFalse([c for c in ops.calls if c[0] in ('revert', 'comment')])
-            self.assertEqual(ops.alarms(), ['Review gate reverted PR #7']); self.assertEqual(ops.closed, [50])
+class ChangedByOthers(unittest.TestCase):
+    def test_a_changed_packet_ends_with_one_notice_and_nothing_else(self):
+        changed = gate.PacketChanged('newer')
+        for results, revert, reverts in (([changed], 'revert222', 0), ([['bad'], changed], 'revert222', 1), ([['bad']], changed, 1)):
+            ops = FakeOps(merged=MERGED, verify_results=results, revert_result=revert)
+            self.assertEqual(gate.settle(record(), ops), 'changed')
+            self.assertEqual(ops.alarms(), ["Review gate: main's packet changed after the merge of PR #7"])
+            self.assertEqual(len([c for c in ops.calls if c[0] == 'revert']), reverts)
+            self.assertFalse([c for c in ops.calls if c[0] == 'comment' and 'verified live:' in c[1]])
+            self.assertEqual(ops.closed, [50])
+
+    def test_the_notice_is_sent_again_until_it_arrives(self):
+        ops = FakeOps(merged=MERGED, verify_results=[gate.PacketChanged('newer')])
+        ops.alarm_ok = False
+        self.assertEqual(gate.settle(record(), ops), 'changed'); self.assertEqual(ops.closed, [])
+        ops.alarm_ok, ops.clock = True, ops.clock + dt.timedelta(hours=3)
+        self.assertEqual(gate.resume(ops), {'7': 'changed'}); self.assertEqual(ops.closed, [50])
+        self.assertEqual(len([c for c in ops.calls if c[0] == 'verify']), 1)
+
+
+class NoTokenInPublicText(unittest.TestCase):
+    def test_a_token_in_an_error_never_reaches_an_issue_or_a_comment(self):
+        ops, sent = gate.GateOps(), []
+
+        def gh(*args, **kwargs):
+            sent.append(' '.join(args)); return subprocess.CompletedProcess([], 0, '{"number": 50, "created_at": "x"}', '')
+        with unittest.mock.patch.dict(gate.os.environ, {'WRITER': 'tok-writer', 'GH_TOKEN': 'tok-job'}), \
+                unittest.mock.patch.object(ops, 'gh', side_effect=gh):
+            text = 'fatal: https://x-access-token:tok-writer@github.com/x tok-job'
+            r = dict(record(), problems=[text], notice={'key': 'k', 'title': 't', 'body': text})
+            ops.save(r); ops.save(r); ops.comment(7, text); self.assertTrue(ops.alarm('title', text))
+        self.assertGreaterEqual(len([s for s in sent if '***' in s]), 5)
+        self.assertNotIn('tok-', ' '.join(sent))
 
 
 class EditedByOthers(unittest.TestCase):
@@ -905,10 +972,13 @@ class EditedByOthers(unittest.TestCase):
             with unittest.mock.patch.object(ops, 'gh', return_value=subprocess.CompletedProcess([], 0, text, '')), self.assertRaises(RuntimeError):
                 ops.other_editors(50)
 
-    def listed(self, issues):
+    def listed(self, issues, events=None):
         ops, asked = gate.GateOps(), []
 
         def gh(*args, **kwargs):
+            if '/events?' in args[1]:
+                number = int(args[1].split('/issues/')[1].split('/')[0])
+                return subprocess.CompletedProcess([], 0, json.dumps((events or {}).get(number, [])), '')
             asked.append(args[1]); page = int(args[1].rsplit('page=', 1)[1])
             return subprocess.CompletedProcess([], 0, json.dumps(issues[(page - 1) * 100:page * 100]), '')
         with unittest.mock.patch.object(ops, 'gh', side_effect=gh):
@@ -936,9 +1006,13 @@ class EditedByOthers(unittest.TestCase):
         self.assertEqual(states[-2:], ['state=open', 'state=closed'])
 
     def test_a_record_changed_until_it_cannot_be_read_is_still_found(self):
-        title = gate.RECORD_TITLE + '7 in progress'
-        rows = [self.issue(1, 'gone', title=title), self.issue(2, 'gone', labels=[{'name': gate.PENDING_LABEL}]), self.issue(3, gate.PENDING_MARK)]
-        found, _ = self.listed(rows + [self.issue(4, None)])
+        def labeled(name, by=gate.RECORD_AUTHOR):
+            return {'event': 'labeled', 'label': {'name': name}, 'actor': {'login': by}}
+        began = [labeled(gate.PENDING_LABEL)]
+        rows = [self.issue(1, 'gone', title=gate.RECORD_TITLE + '7 in progress'), self.issue(2, 'gone'), self.issue(3, 'gone', 'closed', 'someone'),
+                self.issue(4, None), self.issue(5, gate.PENDING_MARK), self.issue(6, 'gone', labels=[{'name': gate.PENDING_LABEL}])]
+        found, _ = self.listed(rows, {1: began, 2: began, 3: began, 5: [labeled('freshness-watchdog')], 6: [labeled(gate.PENDING_LABEL, 'someone')]})
+        # Title, text and label all gone is still found; an issue that never was a record is no alarm, whatever it says now.
         self.assertEqual([(r['issue'], r['pr'], r['stage']) for r in found], [(1, 7, 'unreadable'), (2, 0, 'unreadable'), (3, 0, 'unreadable')])
         self.assertEqual(gate.due_records(found, now=T0), found)
 
