@@ -78,6 +78,25 @@ test('F16: offline, an older publication is refused', async () => {
   assert.equal(await client(shared, null).commitNow(older.manifest, 'gold', older.entry, older.loaded), 'superseded');
 });
 
+test('F16: a damaged saved manifest never lets an older publication replace a newer saved copy', async () => {
+  // Codex verify of PR #241 at 0376232: the main copy lost its date, so it hid the newer named copy.
+  for (const damage of [{published_at: undefined}, {published_at: null}, {published_at: 'not a date'}, {published_at: 5e20}, {cohorts: undefined}, {cohorts: null}, {cohorts: []}, {cohorts: {gold: null}}, {cohorts: {gold: 'x'}}]) {
+    const shared = store(), newer = publication('2026-11-27T09:23:00Z', 'b'), older = publication('2026-11-27T08:23:00Z', 'a');
+    await client(shared, newer.manifest).commitNow(newer.manifest, 'gold', newer.entry, newer.loaded);
+    const main = SITE + 'manifest.json', copies = () => [...shared.entries.keys()].filter(url => url.includes('/saved-manifests/'));
+    assert.equal(copies().length, 1);
+    shared.entries.set(main, JSON.stringify({...newer.manifest, ...damage}));
+    const label = JSON.stringify(damage) + Object.keys(damage);
+    assert.equal(await client(shared, null).commitNow(older.manifest, 'gold', older.entry, older.loaded), 'superseded', label);
+    assert.ok(shared.entries.has(SITE + newer.entry.url), label);
+    assert.deepEqual(copies().map(url => JSON.parse(shared.entries.get(url)).published_at), [newer.manifest.published_at], label);
+    // A damaged publication is itself never saved over the newer one.
+    shared.entries.set(main, JSON.stringify(newer.manifest));
+    assert.notEqual(await client(shared, null).commitNow({...older.manifest, ...damage}, 'gold', older.entry, older.loaded), true, label);
+    assert.equal(JSON.parse(shared.entries.get(main)).published_at, newer.manifest.published_at, label);
+  }
+});
+
 test('F16: equal or undated publications are not "older"', () => {
   const {olderPublication} = client(store(), null);
   assert.equal(olderPublication({published_at: '2026-11-27T09:00:00Z'}, {published_at: '2026-11-27T09:00:00Z'}), false);

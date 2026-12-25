@@ -346,6 +346,119 @@ class FutureTimes(unittest.TestCase):
         sp.write_json(self.dir / 'publication.json', {'schema': 1, 'attempts': {}, 'live_recovery': {'pending': {'*': None}}})
         self.assertIn('Live manifest unavailable', sp.restore_from_live(self.dir, SITE, fetch=lambda u: json.dumps(live).encode())['error'])
 
+    # Poller verify of PR #241 at 0376232. Everything json.loads accepts but a saved or published file cannot hold.
+    UNSAVABLE = ('NaN', 'Infinity', '-Infinity', '1e999', '"\\ud800"', '[' * 200000)
+
+    def test_no_value_a_browser_cannot_read_gets_in_through_any_file(self):
+        for bad in self.UNSAVABLE:
+            with self.subTest(bad=bad[:12]):
+                receipt = {'schema': 1, 'bundles': {}, 'checked_at': base.iso(base.now_utc()), 'attempts': {'gold': {'status': 'ok', 'seconds': 'BAD'}}}
+                (self.feed / 'collector.json').write_text(json.dumps(receipt).replace('"BAD"', bad), encoding='utf8')
+                self.assertEqual(feed.import_feed(self.feed, self.dir)['status'], 'rejected')
+                self.assertIn('Live manifest unavailable', sp.restore_from_live(Path(tempfile.mkdtemp()), SITE,
+                              fetch=lambda url: ('{"cohorts": {}, "x": %s}' % bad).encode())['error'])
+                for read in (base.strict_json, watchdog.strict_json):
+                    with self.assertRaises(ValueError):
+                        read('{"x": %s}' % bad)
+                with self.assertRaises(ValueError):
+                    base.pred_payloads('<script type="application/json" data-sveltekit-fetched>' + json.dumps({'status': 200, 'body': '{"data": {"x": %s}}' % bad}) + '</script>')
+        with self.assertRaises(ValueError):
+            sp.write_json(self.dir / 'x.json', {'x': float('nan')})
+        self.assertFalse((self.dir / 'x.json').exists())
+        for value in ('x', None):
+            self.assertEqual(self.receipt(last_full_seconds=value)['status'], 'rejected' if value else 'connected')
+
+    def test_a_cached_state_that_cannot_be_saved_again_is_recovered(self):
+        site = live_site(bundles())
+        for bad in self.UNSAVABLE:
+            for field in ('"attempts": {"gold": {"status": "ok", "seconds": BAD}}', '"attempts": {}, "maintenance_day": BAD', '"attempts": {}, "BADKEY": 1'):
+                with self.subTest(bad=bad[:12], field=field):
+                    folder = Path(tempfile.mkdtemp())
+                    if 'BADKEY' in field and not bad.startswith('"'):
+                        continue
+                    text = '{"schema": 1, %s}' % field.replace('"BADKEY"', bad).replace('BAD', bad)
+                    (folder / 'publication.json').write_text(text, encoding='utf8')
+                    self.assertIsNone(sp.load_state(folder))
+                    self.assertTrue(list(folder.glob('publication.json.invalid-*')))
+                    if field.endswith('BAD}}'):
+                        self.assertEqual(sp.restore_from_live(folder, SITE, fetch=site)['restored'], ['gold', 'silver'])
+                        sp.save_state(folder, sp.load_state(folder))
+
+    def test_pending_ranks_outlive_a_state_that_is_otherwise_unusable(self):
+        since = base.iso(base.now_utc() - dt.timedelta(hours=2))
+        for bad in ({'attempts': None}, {'attempts': {'gold': {'status': 5}}}, {'attempts': {}, 'patch_check': [1]}, {'attempts': {}, 'x': float('nan')},
+                    {'attempts': {}, 'x': '\ud800'}, {}):
+            with self.subTest(bad=bad):
+                folder = Path(tempfile.mkdtemp())
+                record = {'pending': {'silver': SILVER_AT}, 'since': since, 'reason': 'x'}
+                (folder / 'publication.json').write_text(json.dumps(dict({'schema': 1, 'live_recovery': record}, **bad)), encoding='utf8')
+                state = sp.load_state(folder)
+                self.assertEqual(state['live_recovery'], record)
+                self.assertEqual(sp.held_ranks(folder, state), ['silver'])
+                self.assertEqual(sp.load_state(folder), state)
+
+    def test_the_schedule_returns_with_the_kept_recovery_record(self):
+        since = base.iso(base.now_utc() - dt.timedelta(hours=2))
+        site = live_site(bundles())
+        sp.restore_from_live(self.dir, SITE, fetch=site)
+        whole = sp.load_state(self.dir)
+        sp.write_json(self.dir / 'publication.json', {'schema': 1, 'attempts': None, 'live_recovery': {'pending': {'silver': '2026-11-01T00:00:00Z', 'gold': GOLD_AT}, 'since': since}})
+        sp.restore_from_live(self.dir, SITE, fetch=site)
+        state = sp.load_state(self.dir)
+        for key in ('attempts', 'last_full_attempt_at', 'patch_check', 'last_completed_signature'):
+            self.assertEqual(state[key], whole[key], key)
+        self.assertEqual(state['live_recovery']['since'], since)
+
+    def test_no_attempt_in_the_live_manifest_can_end_a_hold(self):
+        # A restored rank's attempt of the wrong shape was saved as it was; the next run then set the whole state
+        # aside, and with it a pending rank the live site no longer lists, so the site deployed without that rank.
+        since = base.iso(base.now_utc() - dt.timedelta(hours=2))
+        site = live_site(bundles())
+        # Which values of each field are wrong is test_whatever_is_saved_can_be_loaded_again; here one of each, end to end.
+        for pending in (True, False):
+            for key, value in (('status', 5), ('at', 'not a date'), ('reason', [1]), ('seconds', 'x'), ('errors', 'x')):
+                if pending or key == 'status':
+                    with self.subTest(pending=pending, key=key):
+                        def fetch(url):
+                            raw = site(url)
+                            if not url.endswith('manifest.json'):
+                                return raw
+                            live = json.loads(raw)
+                            live['cohorts']['gold']['last_attempt'] = {key: value}
+                            live['cohorts']['silver'] = {'status': 'unavailable'}
+                            return json.dumps(live).encode()
+                        folder = Path(tempfile.mkdtemp())
+                        if pending:
+                            sp.write_json(folder / 'publication.json', {'schema': 1, 'attempts': {}, 'live_recovery': {'pending': {'gold': GOLD_AT, 'silver': SILVER_AT}, 'since': since}})
+                        sp.restore_from_live(folder, SITE, fetch=fetch)
+                        self.assertEqual(sp.load_publication(folder, 'gold')['generated_at'], GOLD_AT)
+                        self.assertIsNone(sp.state_problem(json.loads((folder / 'publication.json').read_text(encoding='utf8'))))
+                        state = sp.load_state(folder)
+                        self.assertEqual(sp.held_ranks(folder, state), ['silver'] if pending else [])
+                        self.assertEqual((state.get('live_recovery') or {}).get('since'), since if pending else None)
+
+    def test_whatever_is_saved_can_be_loaded_again(self):
+        good = {'schema': 1, 'attempts': {'gold': {'status': 'ok'}}, 'live_recovery': {'pending': {'silver': None}, 'reason': 'x'}}
+        for key in sp.STATE_OBJECTS + sp.STATE_TIMES + ('maintenance_day', 'last_full_seconds', 'local_collector'):
+            for value in list(VALUES.values()) + [float('nan'), '\ud800', {'pending': {'gold': '\ud800'}}, {'x': [float('inf')]}]:
+                if value is MISSING:
+                    continue
+                with self.subTest(key=key, value=value):
+                    sp.save_state(self.dir, dict(copy.deepcopy(good), **{key: copy.deepcopy(value)}))
+                    state = sp.load_state(self.dir)
+                    self.assertTrue(state['live_recovery']['pending'])
+                    if key != 'attempts':
+                        self.assertEqual(state['attempts'], good['attempts'])
+        for key in ('status', 'at', 'reason', 'seconds', 'errors'):
+            for value in list(VALUES.values()) + [float('nan'), '\ud800']:
+                if value is not MISSING:
+                    with self.subTest(attempt=key, value=value):
+                        sp.save_state(self.dir, dict(copy.deepcopy(good), attempts={'gold': {key: copy.deepcopy(value)}, 'silver': {'status': 'ok'}}))
+                        state = sp.load_state(self.dir)
+                        self.assertEqual(state['live_recovery'], good['live_recovery'])
+                        self.assertEqual(state['attempts']['silver'], {'status': 'ok'})
+        self.assertFalse(list(self.dir.glob('publication.json.invalid-*')))
+
     def test_a_deeply_nested_receipt_is_rejected(self):
         (self.feed / 'collector.json').write_text('[' * 200000, encoding='utf8')
         self.assertEqual(feed.import_feed(self.feed, self.dir)['status'], 'rejected')

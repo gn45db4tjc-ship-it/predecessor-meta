@@ -1219,13 +1219,28 @@ def statz_pull_hero_pages(targets, bracket, concurrency, offline_dir=None):
 # /dashboard/hero_statistics.json returns 503; /eternals.json, /blessings.json, /augments.json,
 # /crests.json return 403 - those come from statz instead.
 
+def strict_json(raw):
+    """Parsed JSON that can also be saved and published again, else ValueError. json.loads alone accepts three things
+    the publication cannot carry: NaN and Infinity (a browser cannot parse the manifest or bundle they end up in), half
+    of a surrogate pair (it cannot be written as UTF-8), and nesting so deep that it raises RecursionError. Every reader
+    of a source answer or of a saved publication file uses this, so such a file is one malformed input."""
+    try:
+        value=json.loads(raw)
+        json.dumps(value,ensure_ascii=False,allow_nan=False).encode('utf8')
+    except RecursionError:
+        raise ValueError('JSON is nested too deeply') from None
+    except UnicodeEncodeError:
+        raise ValueError('JSON text holds half of a character pair') from None
+    return value
+
+
 class OmedaParseError(Exception):
     pass
 
 
 def omeda_fetch_heroes():
     text, status, secs = http_get(OMEDA_BASE + "/heroes.json", timeout=OMEDA_TIMEOUT, retries=0)
-    data = json.loads(text)
+    data = strict_json(text)
     if not isinstance(data, list) or not data:
         raise OmedaParseError("heroes.json: expected a non-empty list")
     for h in data:
@@ -1241,7 +1256,7 @@ def omeda_item_id_ok(value):
 
 def omeda_fetch_items():
     text, status, secs = http_get(OMEDA_BASE + "/items.json", timeout=OMEDA_TIMEOUT, retries=0)
-    data = json.loads(text)
+    data = strict_json(text)
     if not isinstance(data, list) or not data:
         raise OmedaParseError("items.json: expected a non-empty list")
     # Only rows the bundle can use count (audit #239 F10): an HTTP 200 of [{}] used to be stamped a fresh "ok" with
@@ -2607,7 +2622,7 @@ def parse_publisher_news(data,when):
 def fetch_publisher_news():
     try:
         raw,_,seconds=http_get(STEAM_NEWS_URL)
-        feed=parse_publisher_news(json.loads(raw),iso(now_utc()));feed['seconds']=seconds
+        feed=parse_publisher_news(strict_json(raw),iso(now_utc()));feed['seconds']=seconds
         return feed
     except Exception as e:
         return {'status':'failed','source':'Steam publisher announcements','url':STEAM_NEWS_URL,
@@ -2723,7 +2738,7 @@ def fetch_official(force_history=False):
             saved=None
             if not force_history:
                 try:
-                    candidate=json.loads(cache_path.read_text(encoding='utf8'))
+                    candidate=strict_json(cache_path.read_text(encoding='utf8'))
                     if verified_history_article(candidate,source):saved=candidate
                 except (OSError,ValueError,KeyError,TypeError):pass
             if url in already: a=already[url]
@@ -2935,7 +2950,7 @@ def attach_community_builds(bundle,previous=None):
         if bundle.get('official',{}).get('status')!='verified':raise ValueError('Current game patch unverified; community patch matching withheld')
         # 2.53.3: one HTTP 500 from omeda.city on 11 Oct 2026 emptied this section in every rank; retry 5xx and network errors.
         raw,_,secs=http_get(url,timeout=OMEDA_TIMEOUT,retries=2)
-        builds,issues=parse_community_builds(json.loads(raw),bundle,patch,url,stamp)
+        builds,issues=parse_community_builds(strict_json(raw),bundle,patch,url,stamp)
         bundle['community_builds']=builds
         bundle['sources']['community_builds']={'url':url,'fetched_at':stamp,'secs':secs,'status':'partial' if issues else 'ok','count':len(builds),'scope':'First popular page of Pred.gg community guides, as relayed by omeda.city (Pred.gg\'s former site, not a separate source); current official patch labels, no statistical samples or exhaustive coverage.'}
         for issue in issues:bundle['errors'].append({'source':'Community guides (Pred.gg, via omeda.city)','severity':'warning','detail':issue})
@@ -3304,16 +3319,14 @@ def pred_payloads(html):
     for attrs,raw in re.findall(r'<script([^>]*)>(.*?)</script>',html,re.S):
         if 'data-sveltekit-fetched' not in attrs: continue
         if not re.search(r'type=["\']application/json["\']',attrs): continue
-        try: outer=json.loads(raw)
-        except RecursionError: raise ValueError('Pred.gg embedded response is nested too deeply') from None
+        outer=strict_json(raw)
         if not isinstance(outer,dict): raise ValueError('Pred.gg embedded response is not an object')
         # Both errors reach the public bundle, so neither repeats the server's text: only a numeric status, and the fixed
         # wording for a query error (Codex verify of PR #241, VERIFY-7 e).
         status=outer.get('status')
         if status!=200: raise ValueError('Pred.gg embedded response returned '+(str(status) if type(status) is int else 'no usable status'))
         if not isinstance(outer.get('body'),str): raise ValueError('Pred.gg embedded response has no body text')
-        try: data=json.loads(outer['body'])
-        except RecursionError: raise ValueError('Pred.gg embedded response is nested too deeply') from None
+        data=strict_json(outer['body'])
         if not isinstance(data,dict): raise ValueError('Pred.gg embedded response body is not an object')
         if data.get('errors'): raise ValueError('Pred.gg embedded query reported an error')
         if isinstance(data.get('data'),dict): result.append(data['data'])
@@ -3773,7 +3786,7 @@ def pred_api_fingerprint(environ):
 
 def pred_api_denied(path):
     """The refused credential sets saved in pred-api-denied.json, oldest first; a file from before 'denied' holds one."""
-    try:saved=json.loads(path.read_text(encoding='utf8'))
+    try:saved=strict_json(path.read_text(encoding='utf8'))
     except (OSError,ValueError):return []
     if not isinstance(saved,dict):return []
     rows=saved['denied'] if isinstance(saved.get('denied'),list) else [saved]
@@ -3868,7 +3881,7 @@ class PredPages:
         self.access_file=self.root/'public-access.json'; self.public_stop=None
         if self.access_file.exists():
             try:
-                access=json.loads(self.access_file.read_text(encoding='utf-8'))
+                access=strict_json(self.access_file.read_text(encoding='utf-8'))
                 # stop_access is the only writer and the file is removed to lift the stop, so a file that says anything
                 # but "blocked" is damaged, and a damaged stop still stops ({} or a null status used to lift it).
                 if access['status']!='blocked':raise ValueError('unknown access status')
@@ -3926,7 +3939,7 @@ class PredPages:
             path=self.root/(hashlib.sha256((url if kind=='payloads' else url+'#'+kind).encode()).hexdigest()+'.json');record=None
             if not self.force and path.exists():
                 try:
-                    saved=json.loads(path.read_text(encoding='utf-8'))
+                    saved=strict_json(path.read_text(encoding='utf-8'))
                     age=(now_utc()-dt.datetime.fromisoformat(saved['fetched_at'].replace('Z','+00:00'))).total_seconds()
                     if saved.get('schema')==1 and saved.get('url')==url and saved.get('kind','payloads')==kind and 0<=age<ttl:record=dict(saved,cache_hit=True)
                 except (ValueError,KeyError,TypeError):pass

@@ -702,15 +702,26 @@ class GitHubIssues:
         self.call('PATCH', '/issues/%d' % number, {'state': 'closed', 'state_reason': 'completed'})
 
 
+def strict_json(raw):
+    """Parsed JSON that can be saved again, else ValueError (as predecessor_meta.strict_json, which this standalone
+    script does not import): no NaN, no half character pair, no nesting beyond what Python reads."""
+    try:
+        value = json.loads(raw)
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')
+        return value
+    except RecursionError:
+        raise ValueError('JSON is nested too deeply') from None
+
+
 def fetch_json(url, attempts=3):
     for attempt in range(attempts):
         try:
             request = urllib.request.Request(url + ('&' if '?' in url else '?') + 'watchdog=%d' % time.time(),
                                              headers={'User-Agent': 'predecessor-meta-watchdog', 'Cache-Control': 'no-cache'})
             with urllib.request.urlopen(request, timeout=30) as response:
-                return json.loads(response.read())
-        # A body cut short raises IncompleteRead, an HTTPException, which is not an OSError; a deeply nested one RecursionError.
-        except (OSError, ValueError, http.client.HTTPException, RecursionError):
+                return strict_json(response.read())
+        # A body cut short raises IncompleteRead, an HTTPException, which is not an OSError.
+        except (OSError, ValueError, http.client.HTTPException):
             if attempt + 1 < attempts:
                 time.sleep(10)
     return None
@@ -719,8 +730,8 @@ def fetch_json(url, attempts=3):
 def read_file(path):
     """A JSON file, or None when it is missing or unreadable (judged like an unreadable download)."""
     try:
-        return json.loads(path.read_text(encoding='utf-8'))
-    except (OSError, ValueError, RecursionError):
+        return strict_json(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
         return None
 
 
@@ -737,8 +748,8 @@ def main(argv=None):
     state, notes = {}, []
     if args.state and args.state.exists():
         try:
-            state, notes = clean_state(json.loads(args.state.read_text(encoding='utf-8') or '{}'))
-        except (OSError, ValueError, RecursionError):
+            state, notes = clean_state(strict_json(args.state.read_text(encoding='utf-8') or '{}'))
+        except (OSError, ValueError):
             state, notes = {}, ['state is not JSON']
     for note in notes:
         print('::warning::Watchdog state repaired: ' + note + '. Valid history was kept.')

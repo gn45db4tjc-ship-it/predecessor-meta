@@ -379,7 +379,12 @@ if (APP_CONFIG.mode === 'static') {
     if (overtaken()) return 'superseded';
     const data = await caches.open(DATA_CACHE), manifestURL = siteURL(APP_CONFIG.manifest);
     if (overtaken()) return 'superseded';
-    const readJSON = async url => { try { return (await (await data.match(url))?.json()) ?? null; } catch { return null; } };
+    // A saved manifest without a readable date or with damaged ranks says nothing about which publication it is, so it
+    // counts as absent: it neither stands over a dated one nor hides it (Codex verify of PR #241 at 0376232; sw.js placed).
+    const placed = value => value && Number.isFinite(Date.parse(value.published_at)) && value.cohorts && typeof value.cohorts === 'object' && !Array.isArray(value.cohorts)
+      && Object.values(value.cohorts).every(entry => entry && typeof entry === 'object') ? value : null;
+    if (!placed(manifest)) return false;   // never saved over a publication that can be placed in time
+    const readJSON = async url => { try { return placed(await (await data.match(url))?.json()); } catch { return null; } };
     const copies = async () => (await data.keys()).map(key => key.url).filter(isCopy);
     // The newest saved publication: the main copy, or a newer one another tab saved under its own name.
     const savedManifest = async () => {

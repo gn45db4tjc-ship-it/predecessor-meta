@@ -29,13 +29,14 @@ UTC = dt.timezone.utc
 
 def read_json(path, default=None):
     try:
-        return json.loads(Path(path).read_text(encoding='utf8'))
+        return base.strict_json(Path(path).read_text(encoding='utf8'))
     except FileNotFoundError:
         return copy.deepcopy(default)
 
 
 def write_json(path, value):
-    base.atomic_write(Path(path), json.dumps(value, ensure_ascii=False, separators=(',', ':')))
+    # allow_nan=False: a file holding NaN is not JSON to a browser, so it is an error here, never a published file.
+    base.atomic_write(Path(path), json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
 
 
 STATE_TIMES = ('last_full_attempt_at', 'patch_transition_at')
@@ -126,7 +127,38 @@ def state_problem(state):
                 utc_time(state[key])
             except (AttributeError, TypeError, ValueError, OverflowError):
                 return key + ' is not a readable time'
+    if not savable(state):
+        return 'state holds a value that cannot be saved again'
     return None
+
+
+def savable(value):
+    """Whether a value survives being written and read back (base.strict_json): no NaN, no half character pair."""
+    try:
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf8')
+        return True
+    except (TypeError, ValueError, RecursionError):
+        return False
+
+
+def save_state(folder, state):
+    """The one way publication.json is written. load_state sets a wrong-shaped state aside, so whatever is written here
+    must pass its check: a field that does not (an attempt copied from a damaged live manifest, for example) is left
+    out by itself, and the recovery record is repaired, never dropped. Before this, one bad attempt made the next run
+    set aside the whole state, and the pending ranks and their hold went with it (Codex verify of PR #241 at 0376232)."""
+    dropped = []
+    attempts = state.get('attempts')
+    state['attempts'] = attempts = attempts if isinstance(attempts, dict) else {}
+    for name in [n for n, attempt in attempts.items() if state_problem({'attempts': {n: attempt}})]:
+        dropped.append('attempt ' + ascii(name)[:40]); del attempts[name]
+    for key in [k for k in state if k not in ('attempts', 'live_recovery') and state_problem({'attempts': {}, k: state[k]})]:
+        dropped.append(ascii(key)[:40]); del state[key]
+    if 'live_recovery' in state and state_problem({'attempts': {}, 'live_recovery': state['live_recovery']}):
+        dropped.append('part of live_recovery')
+        state['live_recovery'] = repaired_recovery({'attempts': {}, 'live_recovery': state['live_recovery']})['live_recovery']
+    if dropped:
+        base.log('Unusable values left out of the saved state: ' + ', '.join(dropped))
+    write_json(Path(folder) / 'publication.json', state)
 
 
 def repaired_recovery(state):
@@ -140,15 +172,10 @@ def repaired_recovery(state):
     if state_problem(rest):
         return None
     record = state['live_recovery'] if isinstance(state['live_recovery'], dict) else {}
-    def readable(value):
-        try:
-            utc_time(value); return True
-        except (AttributeError, TypeError, ValueError, OverflowError):
-            return False
     raw = record.get('pending')
     pending, unsure = {}, not isinstance(raw, dict) or not raw
     for rank, at in (raw.items() if isinstance(raw, dict) else ()):
-        if isinstance(rank, str) and (rank == '*' or rank in CONFIG['brackets']) and (at is None or past_time(at)):
+        if isinstance(rank, str) and (rank == '*' or rank in CONFIG['brackets']) and (at is None or past_time(at) and savable(at)):
             pending[rank] = at
         else:
             unsure = True
@@ -156,10 +183,10 @@ def repaired_recovery(state):
         pending['*'] = None
     fixed = dict(rest)
     if pending:
-        fixed['live_recovery'] = {'pending': pending, 'reason': record['reason'] if isinstance(record.get('reason'), str)
+        fixed['live_recovery'] = {'pending': pending, 'reason': record['reason'] if isinstance(record.get('reason'), str) and savable(record['reason'])
                                   else 'Live recovery record repaired'}
         for key in ('since', 'checked_at'):
-            if readable(record.get(key)):
+            if past_time(record.get(key)) and savable(record[key]):
                 fixed['live_recovery'][key] = record[key]
     return fixed if state_problem(fixed) is None else None
 
@@ -189,8 +216,11 @@ def load_state(folder, default=None):
         # sound here, so only the recovery record is repaired: its ranks stay pending, and the clock restarts.
         print('::warning::Saved live recovery record repaired (' + problem + '); its ranks stay pending.', flush=True)
         base.log('Live recovery record repaired: ' + problem)
+        drop_future_times(repaired)
         write_json(path, repaired)
         return repaired
+    # The rest of the state is unusable too, but ranks it names as pending are still missing: only that record goes on.
+    kept = repaired_recovery({'schema': 1, 'attempts': {}, 'live_recovery': state['live_recovery']}) if isinstance(state, dict) and 'live_recovery' in state else None
     target = path.with_name('publication.json.invalid-' + base.now_utc().strftime('%Y%m%dT%H%M%SZ'))
     try:
         path.replace(target)
@@ -198,6 +228,9 @@ def load_state(folder, default=None):
         path.unlink(missing_ok=True)
     print('::warning::Saved publication state set aside (' + problem + '); recovering from the live publication.', flush=True)
     base.log('Publication state set aside as ' + target.name + ': ' + problem)
+    if kept is not None:
+        write_json(path, kept)
+        return kept
     return copy.deepcopy(default)
 
 
@@ -446,7 +479,7 @@ def validate_public_bundle(bundle, bracket):
 def retain_success(bundle, folder):
     bracket = bundle.get('bracket', {}).get('segment')
     clean = validate_public_bundle(bundle, bracket)
-    raw = json.dumps(clean, ensure_ascii=False, separators=(',', ':')).encode('utf8')
+    raw = json.dumps(clean, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf8')
     target = Path(folder) / 'bundles' / (bracket + '.json.gz')
     target.parent.mkdir(parents=True, exist_ok=True)
     temp = target.with_suffix('.tmp')
@@ -463,7 +496,7 @@ def load_success(folder, bracket):
     target = Path(folder) / 'bundles' / (bracket + '.json.gz')
     if not target.exists():
         return None
-    return validate_public_bundle(json.loads(gzip.decompress(target.read_bytes())), bracket)
+    return validate_public_bundle(base.strict_json(gzip.decompress(target.read_bytes())), bracket)
 
 
 def validate_publication_bundle(bundle, bracket):
@@ -511,7 +544,7 @@ def retain_publication(bundle, folder):
     target = Path(folder) / 'partial-bundles' / (bracket + '.json.gz')
     target.parent.mkdir(parents=True, exist_ok=True)
     temp = target.with_suffix('.tmp')
-    raw = json.dumps(clean, ensure_ascii=False, separators=(',', ':')).encode('utf8')
+    raw = json.dumps(clean, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf8')
     temp.write_bytes(gzip.compress(raw, mtime=0))
     os.replace(temp, target)
     return clean
@@ -588,7 +621,7 @@ def load_publication(folder, bracket):
     partial = None
     if target.exists():
         try:
-            partial = validate_publication_bundle(json.loads(gzip.decompress(target.read_bytes())), bracket)
+            partial = validate_publication_bundle(base.strict_json(gzip.decompress(target.read_bytes())), bracket)
         except STORED_BUNDLE_ERRORS as error:
             base.log('Independent update unavailable for ' + bracket + ': ' + str(error))
     candidates = [b for b in (complete, partial) if b]
@@ -597,7 +630,7 @@ def load_publication(folder, bracket):
 
 def import_public_seed(path, folder):
     """Import a validated public snapshot without changing its date or replacing newer data."""
-    seed = json.loads(gzip.decompress(Path(path).read_bytes()))
+    seed = base.strict_json(gzip.decompress(Path(path).read_bytes()))
     bracket = seed.get('bracket', {}).get('segment')
     seed = validate_public_bundle(seed, bracket)
     try:
@@ -672,11 +705,10 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
         # A first failure starts the hold clock; a later one keeps it.
         current = load_state(folder) or {'schema': 1, 'attempts': {}}
         current['live_recovery'] = {'pending': ranks, 'since': recovery.get('since') or now, 'checked_at': now, 'reason': why}
-        write_json(folder / 'publication.json', current)
+        save_state(folder, current)
 
     try:
-        manifest = json.loads(fetch(site_url + 'manifest.json'))
-        json.dumps(manifest, ensure_ascii=False).encode('utf8')   # half a character pair cannot be saved in the state
+        manifest = base.strict_json(fetch(site_url + 'manifest.json'))
         cohorts = manifest['cohorts']
         if not isinstance(cohorts, dict):
             raise ValueError('cohorts missing')
@@ -707,7 +739,7 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
             raw = fetch(site_url + entry['url'])
             if hashlib.sha256(raw).hexdigest() != entry['sha256']:
                 raise ValueError('sha256 differs from the live manifest')
-            bundle = json.loads(raw)
+            bundle = base.strict_json(raw)
             if bundle.get('generated_at') != entry.get('generated_at'):
                 raise ValueError('generated_at differs from the live manifest')
             if past_time(bundle['generated_at']) is None:
@@ -742,7 +774,14 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
                 left[b] = at
                 report['rejected'].setdefault(b, 'not on the live site any more and not replaced' if b not in wanted
                                               else 'the live site now serves an older bundle than the one pending')
-        for k, e in restored.items():
+        known = restored
+        if set(state) <= {'schema', 'attempts', 'live_recovery'} and not state.get('attempts'):
+            # Only the recovery record outlived a damaged state (load_state): its schedule is lost as well, while the
+            # stored bundles may all be sound. Take both from the live manifest, as a first restore does.
+            known = {b: cohorts[b] for b in CONFIG['brackets'] if isinstance(cohorts.get(b), dict)
+                     and cohorts[b].get('status') == 'available' and load_publication(folder, b)}
+            take_schedule(state, manifest, known)
+        for k, e in known.items():
             if isinstance(e.get('last_attempt'), dict):
                 state.setdefault('attempts', {})[k] = copy.deepcopy(e['last_attempt'])
         if left:
@@ -750,7 +789,7 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
                                       'reason': 'Live bundles could not be restored: ' + '; '.join(k + ': ' + v for k, v in report['rejected'].items())[:300]}
         else:
             state.pop('live_recovery', None)
-        write_json(folder / 'publication.json', state)
+        save_state(folder, state)
         if restored:
             base.log('Restored pending ' + ', '.join(report['restored']) + ' from the live publication (dates unchanged).')
         return report
@@ -759,13 +798,7 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
             pending(left, 'Live bundles could not be restored: ' + '; '.join(k + ': ' + v for k, v in report['rejected'].items())[:300])
         return report
     state = {'schema': 1, 'attempts': {k: copy.deepcopy(e['last_attempt']) for k, e in restored.items() if isinstance(e.get('last_attempt'), dict)}}
-    for key in ('last_full_attempt_at', 'patch_check', 'last_verified_patch_check', 'local_collector', 'required_retry'):
-        if manifest.get(key) is not None:
-            state[key] = copy.deepcopy(manifest[key])
-    # A signature that is not text is unknown: the next check compares nothing and the article counts as new.
-    signatures = [e.get('source_signature') for e in restored.values()]
-    if isinstance(signatures[0], str) and all(s == signatures[0] for s in signatures):
-        state['last_attempted_signature'] = state['last_completed_signature'] = signatures[0]
+    take_schedule(state, manifest, restored)
     if os.environ.get('COLLECTION_RELEASE'):
         state['collection_release'] = os.environ['COLLECTION_RELEASE']
     state['restored_from_live'] = {'at': now, 'site': site_url, 'published_at': manifest.get('published_at'),
@@ -773,14 +806,21 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
     if left:
         state['live_recovery'] = {'pending': left, 'since': now, 'checked_at': now,
                                   'reason': 'Live bundles could not be restored: ' + '; '.join(k + ': ' + v for k, v in report['rejected'].items())[:300]}
-    if state_problem(state):
-        # The live manifest's own fields have the wrong shape: keep the bundles, not a state that load_state refuses.
-        state = {'schema': 1, 'attempts': {}, 'live_recovery': {'pending': left or {}, 'since': now, 'checked_at': now,
-                 'reason': 'Live manifest fields unusable: ' + state_problem(state)}}
-        if not left: state.pop('live_recovery')
-    write_json(folder / 'publication.json', state)
+    # A live manifest field of the wrong shape is left out by itself; the bundles and the other fields are kept.
+    save_state(folder, state)
     base.log('Restored ' + ', '.join(report['restored']) + ' from the live publication of ' + str(manifest.get('published_at')) + ' (dates unchanged).')
     return report
+
+
+def take_schedule(state, manifest, entries):
+    """The schedule a lost state held, taken from the live manifest, so the run goes on as if the cache had survived."""
+    for key in ('last_full_attempt_at', 'patch_check', 'last_verified_patch_check', 'local_collector', 'required_retry'):
+        if manifest.get(key) is not None:
+            state[key] = copy.deepcopy(manifest[key])
+    # A signature that is not text is unknown: the next check compares nothing and the article counts as new.
+    signatures = [e.get('source_signature') for e in entries.values()]
+    if signatures and isinstance(signatures[0], str) and all(s == signatures[0] for s in signatures):
+        state['last_attempted_signature'] = state['last_completed_signature'] = signatures[0]
 
 
 def replaced(bundle, live_generated_at):
@@ -1006,7 +1046,7 @@ def render_site(folder, out, state):
             # 2.53.0: the phone's Meta screen leads with Pred.gg's latest movement; a bundle collected before 2.53.0
             # gets the same small digest here (its observations and dates are unchanged).
             bundle = base.with_scoped_movement(bundle)
-            raw = json.dumps(bundle, ensure_ascii=False, separators=(',', ':')).encode('utf8')
+            raw = json.dumps(bundle, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf8')
             digest = hashlib.sha256(raw).hexdigest()
             relative = 'bundles/' + bracket + '-' + digest + '.json'
             target = out / relative
@@ -1133,7 +1173,7 @@ def run(folder, out, *, manual=False, preview_seeds=(), check_only=False):
                 state['patch_check'] = patch_summary(clean.get('official', {}))
         # A seed is a dated preview, never a claim that a source was checked now.
         state['preview'] = True
-        write_json(folder / 'publication.json', state)
+        save_state(folder, state)
         return render_site(folder, out, state)
     started = time.perf_counter()
     original_fetch, original_official = base.http_get, base.fetch_official
@@ -1180,7 +1220,7 @@ def run(folder, out, *, manual=False, preview_seeds=(), check_only=False):
                 state['attempts'][bracket] = {'at': base.iso(now), 'status': 'interrupted',
                     'reason': reason, 'errors': [{'source': 'Daily collection', 'severity': 'error',
                     'detail': 'This collection did not finish. The last successful data is retained.'}]}
-            write_json(folder / 'publication.json', state)
+            save_state(folder, state)
             base.fetch_official = lambda **kwargs: copy.deepcopy(official)
             for bracket in CONFIG['brackets']:
                 attempt = state['attempts'][bracket]
@@ -1231,7 +1271,7 @@ def run(folder, out, *, manual=False, preview_seeds=(), check_only=False):
                     attempt.update(status='failed', errors=[{'source': 'Collection: ' + bracket,
                                    'severity': 'error', 'detail': str(error)}])
                 state['blocked_in_last_full'] = state['blocked_in_last_full'] or required_source_block(attempt)
-                write_json(folder / 'publication.json', state)
+                save_state(folder, state)
             state['last_full_seconds'] = round(time.perf_counter() - started, 2)
             state['blocked_in_last_full'] = any(required_source_block(a) for a in state['attempts'].values())
             required_failed = any(required_source_failure(a) for a in state['attempts'].values())
@@ -1258,7 +1298,7 @@ def run(folder, out, *, manual=False, preview_seeds=(), check_only=False):
             base.log('Statistics collection paused: ' + paused if paused else
                      'Official-only maintenance check; no statistics requested.' if check_only else
                      'No daily update due and no changed live patch. Retaining the original sample dates.')
-        write_json(folder / 'publication.json', state)
+        save_state(folder, state)
         report = publication_report(state)
         write_json(folder / 'publication-report.json', report)
         base.log('Publication diagnostic: ' + json.dumps(report, ensure_ascii=False))

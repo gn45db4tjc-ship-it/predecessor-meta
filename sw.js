@@ -88,14 +88,18 @@ async function adoptNewestCopy(data, manifestURL) {
   const standsOver = (a, b) => !!a && Number.isFinite(when(a)) && (!b || !Number.isFinite(when(b))
     || (when(a) === when(b) ? mark(a) > mark(b) || (mark(a) === mark(b) && seen(a) > seen(b))
       : seen(a) > seen(b) || (!(seen(a) < seen(b)) && (withdrew(a, b) || (!withdrew(b, a) && when(a) > when(b))))));
-  let main = await read(manifestURL), newest = main;
+  // As static_client.js placed: a copy without a readable date or with damaged ranks counts as absent.
+  const placed = value => value && Number.isFinite(when(value)) && value.cohorts && typeof value.cohorts === 'object' && !Array.isArray(value.cohorts)
+    && Object.values(value.cohorts).every(entry => entry && typeof entry === 'object') ? value : null;
+  const main = await read(manifestURL);
+  let newest = placed(main);
   for (const key of await data.keys()) {
     if (!MANIFEST_COPY.test(new URL(key.url).pathname)) continue;
-    const copy = await read(key.url);
+    const copy = placed(await read(key.url));
     if (standsOver(copy, newest)) newest = copy;
   }
   if (newest && newest !== main) await data.put(manifestURL, new Response(JSON.stringify(newest), {headers: {'Content-Type': 'application/json'}}));
-  return newest;
+  return newest || main;
 }
 
 // The saved manifest must describe the bundles that are actually saved, each with its own checksum and

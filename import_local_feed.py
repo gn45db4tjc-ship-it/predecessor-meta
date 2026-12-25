@@ -85,6 +85,9 @@ def receipt_problem(receipt):
     if not readable_time(receipt.get('checked_at')):
         # A receipt without a readable check time is invalid, refused like a changed schema.
         return 'Local collector receipt time is unreadable or later than now'
+    problem=p.nested_problem(receipt,{'last_full_seconds':p.NUMBER})
+    if problem:
+        return 'Local collector receipt '+problem
     if not all(isinstance(row,dict) for row in receipt['bundles'].values()):
         return 'Local collector receipt has a bundle row that is not an object'
     # The producer always writes a map; an explicit null is a wrong shape, not "no attempts" (VERIFY-7 b).
@@ -113,7 +116,7 @@ def reject_receipt(state_folder,reason):
     manifest (local_receipt_rejected) so the owner sees it."""
     state=p.load_state(state_folder,{'schema':1,'attempts':{}})
     state['local_receipt_rejected']={'at':p.base.iso(p.base.now_utc()),'reason':str(reason)[:300]}
-    p.write_json(state_folder/'publication.json',state)
+    p.save_state(state_folder,state)
     return {'status':'rejected','reason':state['local_receipt_rejected']['reason']}
 
 
@@ -125,9 +128,8 @@ def import_feed(feed, state_folder):
     if receipt_path.is_symlink() or not receipt_path.is_file() or receipt_path.stat().st_size>1_000_000:
         return reject_receipt(state_folder,'Local collector receipt is missing or invalid')
     try:
-        receipt=json.loads(receipt_path.read_text(encoding='utf8'))
-        json.dumps(receipt,ensure_ascii=False).encode('utf8')   # half a character pair cannot be saved in the state
-    except (OSError,ValueError,RecursionError) as error:
+        receipt=p.base.strict_json(receipt_path.read_text(encoding='utf8'))
+    except (OSError,ValueError) as error:
         return reject_receipt(state_folder,'Local collector receipt is not readable JSON: '+str(error)[:200])
     problem=receipt_problem(receipt)
     if problem:
@@ -159,7 +161,7 @@ def import_feed(feed, state_folder):
             raw=path.read_bytes()
             if hashlib.sha256(raw).hexdigest()!=row.get('sha256'):
                 raise ValueError('Local bundle checksum mismatch')
-            bundle=p.validate_publication_bundle(json.loads(raw),bracket)
+            bundle=p.validate_publication_bundle(p.base.strict_json(raw),bracket)
             if bundle['generated_at']!=row.get('generated_at'):
                 raise ValueError('Local bundle date differs from receipt')
             if readable_time(bundle['generated_at']) is None:
@@ -235,7 +237,7 @@ def import_feed(feed, state_folder):
         state['last_full_seconds']=receipt.get('last_full_seconds')
     state['local_collector']={'checked_at':receipt['checked_at'],'status':'connected','results':results}
     state.pop('local_receipt_rejected',None)
-    p.write_json(state_folder/'publication.json',state)
+    p.save_state(state_folder,state)
     return state['local_collector']
 
 

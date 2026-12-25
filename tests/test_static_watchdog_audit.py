@@ -206,10 +206,6 @@ class MissedRetry(unittest.TestCase):
         self.assertEqual(watchdog.first_slot(dt.datetime(2026, 11, 3, 20, 23, tzinfo=dt.timezone.utc)).hour, 20)
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class ExpiredRecoveryHold(unittest.TestCase):
     """Will's decision of 28 Nov 2026 on PR #241: keep the 24-hour recovery hold, and alert when it ends with a rank
     still missing."""
@@ -255,3 +251,7 @@ class ExpiredRecoveryHold(unittest.TestCase):
         for extra in ({}, {'recovery_expired': {}}, {'recovery_expired': {'ranks': []}}, {'recovery_expired': 'x'}):
             live = dict(manifest(), **extra)
             self.assertNotIn('recovery-expired', ids(watchdog.check(live, OVERDUE, NOW)), extra)
+
+
+if __name__ == '__main__':
+    unittest.main()

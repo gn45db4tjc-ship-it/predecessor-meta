@@ -322,9 +322,12 @@ class PartialRecovery(unittest.TestCase):
         for pending in (['gold'], {'silver': 'not a time'}, {'silver': 5}):
             (self.dir / 'publication.json').write_text(json.dumps(dict(state, live_recovery={'pending': pending})), encoding='utf8')
             self.assertEqual(sp.load_state(self.dir)['live_recovery']['pending'].get('*', 'missing'), None, pending)
-        # A state wrong elsewhere is still set aside.
+        # A state wrong elsewhere is still set aside, but its pending ranks are not forgotten (verify at 0376232).
         (self.dir / 'publication.json').write_text(json.dumps(dict(state, attempts=[1])), encoding='utf8')
-        self.assertIsNone(sp.load_state(self.dir))
+        loaded = sp.load_state(self.dir)
+        self.assertEqual((loaded['attempts'], loaded['live_recovery']['pending']), ({}, {'silver': SILVER_AT}))
+        self.assertEqual(set(loaded), {'schema', 'attempts', 'live_recovery'})
+        self.assertEqual(len(list(self.dir.glob('publication.json.invalid-*'))), 1)
 
     def test_render_site_publishes_nothing_while_a_rank_is_held(self):
         sp.restore_from_live(self.dir, SITE, fetch=live_site(self.live, broken={'silver'}))

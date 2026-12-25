@@ -237,6 +237,25 @@ test('F16: offline, the newest saved manifest copy is served even when an older 
   assert.equal(JSON.parse(await (await data.match(new Request(SITE + 'manifest.json'))).text()).note, 'newer', 'the main copy is repaired');
 });
 
+test('F16: offline, a damaged saved manifest is never served over a sound one', async () => {
+  // Codex verify of PR #241 at 0376232: a copy without a readable date or ranks says nothing about its publication.
+  const body = bundleBody('gold', 'gold');
+  const entry = {label: 'Gold+', status: 'available', sha256: digest(body), url: 'bundles/gold-' + digest(body) + '.json', generated_at: '2026-11-27T08:00:00Z', source_signature: 'sig'};
+  const sound = {schema: 2, published_at: '2026-11-27T08:23:00Z', note: 'sound', cohorts: {gold: entry}};
+  for (const damage of [{published_at: undefined}, {published_at: 'x'}, {cohorts: undefined}, {cohorts: null}, {cohorts: []}, {cohorts: {gold: null}}, {cohorts: {gold: 'x'}}]) {
+    for (const [main, copy] of [[sound, 'bad'], ['bad', sound]]) {
+      const storage = cacheStorage(), sw = worker(SW, storage, offline);
+      await sw.install(); await sw.activate();
+      await pageCommits(storage, 'gold', body);
+      const data = await storage.open(DATA), put = (url, value) => data.put(new Request(SITE + url), new Response(JSON.stringify(value)));
+      const bad = {...sound, published_at: '2026-11-27T09:23:00Z', note: 'damaged', ...damage}, pick = value => value === 'bad' ? bad : value;
+      await put('manifest.json', pick(main));
+      await put('saved-manifests/2026-11-27T09-23-00Z.json', pick(copy));
+      assert.equal((await (await sw.fetch(SITE + 'manifest.json')).json()).note, 'sound', Object.keys(damage) + JSON.stringify(damage) + (main === 'bad' ? ' main' : ' copy'));
+    }
+  }
+});
+
 test('F16: offline, a saved rollback copy is served over the publication it withdrew', async () => {
   // Muse review of PR #241 at 54c017c: a rollback tab paused after writing its copy but before main must still stand.
   const storage = cacheStorage(), sw = worker(SW, storage, offline), body = bundleBody('gold', 'gold');
