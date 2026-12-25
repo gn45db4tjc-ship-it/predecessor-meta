@@ -103,7 +103,7 @@ def state_problem(state):
                         ('pred_retry', {'pending': bool, 'attempts': COUNT, 'limit': COUNT, 'next_at': TIME}),
                         ('patch_check', {'signature': str, 'status': str}),
                         ('last_verified_patch_check', {'signature': str, 'status': str}),
-                        ('live_recovery', {'pending': dict, 'since': TIME, 'checked_at': TIME, 'reason': str})):
+                        ('live_recovery', {'pending': dict, 'since': TIME, 'started': dict, 'checked_at': TIME, 'reason': str})):
         problem = nested_problem(state.get(key) or {}, fields)
         if problem:
             return key + ' ' + problem
@@ -121,6 +121,10 @@ def state_problem(state):
         # A date later than now is damaged too: no real bundle would ever be as new, so the hold could not be met.
         if at is not None and past_time(at) is None:
             return 'live_recovery pending ' + str(rank)[:40] + ' is not a readable past time'
+    # A start that is no past time would never let the hold end, or end it at once.
+    for rank, start in ((state.get('live_recovery') or {}).get('started') or {}).items():
+        if start is not None and past_time(start) is None:
+            return 'live_recovery started ' + str(rank)[:40] + ' is not a readable past time'
     for key in STATE_TIMES:
         if state.get(key) is not None:
             try:
@@ -188,6 +192,11 @@ def repaired_recovery(state):
         for key in ('since', 'checked_at'):
             if past_time(record.get(key)) and savable(record[key]):
                 fixed['live_recovery'][key] = record[key]
+        # A rank whose own start is unreadable has none: it is held, never given the older `since` instead.
+        started = record.get('started')
+        if started is not None:
+            fixed['live_recovery']['started'] = {r: started[r] if isinstance(started, dict) and past_time(started.get(r)) and savable(started[r])
+                                                 else None for r in pending if not isinstance(started, dict) or r in started}
     return fixed if state_problem(fixed) is None else None
 
 
@@ -258,6 +267,8 @@ def drop_future_times(state):
     dropped = []
     records = [(state, 'last_full_attempt_at', ''), (state, 'patch_transition_at', ''),
                (state.get('live_recovery'), 'since', 'live_recovery '), (state.get('local_collector'), 'checked_at', 'local_collector ')]
+    started = (state.get('live_recovery') or {}).get('started')
+    records += [(started, rank, 'live_recovery started ') for rank in (list(started) if isinstance(started, dict) else ())]
     records += [(attempt, 'at', 'attempt ' + str(name)[:40] + ' ') for name, attempt in state['attempts'].items()]
     for record, key, name in records:
         if not isinstance(record, dict) or record.get(key) is None:
@@ -267,7 +278,10 @@ def drop_future_times(state):
         except (AttributeError, TypeError, ValueError, OverflowError):
             continue   # unreadable, not future: judged where it is read
         if past_time(record[key]) is None:
-            del record[key]
+            if name.startswith('live_recovery started'):
+                record[key] = None   # no start at all: held, never given the older `since` instead
+            else:
+                del record[key]
             dropped.append(name + key)
     return dropped
 
@@ -701,10 +715,17 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
     fetch = fetch or _live_get
     now = base.iso(base.now_utc())
 
+    # The ranks known to be missing, as {rank: (date needed, start of its hold)}.
+    known = {b: (at, base.iso(hold_start(recovery, b)) if hold_start(recovery, b) else None) for b, at in (recovery.get('pending') or {}).items()}
+
+    def pending_record(ranks, why):
+        # A rank's first failure starts its hold clock; a later one keeps it, and never lends it to another rank.
+        started = {b: known.get(b, (None, None))[1] or now for b in ranks}
+        return {'pending': ranks, 'since': min(started.values(), key=utc_time), 'started': started, 'checked_at': now, 'reason': why}
+
     def pending(ranks, why):
-        # A first failure starts the hold clock; a later one keeps it.
         current = load_state(folder) or {'schema': 1, 'attempts': {}}
-        current['live_recovery'] = {'pending': ranks, 'since': recovery.get('since') or now, 'checked_at': now, 'reason': why}
+        current['live_recovery'] = pending_record(ranks, why)
         save_state(folder, current)
 
     try:
@@ -715,7 +736,9 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
     except Exception as error:
         report['error'] = 'Live manifest unavailable: ' + str(error)[:200]
         base.log('Cache restore from the live site skipped. ' + report['error'])
-        if state is None or recovery.get('pending'):
+        # '*' says that which ranks the live site had is unknown. A state that kept its schedule and names its missing
+        # ranks knows that, so one unreadable pass adds nothing to it (Issue #284: it hid the ranks' names).
+        if state is None or recovery_only(state) or '*' in known:
             pending(dict(recovery.get('pending') or {}, **{'*': None}), report['error'])
         return report
     wanted = [b for b in CONFIG['brackets'] if isinstance(cohorts.get(b), dict) and cohorts[b].get('status') == 'available']
@@ -755,38 +778,57 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
         left['*'] = None
         report['rejected']['*'] = unsure
         base.log('Cache restore from the live site is incomplete: ' + unsure + '.')
+    # Our own publication can lack ranks: once a hold ends the site goes out without them and names them. Whatever it names
+    # stays pending, whether or not a state survived to say so (Issue #284: a second cache loss forgot them).
+    published = published_recovery(manifest)
+    for b, (at, start) in published.items():
+        mine = known.get(b)
+        if mine is None:
+            known[b] = (at, start)
+        else:
+            known[b] = (max(filter(None, (at, mine[0])), key=utc_time, default=None), min(filter(None, (start, mine[1])), key=utc_time, default=None))
+    if '*' in known and '*' not in left:
+        # Only a manifest from before the unknown period says which ranks there were; one published after the hold ended
+        # is our own, made without that knowledge. Otherwise '*' ends once every rank is collected again (unreplaced).
+        start, at = known['*'][1], past_time(manifest.get('published_at'))
+        if '*' in published or start and not (at and at < utc_time(start)):
+            if unreplaced(folder, {'pending': {'*': None}, 'started': {'*': start}}):
+                left['*'] = None
+                report['rejected'].setdefault('*', 'the live manifest was published without knowing every rank')
+    # A rank published as unavailable after the hold expired is no longer available on the live site, so it is
+    # not in `wanted`; it stays pending, with its original date, until a validated bundle replaces it (Codex
+    # review of #241 at 7c5dc11: the record, and with it the watchdog alert, vanished on the next pass).
+    # Codex verify of PR #241 (VERIFY-4 d): a rank the live site now serves only in an older bundle was restored
+    # from it and dropped from the record, so the hold for the missing newer bundle ended. A pending rank stays
+    # pending until a bundle at least as new as the one the live site had replaces it.
+    for b, (at, start) in known.items():
+        if b == '*' or b not in CONFIG['brackets']:
+            continue
+        # A rank whose older live bundle also failed keeps the newer date it was pending for (Codex review of #241
+        # at 29927c9: the older date replaced it, and restoring that older bundle next time ended the hold).
+        if b in left:
+            if at and not replaced({'generated_at': left[b]} if left[b] else None, at):
+                left[b] = at
+        elif not replaced(load_publication(folder, b), at):
+            left[b] = at
+            report['rejected'].setdefault(b, 'not on the live site any more and not replaced' if b not in wanted
+                                          else 'the live site now serves an older bundle than the one pending')
+    why = 'Live bundles could not be restored: ' + '; '.join(k + ': ' + v for k, v in report['rejected'].items())[:300]
     if state is not None:
         # A later pass over pending ranks: only the recovery record and the restored attempts change.
         state = load_state(folder) or state
-        # A rank published as unavailable after the hold expired is no longer available on the live site, so it is
-        # not in `wanted`; it stays pending, with its original date, until a validated bundle replaces it (Codex
-        # review of #241 at 7c5dc11: the record, and with it the watchdog alert, vanished on the next pass).
-        # Codex verify of PR #241 (VERIFY-4 d): a rank the live site now serves only in an older bundle was restored
-        # from it and dropped from the record, so the hold for the missing newer bundle ended. A pending rank stays
-        # pending until a bundle at least as new as the one the live site had replaces it.
-        for b, at in (recovery.get('pending') or {}).items():
-            # A rank whose older live bundle also failed keeps the newer date it was pending for (Codex review of #241
-            # at 29927c9: the older date replaced it, and restoring that older bundle next time ended the hold).
-            if b in left and at and not replaced({'generated_at': left[b]} if left[b] else None, at):
-                left[b] = at
-                continue
-            if b != '*' and b in CONFIG['brackets'] and b not in left and not replaced(load_publication(folder, b), at):
-                left[b] = at
-                report['rejected'].setdefault(b, 'not on the live site any more and not replaced' if b not in wanted
-                                              else 'the live site now serves an older bundle than the one pending')
-        known = restored
-        if set(state) <= {'schema', 'attempts', 'live_recovery'} and not state.get('attempts'):
+        described = restored
+        if recovery_only(state):
             # Only the recovery record outlived a damaged state (load_state): its schedule is lost as well, while the
             # stored bundles may all be sound. Take both from the live manifest, as a first restore does.
-            known = {b: cohorts[b] for b in CONFIG['brackets'] if isinstance(cohorts.get(b), dict)
+            described = {b: cohorts[b] for b in CONFIG['brackets'] if isinstance(cohorts.get(b), dict)
                      and cohorts[b].get('status') == 'available' and load_publication(folder, b)}
-            take_schedule(state, manifest, known)
-        for k, e in known.items():
+            take_schedule(state, manifest, described)
+        for k, e in described.items():
             if isinstance(e.get('last_attempt'), dict):
                 state.setdefault('attempts', {})[k] = copy.deepcopy(e['last_attempt'])
         if left:
-            state['live_recovery'] = {'pending': left, 'since': recovery.get('since') or now, 'checked_at': now,
-                                      'reason': 'Live bundles could not be restored: ' + '; '.join(k + ': ' + v for k, v in report['rejected'].items())[:300]}
+            state['live_recovery'] = pending_record(left, why)
         else:
             state.pop('live_recovery', None)
         save_state(folder, state)
@@ -795,7 +837,7 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
         return report
     if not restored:
         if left:
-            pending(left, 'Live bundles could not be restored: ' + '; '.join(k + ': ' + v for k, v in report['rejected'].items())[:300])
+            pending(left, why)
         return report
     state = {'schema': 1, 'attempts': {k: copy.deepcopy(e['last_attempt']) for k, e in restored.items() if isinstance(e.get('last_attempt'), dict)}}
     take_schedule(state, manifest, restored)
@@ -804,12 +846,16 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
     state['restored_from_live'] = {'at': now, 'site': site_url, 'published_at': manifest.get('published_at'),
                                    'brackets': sorted(restored)}
     if left:
-        state['live_recovery'] = {'pending': left, 'since': now, 'checked_at': now,
-                                  'reason': 'Live bundles could not be restored: ' + '; '.join(k + ': ' + v for k, v in report['rejected'].items())[:300]}
+        state['live_recovery'] = pending_record(left, why)
     # A live manifest field of the wrong shape is left out by itself; the bundles and the other fields are kept.
     save_state(folder, state)
     base.log('Restored ' + ', '.join(report['restored']) + ' from the live publication of ' + str(manifest.get('published_at')) + ' (dates unchanged).')
     return report
+
+
+def recovery_only(state):
+    """Whether a damaged or lost state left nothing but its recovery record (load_state, pending)."""
+    return set(state) <= {'schema', 'attempts', 'live_recovery'} and not state.get('attempts')
 
 
 def take_schedule(state, manifest, entries):
@@ -836,14 +882,43 @@ def replaced(bundle, live_generated_at):
         return False
 
 
-def unreplaced(folder, ranks, since):
+def unreplaced(folder, recovery, now=None):
     """The pending ranks no stored bundle replaces. '*' (the live manifest could not be read, so which ranks it had is
-    unknown) counts as replaced once every rank has a bundle collected since the hold began: that set is complete and
+    unknown) counts as replaced once every rank has a bundle collected since its hold began: that set is complete and
     newer than anything the live site had then (Muse review of PR #241 at 3c4d452)."""
-    if '*' in ranks:
-        fresh = since is not None and all(replaced(load_publication(folder, r), base.iso(since)) for r in CONFIG['brackets'])
-        return [] if fresh else ['*']
-    return [r for r in sorted(ranks) if r in CONFIG['brackets'] and not replaced(load_publication(folder, r), ranks[r])]
+    left = []
+    for rank, at in sorted(recovery['pending'].items()):
+        if rank == '*':
+            start = hold_start(recovery, rank, now)
+            if start is None or not all(replaced(load_publication(folder, r), base.iso(start)) for r in CONFIG['brackets']):
+                left.append(rank)
+        elif rank in CONFIG['brackets'] and not replaced(load_publication(folder, rank), at):
+            left.append(rank)
+    return left
+
+
+def hold_start(recovery, rank, now=None):
+    """When a pending rank's own hold began, or None when no readable time says so. Each rank has its own clock
+    (`started`), so a rank that fails later gets its full hold and one whose hold ended is not held again; a record
+    without one uses `since` (Issue #284)."""
+    started = recovery.get('started')
+    return past_time(started[rank] if isinstance(started, dict) and rank in started else recovery.get('since'), now)
+
+
+def split_pending(folder, state, now):
+    """The unreplaced pending ranks as (still held, hold ended)."""
+    recovery = (state or {}).get('live_recovery') or {}
+    if not isinstance(recovery.get('pending'), dict) or not recovery['pending']:
+        return [], []
+    now = now or base.now_utc()
+    limit = dt.timedelta(hours=CONFIG.get('live_recovery_hold_hours', 24))
+    held, ended = [], []
+    for rank in unreplaced(folder, recovery, now):
+        # A pending rank with no readable start time stays held (Muse review of PR #241: a missing `since` lifted the
+        # hold at once). restore_from_live gives it a start time on its next pass, so the window still ends.
+        start = hold_start(recovery, rank, now)
+        (held if start is None or now - start <= limit else ended).append(rank)
+    return held, ended
 
 
 def held_ranks(folder, state, now=None):
@@ -851,37 +926,39 @@ def held_ranks(folder, state, now=None):
     while the recovery hold lasts (`live_recovery_hold_hours`, 24 by default). '*' means the live manifest itself
     could not be read. After the hold, publication goes ahead so a site that is really gone can still be rebuilt;
     the pending record stays in the state, so the gap remains visible."""
-    recovery = (state or {}).get('live_recovery') or {}
-    ranks = recovery.get('pending') or {}
-    if not isinstance(ranks, dict) or not ranks:
-        return []
-    now = now or base.now_utc()
-    since = past_time(recovery.get('since'), now)
-    # A pending rank with no readable start time stays held (Muse review of PR #241: a missing `since` lifted the
-    # hold at once). restore_from_live gives it a start time on its next pass, so the window still ends.
-    if since is not None and now - since > dt.timedelta(hours=CONFIG.get('live_recovery_hold_hours', 24)):
-        return []
-    return unreplaced(folder, ranks, since)
+    return split_pending(folder, state, now)[0]
 
 
 def expired_hold(folder, state, now=None):
     """Ranks still pending and unreplaced after the recovery hold ended (Will's decision of 28 Nov 2026 on PR #241:
     keep the 24-hour limit, and alert). Publication goes ahead; the manifest names these ranks so the watchdog opens
-    an issue. Empty while the hold lasts, when nothing is pending, or when every pending rank was replaced."""
-    recovery = (state or {}).get('live_recovery') or {}
-    ranks = recovery.get('pending') or {}
-    if not isinstance(ranks, dict) or not ranks:
+    an issue. Empty while the hold lasts, when nothing is pending, or when every pending rank was replaced.
+
+    The record is whole: each rank with the date it needs and its own start. The saved state can be lost again, and this
+    publication is then all that says which ranks are missing (Issue #284)."""
+    ranks = split_pending(folder, state, now)[1]
+    if not ranks:
         return {}
-    since = past_time(recovery.get('since'), now)
-    if since is None:
-        return {}   # no readable start time: the hold still lasts (held_ranks)
-    hours = CONFIG.get('live_recovery_hold_hours', 24)
-    if (now or base.now_utc()) - since <= dt.timedelta(hours=hours):
+    recovery = state['live_recovery']
+    started = {r: base.iso(hold_start(recovery, r, now)) for r in ranks}
+    return {'ranks': ranks, 'since': min(started.values(), key=utc_time), 'hold_hours': CONFIG.get('live_recovery_hold_hours', 24),
+            'reason': recovery.get('reason'), 'pending': {r: recovery['pending'][r] for r in ranks}, 'started': started}
+
+
+def published_recovery(manifest):
+    """The missing ranks a published manifest names itself (expired_hold), as {rank: (date needed, start)}. A record that
+    names none it can use still says something was missing: '*', with no start, so the hold begins again."""
+    if 'recovery_expired' not in manifest:
         return {}
-    left = unreplaced(folder, ranks, since)
-    if not left:
-        return {}
-    return {'ranks': left, 'since': recovery.get('since'), 'hold_hours': hours, 'reason': recovery.get('reason')}
+    record = manifest['recovery_expired'] if isinstance(manifest['recovery_expired'], dict) else {}
+    dates, started = (record.get(k) if isinstance(record.get(k), dict) else {} for k in ('pending', 'started'))
+    known = {}
+    for rank in record.get('ranks') if isinstance(record.get('ranks'), list) else ():
+        if isinstance(rank, str) and (rank == '*' or rank in CONFIG['brackets']):
+            start = next((t for t in (started.get(rank), record.get('since')) if past_time(t)), None)
+            # Without its own date a rank needs a bundle at least as new as its hold.
+            known[rank] = (None if rank == '*' else dates[rank] if past_time(dates.get(rank)) else start, start)
+    return known or {'*': (None, None)}
 
 
 def output_flag(name, value):
@@ -1133,7 +1210,7 @@ def render_site(folder, out, state):
         if expired:
             manifest['recovery_expired'] = expired
             print('::warning::The ' + str(expired['hold_hours']) + '-hour recovery hold ended with ' +
-                  ('the live manifest' if expired['ranks'] == ['*'] else ', '.join(expired['ranks'])) +
+                  ', '.join('the live manifest' if r == '*' else r for r in expired['ranks']) +
                   ' still not restored or replaced; publishing anyway, and the watchdog opens an issue.', flush=True)
     output_flag('publishable', available)
     if not available:
