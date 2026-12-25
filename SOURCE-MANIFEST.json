@@ -10,7 +10,7 @@
     ".github/workflows/data-arrived.yml": "48eb80eef0a1854cf109995f04c6c134b015fd5ea926681778fee3ff67c974ec",
     ".github/workflows/live-check.yml": "b5367d48bdf23d10a5bd2e07977420b63855cda598c3878530b4504e6de04639",
     ".github/workflows/publish.yml": "dfba05b8fc5c3453f52789f66545f5a53fb7de05cd3a4449d9907bc5999d40f8",
-    ".github/workflows/review-gate.yml": "5c67a105e8b2e7e12aaf358fc81ff6214f582cda625962076b40d7a443c9dca0",
+    ".github/workflows/review-gate.yml": "cc80314103c55c2fcf7ae071e911273e09af589db5b19f6b8eae13a9c860d785",
     ".github/workflows/verify.yml": "946aee7a9d405ba33b1b11ac3e5cd5486bb2ebc7edcbf6425c3f1f1e404bceb4",
     ".github/workflows/watchdog.yml": "8796dbd0e76b74d55e9cedc3a19bc46a240857d6df79efa471e2243a6ab86374",
     ".gitignore": "aae7a38f8f8aaddaee3c301fb0ee88f0d1644ee3ed15c5220e993c328d5ffe5b",
@@ -184,7 +184,7 @@
     "publication_activity.py": "fa71f08db1cf77c4361c17bb4c06dee58557771a0425c02854e98b79c3e1d9ad",
     "rank_view.js": "e916597b568fb119a0366f61ef48d8e7c19dd045e88b07b1ae6db349d51764ec",
     "recommendation_view.js": "e91043d234099c260802a1c35e76bc0e963a85cc030d7f73a5b5c0cdc7b7a559",
-    "review_gate.py": "249514f03de92b9528886c74553113ee1ef389dcd47539e73d9b03aa512190cb",
+    "review_gate.py": "213322681a0b1936c3f154c676f7e12cfbe25bf18f82aae3c25be1e3eb5e41ac",
     "review_queue.cjs": "4b791e5229ee4166fd9c9ebd64a4f602be3a65639cdd8a0a1b5b55784f960e0d",
     "reviewed_guidance.json": "ffbb9f779992f1e1e624f51cfffb7a236cb10001433d84a04df2d56c8ad815b4",
     "shared_server.py": "1fff1e172f74d5764ed1ee9671fba59ec4c1eb7b4f87b0959eaf532602a339f7",
@@ -314,7 +314,7 @@
     "tests/test_static_release_contract.py": "37f29d515ac1997605b22569fdca036c53d2c2b9adffecfdc7b6bfd2fbadd7d2",
     "tests/test_static_replay_planning_roles.py": "f0d6984788e72002b37fc0b1b72e811e2ea8e0a25ebbd17c4eeb5c9779f1fb4c",
     "tests/test_static_restore_live.py": "03a1803ad5239fce3a9766605498e71b327c24534919a79aaa9aae4195be9f10",
-    "tests/test_static_review_gate.py": "9db1552b397137f5045325a5c7412c46c6e7a452c3ae5b19520c8d19624f94e3",
+    "tests/test_static_review_gate.py": "526389256f0ba11ed6c9364f094e91cff5f757817a7548605abdb76e31965688",
     "tests/test_static_role_coverage.py": "76b012f145c9b1620bf775c135ce01a07c3a9255115a85a4621aa3ed3a6fc77f",
     "tests/test_static_scoped_movement.py": "541e3f242ec17fde939873e9080c4ba0ff6e6fb76515cbf4f969acfbe4d3a7ba",
     "tests/test_static_stage_packet.py": "135e2ae2dc51aeac170e5d3845112e9d6f67e6dc926ed7a9a49d5d847fc6921a",
@@ -374,8 +374,8 @@
     "tests/test_static_patch_importer.py": "166512ba03efbabf2c4b153edc357360aa7bd55e1625250ac6b247286ec8fe4a",
     "docs/PATCH-IMPORTER.md": "c2f7e826d4582f0be673edda8c5de4ebdb1c5ae74ff9ea3baeb82e0cc40b9738",
     ".gitattributes": "fbf35f967bef5990663c45a5bc7512dba5e6bae2d3c8ff879e884a8127e52845",
-    ".github/workflows/deployed-smoke.yml": "0867225a84fa820c353dfdd4a52fc7b169fce84cc3a5ed5643835f0fd1fdf858",
-    "tests/browser_deployed_smoke.cjs": "7a15876a07836fc38b0fbe84e85f363bce61c81b18e0aa762f97a09617d8ba66",
+    ".github/workflows/deployed-smoke.yml": "2d8a958e55e08280c43dfc08a0b007ab80b977374c99cd08c93bc510e2a7d789",
+    "tests/browser_deployed_smoke.cjs": "99ae47673ca077e01551ca73e65b9962cfb47b93da1acbe365a4377c51b0028b",
     "tests/deployed_smoke.test.cjs": "8501f18cacf4ce5543a77e8ff2d5c9f5ceb53b5adfda575b861ce6f055b6a00e",
     "tests/test_static_statz_parser.py": "85539d3218f188ffa560080fd82d41d439451f07e438e7cceeba68c200de7b68",
     "tests/fixtures/statz/hero-kaelen-jungle-gold.html": "b1432dbb9d8c7910fc738d8c8a3e36f0b5dea88f8432ad188a353ef0078ba8fc",
@@ -423,6 +423,8 @@
     "tests/test_static_receipt_rejection.py": "67ccc3e4aec3c757301c4740bca578f6c04bb098f753b713eb3b2cfc3844af5e",
     "tests/test_static_state_recovery.py": "db1936afad1bd44cc5ebddeb6efe8fa03214959fa2637ac89c96f8331f8dab25",
     "tests/test_static_watchdog_audit.py": "e3ba82d4b430ef027d7b31e8ef2d003c3e5338a5327f52324d320241b00823c2",
-    "tests/test_static_wrong_shaped_inputs.py": "b5f3818ec07c0758897960b7437f65ad6d8e2bd347081e19bd7e0e0bf9488632"
+    "tests/test_static_wrong_shaped_inputs.py": "b5f3818ec07c0758897960b7437f65ad6d8e2bd347081e19bd7e0e0bf9488632",
+    "tests/deployed_smoke_identity.test.cjs": "87a8e4759cdd98aeeab1827f9bfdb665a7b78d78ed03b38f50600c09a7db41f2",
+    "tests/test_static_review_gate_settle.py": "ee5ebd05fbdf7eba284d1fe4c993a1d6fe6a1c968732e1ec4db54ad0d0f4a1f5"
   }
 }
