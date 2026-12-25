@@ -441,32 +441,57 @@ def verified(ranks, expected_fp, expected_tiers, required=None):
     return problems
 
 
-def verify_live(sha, tiers, required, minutes=VERIFY_MINUTES, state=None, sleep=None, clock=None):
+class Unchecked(RuntimeError):
+    """The live check could not judge this merge, so it is neither verified nor a reason to revert."""
+
+
+def expected_packets(sha, tiers, tip=None):
+    """What the live site may carry once `sha` is published: its own packet and, when a later commit on main (`tip`)
+    changed the packet again, that newer one, which includes it. A list of (fingerprint, gold grades), `sha` first."""
+    packets = [(fingerprint(sha), tiers)]
+    newest = fingerprint(tip) if tip else packets[0][0]
+    if newest != packets[0][0]:
+        grades = entries(show_json(tip, 'reviewed_guidance.json'), 'grades')
+        now = {'%s/%s' % k: e.get('tier') for k, e in grades.items()}
+        packets.append((newest, {k: now[k] for k in tiers if k in now}))
+    return packets
+
+
+def verify_live(sha, tiers, required, minutes=VERIFY_MINUTES, state=None, sleep=None, clock=None, packets=None):
     """Poll the live site until it carries the packet of `sha` (and the gold grades in `tiers`), or `minutes` pass.
-    Returns the last problems, empty when verified. An unreadable or invalid answer is retried, never final."""
+    Returns the last problems, empty when verified. An unreadable or invalid answer is retried, never final.
+    `packets` is asked before each reading (expected_packets by default). Raises Unchecked when the failure says nothing
+    about `sha`: git could not be read, or a later commit on main changed the packet, so the site may lack `sha`'s own
+    packet for that reason (pre-review of the combined PR: both reverted a good merge)."""
     state, sleep, clock = state or live_state, sleep or time.sleep, clock or time.time
-    try:
-        expected_fp = fingerprint(sha)
-    except (subprocess.CalledProcessError, OSError) as error:
-        # The commit is not in this checkout: never a crash that skips the revert, always a failed verification.
-        problem = 'cannot read the packet of %s in this checkout: %s' % (sha, error)
-        print('Live verification failed: ' + problem)
-        return [problem]
+    packets = packets or (lambda: expected_packets(sha, tiers))
     deadline = clock() + minutes * 60
-    problems = ['not checked yet']
+    problems, expected, unread = ['not checked yet'], [], None
     while clock() < deadline:
         try:
-            problems = verified(state(), expected_fp, tiers, required)
-        except UNREADABLE as error:
-            problems = ['live site unreadable: %s' % error]
-        except ValueError as error:
-            problems = ['live manifest invalid: %s' % error]
-        if not problems:
-            print('Live site carries packet %s on every %srank; %d changed gold grades match.'
-                  % (expected_fp, 'previously live ' if required is not None else '', len(tiers)))
-            return []
+            expected, unread = packets(), None
+        except (subprocess.CalledProcessError, OSError) + MALFORMED as error:
+            unread = error   # an earlier reading of the packets still serves to verify, never to fail
+        if expected:
+            try:
+                ranks = state()
+                for fp, grades in reversed(expected):
+                    problems = verified(ranks, fp, grades, required)
+                    if not problems:
+                        print('Live site carries packet %s on every %srank; %d changed gold grades match.'
+                              % (fp, 'previously live ' if required is not None else '', len(grades)))
+                        return []
+            except UNREADABLE as error:
+                problems = ['live site unreadable: %s' % error]
+            except ValueError as error:
+                problems = ['live manifest invalid: %s' % error]
         sleep(60)
     print('Live verification failed after %d minutes: %s' % (minutes, '; '.join(problems)))
+    if unread or not expected:
+        raise Unchecked('git could not be read, so what the live site should carry for %s is unknown: %s' % (sha, unread or 'never read'))
+    if len(expected) > 1:
+        raise Unchecked('a later commit on main changed the reviewed packet again, and the live site carries neither packet: '
+                        + '; '.join(problems))
     return problems
 
 
@@ -540,8 +565,12 @@ class GateOps:
         return False
 
     def verify(self, sha, tiers, required):
-        self.fetch_main()
-        return verify_live(sha, tiers, required)
+        def packets():
+            # Fetched before every reading: a short git outage right after the merge clears, and main can move on.
+            if not self.fetch_main():
+                raise OSError('git fetch of main failed')
+            return expected_packets(sha, tiers, git('rev-parse', 'origin/main').strip())
+        return verify_live(sha, tiers, required, packets=packets)
 
     def tiers(self, merge):
         """The gold grades `merge` changed, read from git against its first parent, never from the record body."""
@@ -549,7 +578,7 @@ class GateOps:
         try:
             return merged_tiers(merge)
         except (subprocess.CalledProcessError, OSError, ValueError):
-            return {}   # the fingerprint of an unreadable merge fails verification anyway
+            return {}   # verify() reads git again; the packet's fingerprint covers the grades as well
 
     def find_revert(self, merge):
         """The revert of `merge` on main, read from git (never from the record body), or None."""
@@ -568,6 +597,11 @@ class GateOps:
                 break
             time.sleep(20)
         if not data.get('merged'):
+            # "Not merged" closes the record for good, so git has the last word: main must not hold the PR's head.
+            head = (data.get('head') or {}).get('sha')
+            if head and self.fetch_main() and not subprocess.run(['git', 'merge-base', '--is-ancestor', head, 'origin/main'],
+                                                                 cwd=ROOT, capture_output=True).returncode:
+                raise RuntimeError('GitHub says PR #%s is not merged, but main holds its head %s' % (pr, head))
             return None
         return {'sha': data.get('merge_commit_sha'), 'head': (data.get('head') or {}).get('sha'), 'at': data.get('merged_at')}
 
@@ -716,7 +750,15 @@ def settle(record, ops):
         return record['stage']
     if record['stage'] not in ('merging', 'merged', 'reverting', 'reverted'):
         return record['stage']
-    merged = ops.merged(pr)
+    try:
+        merged = ops.merged(pr)
+    except (RuntimeError, OSError) + MALFORMED as error:
+        # Main may hold the merge and nothing has checked it, so the owner is told now, not only once a resume gives up.
+        alarm_once(record, ops, 'unanswered', 'Review gate: cannot tell whether PR #%s merged' % pr,
+                   'GitHub did not answer after the merge command (%s). If main holds the merge, it is neither published nor '
+                   'checked yet. The scheduled resume tries again.' % error)
+        ops.save(record)
+        raise
     if not bound(record, merged):
         if record['stage'] == 'merging' and not merged:
             # GitHub kept saying the PR is not merged: nothing to verify or revert.
@@ -739,8 +781,9 @@ def settle(record, ops):
     record['merge'] = merged['sha']
     record['expected_tiers'] = ops.tiers(record['merge'])
     record['expected_ranks'] = trusted_ranks(record.get('expected_ranks'))
-    if record['stage'] in ('reverting', 'reverted'):
-        # Whether main holds a revert is read from git. Without one, the merge is checked live again first.
+    if record['stage'] != 'merging':
+        # Whether main holds a revert (this gate's or the owner's) is read from git. Without one, the merge is checked
+        # live again first.
         record['revert'] = ops.find_revert(record['merge'])
         record['stage'] = 'reverted' if record['revert'] else 'merged'
         ops.save(record)
@@ -751,10 +794,19 @@ def settle(record, ops):
         dispatched = ops.dispatch_publish()
         # Verify even when the dispatch failed: the hourly publication may still carry the merge. A failure
         # leads to the revert, never to an early exit with main merged and unverified.
-        problems = ops.verify(record['merge'], record['expected_tiers'], record['expected_ranks'])
+        try:
+            problems = ops.verify(record['merge'], record['expected_tiers'], record['expected_ranks'])
+        except Unchecked as error:
+            # Nothing shows this merge is bad, so it is not reverted; nothing shows it is good, so the record stays open.
+            record['problems'] = [str(error)]
+            alarm_once(record, ops, 'unchecked', 'Review gate: merge %s could not be checked (PR #%s)' % (record['merge'], pr),
+                       'Merge %s is on main and was not reverted, because its live check could not judge it: %s. The scheduled '
+                       'resume checks again. If the live site looks wrong, revert it by hand.' % (record['merge'], error))
+            ops.save(record)
+            return record['stage']
         if not problems:
-            ops.comment(pr, 'Merged as %s, published, and verified live: every rank carries the merged packet and the '
-                            'changed Gold+ grades match.' % record['merge'])
+            ops.comment(pr, 'Merged as %s, published, and verified live: every rank carries the merged packet, or a later '
+                            'one from main that includes it, and the changed Gold+ grades match.' % record['merge'])
             record['stage'] = 'verified'
             ops.close(record)
             return record['stage']
@@ -779,7 +831,10 @@ def settle(record, ops):
     if record['stage'] == 'reverted':
         ops.dispatch_publish()
         # Confirm the reverted packet on every rank that was live before the merge; the merged grades are not expected.
-        problems = ops.verify(record['revert'], {}, record['expected_ranks'])
+        try:
+            problems = ops.verify(record['revert'], {}, record['expected_ranks'])
+        except Unchecked as error:
+            problems = [str(error)]
         if not problems:
             record['stage'] = 'revert-confirmed'
             record['notice'] = {'key': 'reverted', 'title': 'Review gate reverted PR #%s' % pr,
@@ -913,7 +968,11 @@ def main(argv=None):
 
     if args.command == 'verify-live':
         changes = json.loads(args.changes.read_text(encoding='utf-8')) if args.changes else {}
-        problems = verify_live(args.merge, changes.get('expected_tiers') or {}, changes.get('expected_ranks'), args.minutes)
+        try:
+            problems = verify_live(args.merge, changes.get('expected_tiers') or {}, changes.get('expected_ranks'), args.minutes)
+        except Unchecked as error:
+            problems = [str(error)]
+            print('Not judged: %s' % error)
         return 1 if problems else 0
 
     if args.command == 'record':

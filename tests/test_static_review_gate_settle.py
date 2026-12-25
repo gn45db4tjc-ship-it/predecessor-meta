@@ -49,7 +49,10 @@ class FakeOps:
 
     def verify(self, sha, tiers, required):
         self.calls.append(('verify', sha, dict(tiers), None if required is None else list(required)))
-        return self.verify_results.pop(0) if self.verify_results else ['still not live']
+        result = self.verify_results.pop(0) if self.verify_results else ['still not live']
+        if isinstance(result, Exception):
+            raise result
+        return result
 
     def merged(self, pr):
         self.calls.append('merged?')
@@ -163,18 +166,20 @@ class Settle(unittest.TestCase):
 class CodexReviewOf243(unittest.TestCase):
     """Findings of Codex's review of PR #243 at 855a996."""
 
-    def test_a_merge_commit_missing_from_the_checkout_fails_verification_instead_of_crashing(self):
+    def test_a_merge_commit_missing_from_the_checkout_is_never_judged(self):
         error = subprocess.CalledProcessError(128, ['git', 'ls-tree'])
-        with unittest.mock.patch.object(gate, 'fingerprint', side_effect=error):
-            problems = gate.verify_live('merge111', {}, ['gold'], minutes=1, state=lambda: {}, sleep=lambda s: None)
-        self.assertEqual(len(problems), 1); self.assertIn('cannot read the packet of merge111', problems[0])
+        clock = iter(range(0, 10000, 30))
+        with unittest.mock.patch.object(gate, 'fingerprint', side_effect=error), self.assertRaises(gate.Unchecked):
+            gate.verify_live('merge111', {}, ['gold'], minutes=1, state=lambda: {}, sleep=lambda s: None, clock=lambda: next(clock))
 
     def test_the_real_verify_fetches_main_before_fingerprinting(self):
         ops, order = gate.GateOps(), []
-        with unittest.mock.patch.object(ops, 'fetch_main', side_effect=lambda: order.append('fetch')), \
-                unittest.mock.patch.object(gate, 'verify_live', side_effect=lambda *a: order.append('verify') or []):
-            ops.verify('merge111', {}, ['gold'])
-        self.assertEqual(order, ['fetch', 'verify'])
+        live = {'gold': {'fingerprint': 'fp', 'tiers': {}}}
+        with unittest.mock.patch.object(ops, 'fetch_main', side_effect=lambda: order.append('fetch') or True), \
+                unittest.mock.patch.object(gate, 'git', return_value='tip\n'), unittest.mock.patch.object(gate, 'live_state', return_value=live), \
+                unittest.mock.patch.object(gate, 'fingerprint', side_effect=lambda sha: order.append(sha) or 'fp'):
+            self.assertEqual(ops.verify('merge111', {}, ['gold']), [])
+        self.assertEqual(order, ['fetch', 'merge111', 'tip'])
 
     def test_an_alarm_github_did_not_create_is_sent_again_on_the_next_resume(self):
         ops = FakeOps(merged=MERGED, verify_results=[['not live']], revert_result=gate.RevertError('push rejected'))
@@ -568,6 +573,102 @@ class UnreadableAnswers(unittest.TestCase):
                 self.assertEqual(ops.merged(7), {'sha': 'm', 'head': 'h', 'at': at(1)})
             with unittest.mock.patch.object(gate.subprocess, 'run', return_value=bad), self.assertRaises(RuntimeError):
                 ops.merged(7)
+
+
+class NotThisMergesFault(unittest.TestCase):
+    """Pre-review of the combined PR: a failed check that says nothing about the merge reverted a good one, and an
+    unanswered merge told nobody."""
+
+    def verify(self, fetches, fingerprints, live, minutes=5):
+        """GateOps.verify against a fake git and site. Each argument is a list read once per poll; the last one repeats."""
+        ops, clock = gate.GateOps(), iter(range(0, 10 ** 6, 60))
+        nth = lambda values: values.pop(0) if len(values) > 1 else values[0]
+        packet = {'guidance': {'meta_review': {'entries': [{'slug': 'legion', 'role': 'carry', 'tier': 'A'}]}}}
+        current = {}
+
+        def fetch():
+            current.update(nth(fingerprints)); return nth(fetches)
+        with unittest.mock.patch.object(ops, 'fetch_main', side_effect=fetch), unittest.mock.patch.object(gate, 'git', return_value='tip'), \
+                unittest.mock.patch.object(gate, 'fingerprint', side_effect=lambda sha: current[sha]), \
+                unittest.mock.patch.object(gate, 'show_json', return_value=packet), \
+                unittest.mock.patch.object(gate.time, 'sleep'), unittest.mock.patch.object(gate.time, 'time', side_effect=lambda: next(clock)), \
+                unittest.mock.patch.object(gate, 'live_state', side_effect=lambda: nth(live)):
+            return ops.verify('m', {'legion/carry': 'S'}, ['gold'])
+
+    def site(self, fp, tier):
+        return {'gold': {'fingerprint': fp, 'tiers': {'legion/carry': tier}}}
+
+    def test_a_git_outage_after_the_merge_is_waited_out(self):
+        same = [{'m': 'new', 'tip': 'new'}]
+        self.assertEqual(self.verify([False, False, True], same, [self.site('new', 'S')]), [])
+        with self.assertRaises(gate.Unchecked):
+            self.verify([False], same, [self.site('new', 'S')])
+        # Git lost later: the packet already read still verifies the site, but never fails it.
+        self.assertEqual(self.verify([True, False], same, [self.site('old', 'B'), self.site('new', 'S')]), [])
+        with self.assertRaises(gate.Unchecked):
+            self.verify([True, False], same, [self.site('old', 'B')])
+
+    def test_a_later_packet_on_main_counts_and_never_condemns_the_merge(self):
+        moved = [{'m': 'new', 'tip': 'later'}]
+        self.assertEqual(self.verify([True], moved, [self.site('later', 'A')]), [])
+        self.assertEqual(self.verify([True], moved, [self.site('new', 'S')]), [])
+        self.assertEqual(self.verify([True], [{'m': 'new', 'tip': 'new'}] + moved, [self.site('old', 'B'), self.site('later', 'A')]), [])
+        with self.assertRaises(gate.Unchecked):
+            self.verify([True], moved, [self.site('old', 'B')])
+        with self.assertRaises(gate.Unchecked):   # the newer packet with a grade it does not hold is not verified
+            self.verify([True], moved, [self.site('later', 'S')])
+
+    def test_a_bad_merge_still_fails(self):
+        self.assertTrue(self.verify([True], [{'m': 'new', 'tip': 'new'}], [self.site('old', 'B')]))
+        self.assertTrue(self.verify([True], [{'m': 'new', 'tip': 'new'}], [self.site('new', 'B')]))
+
+    def test_a_merge_the_check_cannot_judge_is_kept_pending_and_the_owner_is_told_once(self):
+        ops = FakeOps(merged=MERGED, verify_results=[gate.Unchecked('git'), gate.Unchecked('git'), []])
+        self.assertEqual(gate.settle(record(), ops), 'merged')
+        self.assertEqual(ops.alarms(), ['Review gate: merge merge111 could not be checked (PR #7)'])
+        for stage in ('merged', 'verified'):
+            ops.clock += dt.timedelta(hours=3)
+            self.assertEqual(gate.resume(ops), {'7': stage})
+        self.assertEqual(len(ops.alarms()), 1)
+        self.assertFalse([c for c in ops.calls if c[0] == 'revert'])
+        ops = FakeOps(merged=MERGED, verify_results=[['bad'], gate.Unchecked('git')])
+        self.assertEqual(gate.settle(record(), ops), 'reverted')
+        self.assertEqual(ops.alarms(), ['Review gate: revert of merge111 not confirmed live (PR #7)'])
+
+    def test_a_merge_the_owner_already_reverted_is_not_called_verified(self):
+        ops = FakeOps(merged=MERGED, verify_results=[[]])
+        ops.revert_on_main = 'byhand'
+        self.assertEqual(gate.settle(record('merged', merge='merge111'), ops), 'revert-confirmed')
+        self.assertFalse([c for c in ops.calls if c[0] == 'revert'])
+
+    def test_an_unanswered_merge_alarms_and_stays_pending(self):
+        for error in (RuntimeError('HTTP 502'), json.JSONDecodeError('x', '', 0), OSError('gh')):
+            ops = FakeOps()
+            ops.merged = lambda pr: (_ for _ in ()).throw(error)
+            with self.assertRaises(type(error)):
+                gate.settle(record(issue=50), ops)
+            self.assertEqual(ops.alarms(), ['Review gate: cannot tell whether PR #7 merged'])
+            self.assertEqual((ops.closed, ops.records[50]['stage'], ops.records[50]['alarmed']), ([], 'merging', ['unanswered']))
+
+    def test_not_merged_is_believed_only_while_main_does_not_hold_the_head(self):
+        ops, answer = gate.GateOps(), subprocess.CompletedProcess([], 0, json.dumps({'merged': False, 'head': {'sha': 'h'}}), '')
+        for held in (True, False):
+            def run(command, **kwargs):
+                return subprocess.CompletedProcess([], 0 if held else 1, '', '') if 'merge-base' in command else answer
+            with unittest.mock.patch.object(gate.time, 'sleep'), unittest.mock.patch.object(gate.subprocess, 'run', side_effect=run):
+                if held:
+                    with self.assertRaises(RuntimeError):
+                        ops.merged(7)
+                else:
+                    self.assertIsNone(ops.merged(7))
+
+    def test_no_label_cancels_a_running_gate(self):
+        text = (Path(gate.__file__).parent / '.github' / 'workflows' / 'review-gate.yml').read_text(encoding='utf-8')
+        self.assertIn("github.event.action == 'labeled' && github.event.label.name != 'automated-review' && github.run_id ||", text)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request_target' && github.event.action != 'labeled' }}", text)
+        self.assertIn("  workflow_run:\n    workflows: ['Daily data and patch-aware publication']", text)
+        publish = (Path(gate.__file__).parent / '.github' / 'workflows' / 'publish.yml').read_text(encoding='utf-8')
+        self.assertIn('name: Daily data and patch-aware publication\n', publish)
 
 
 class WrongShapedRecords(unittest.TestCase):

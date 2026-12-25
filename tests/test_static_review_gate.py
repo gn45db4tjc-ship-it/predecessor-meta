@@ -386,9 +386,9 @@ class WorkflowContract(unittest.TestCase):
         self.assertLess(redecide, record); self.assertLess(record, merge)   # a durable record before main changes (F2)
         self.assertIn('review_gate.py settle --pr "$PR"', decide[merge:])
         resume = text.split('\n  resume:\n', 1)[1]
-        self.assertIn("github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'", resume)
+        self.assertIn("github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch'", resume)
         self.assertIn('review_gate.py resume', resume)
-        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}", text)   # a resume is never cancelled
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request_target' && github.event.action != 'labeled' }}", text)   # a resume is never cancelled
         for use in [l.split('uses:')[1].strip() for l in text.splitlines() if 'uses:' in l]:
             self.assertRegex(use, r'@[0-9a-f]{40}', use)
 

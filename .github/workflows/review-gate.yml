@@ -14,14 +14,20 @@ on:
     types: [opened, synchronize, reopened, labeled]
   schedule:
     - cron: '53 */2 * * *'
+  # GitHub drops many scheduled runs, so every finished publication also looks for a stopped merge to finish.
+  workflow_run:
+    workflows: ['Daily data and patch-aware publication']
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: review-gate-${{ github.event.pull_request.number || 'resume' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
+  # Another label on the PR gets a group of its own, and the gate's label waits for a running gate: neither may cancel a
+  # run between its merge and its live check. New commits still replace the run for the old head.
+  group: review-gate-${{ github.event.action == 'labeled' && github.event.label.name != 'automated-review' && github.run_id || github.event.pull_request.number || 'resume' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' && github.event.action != 'labeled' }}
 
 jobs:
   scope:
@@ -195,7 +201,7 @@ jobs:
           python -B review_gate.py settle --pr "$PR" --record pending.json
 
   resume:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
