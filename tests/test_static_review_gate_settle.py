@@ -416,6 +416,20 @@ class RevertOnNewestMain(unittest.TestCase):
         self.assertEqual(first, again)
         self.assertEqual(self.git(self.remote, 'rev-parse', 'main'), first)
 
+    def test_a_revert_that_was_taken_back_is_not_reused(self):
+        for named in (True, False):
+            first = gate.revert_on_main(self.merge, 7, str(self.remote), git_run=self.runner(), sleep=lambda s: None)
+            self.git(self.other, 'pull', '-q', 'origin', 'main')
+            self.git(self.other, 'revert', '--no-edit', first)
+            if not named:
+                self.git(self.other, 'commit', '-q', '--amend', '-m', 'Bring the review back')
+            self.git(self.other, 'push', '-q', 'origin', 'HEAD:main')
+            self.assertIn('review.json', self.git(self.remote, 'ls-tree', '--name-only', 'main').split())
+            again = gate.revert_on_main(self.merge, 7, str(self.remote), git_run=self.runner(), sleep=lambda s: None)
+            self.assertNotEqual(again, first, named)
+            self.assertEqual(self.git(self.remote, 'rev-parse', 'main'), again)
+            self.assertNotIn('review.json', self.git(self.remote, 'ls-tree', '--name-only', 'main').split())
+
     def test_a_push_that_keeps_failing_raises(self):
         with self.assertRaises(gate.RevertError):
             gate.revert_on_main(self.merge, 7, str(self.tmp / 'missing.git'), git_run=self.runner(), sleep=lambda s: None)
@@ -810,6 +824,11 @@ class PacketsInGit(unittest.TestCase):
         self.git('revert', '-m', '1', '--no-edit', self.merge); revert = self.git('rev-parse', 'HEAD')
         self.git('revert', '--no-edit', revert); tip = self.git('rev-parse', 'HEAD')
         self.assertIsNone(gate.undone(self.merge, tip))     # main holds the merged packet again
+        newer = self.commit('later', **{'reviewed_guidance.json': self.packet('S', 'later')})
+        self.assertIsNone(gate.undone(self.merge, newer))   # also under a newer packet
+        self.commit('By hand', **{'reviewed_guidance.json': self.packet('A')}); self.commit('Back', **{'reviewed_guidance.json': self.packet('S')})
+        newer = self.commit('later still', **{'reviewed_guidance.json': self.packet('S', 'later')})
+        self.assertIsNone(gate.undone(self.merge, newer))
         with self.assertRaises(gate.Undone):
             gate.expected_packets(revert, {}, tip)
 

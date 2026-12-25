@@ -465,6 +465,24 @@ class Undone(Unchecked):
         self.commit = commit
 
 
+def named_revert(sha, tip, git_run):
+    """The newest commit up to `tip` that git's own line names as a revert of `sha`, unless it was itself taken back: by a
+    named revert, or because `tip` holds every file `sha` changed as `sha` left it (Codex review of PR #285)."""
+    def read(*args):
+        done = git_run(*args)
+        if done.returncode:
+            raise subprocess.CalledProcessError(done.returncode, ['git', *args], done.stdout, done.stderr)
+        return done.stdout.strip()
+    newest = lambda span, commit: read('log', span, '--format=%H', '-n', '1', '--grep', 'This reverts commit %s' % commit)
+    found = newest('%s..%s' % (sha, tip), sha)
+    if not found or newest('%s..%s' % (found, tip), found):
+        return None
+    changed = [p for p in read('diff', '--name-only', sha + '^1', sha).splitlines() if p != 'SOURCE-MANIFEST.json']
+    if changed and not read('diff', '--name-only', sha, tip, '--', *changed):
+        return None
+    return found
+
+
 def undone(sha, tip):
     """The commit after `sha`, up to `tip`, that took it back, or None while `tip` still carries its packet. Found by git's
     own revert line, or by a commit that brings back the packet from before `sha`: a revert made on GitHub or by hand
@@ -473,11 +491,15 @@ def undone(sha, tip):
     if merged != before and fingerprint(tip) == merged:
         return None
     span = '%s..%s' % (sha, tip)
-    named = git('log', span, '--format=%H', '-n', '1', '--grep', 'This reverts commit %s' % sha).strip()
+    named = named_revert(sha, tip, lambda *a: subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True))
     if named or merged == before:
-        return named or None
+        return named
     changes = git('rev-list', '--reverse', '--first-parent', span, '--', 'patch_support.py', *packet_files(tip)).split()
-    return next((commit for commit in changes if fingerprint(commit) == before), None)
+    gone = None
+    for commit in changes:
+        packet = fingerprint(commit)
+        gone = commit if packet == before else None if packet == merged else gone
+    return gone
 
 
 def expected_packets(sha, tiers, tip=None):
@@ -550,11 +572,14 @@ def revert_on_main(merge, pr, push_url, git_run=None, attempts=3, sleep=None, be
             last = 'fetch failed: ' + fetched.stderr.strip()
             sleep(10)
             continue
-        existing = git_run('log', 'origin/main', '--format=%H', '-n', '1', '--grep', 'This reverts commit %s' % merge).stdout.strip()
-        if existing:
-            return existing
         if git_run('merge-base', '--is-ancestor', merge, 'origin/main').returncode:
             raise RevertError('merge %s is not on main any more' % merge)
+        try:
+            existing = named_revert(merge, 'origin/main', git_run)
+        except subprocess.CalledProcessError as error:
+            raise RevertError('git could not show whether main already holds a revert of %s: %s' % (merge, (error.stderr or '').strip())) from error
+        if existing:
+            return existing
         git_run('checkout', '-q', '-B', 'revert-review-%s' % pr, 'origin/main')
         reverted = git_run('revert', '-m', '1', '--no-edit', merge)
         if reverted.returncode:
