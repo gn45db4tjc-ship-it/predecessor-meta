@@ -40,7 +40,9 @@ class TokenGate(unittest.TestCase):
 
     def test_collection_uses_the_gate(self):
         import inspect
-        self.assertIn('fetch=pred_source_fetch()', inspect.getsource(m.collect_bundle))
+        source = inspect.getsource(m.collect_bundle)
+        self.assertIn('api_fetch=pred_source_fetch()', source)
+        self.assertRegex(source, r'PredPages\([^\n]*\bfetch=api_fetch\b')
 
 
 class ApiFirst(unittest.TestCase):
