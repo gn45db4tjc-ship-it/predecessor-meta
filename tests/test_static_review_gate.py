@@ -245,6 +245,18 @@ class Hold(Fixture):
             result = self.decide(files=['reviewed_guidance.json', LEDGER, path])
             self.assertEqual(result['decision'], 'hold'); self.assertIn(word, ' '.join(result['holds']))
 
+    def test_a_plan_removed_from_one_file_and_unchanged_in_the_other(self):
+        # Review of PR #285: the two files were joined before the comparison, so the copy that stayed hid the removal.
+        plan = self.base['guidance']['builds'][0]
+        both, none = {'plans': [copy.deepcopy(plan)]}, {'plans': []}
+        logged(self.head)
+        removed = self.decide([], supplements=(both, none))
+        self.assertEqual(removed['decision'], 'hold', removed); self.assertIn('build plan would be removed', ' '.join(removed['holds']))
+        self.head['guidance']['builds'].pop(0)
+        self.assertIn('build plan would be removed', ' '.join(self.decide([], supplements=(both, both))['holds']))
+        moved = self.decide([dict(record(plan['slug'], plan['role'], None, None), kind='plan')], supplements=(none, both))
+        self.assertNotIn('would be removed', ' '.join(moved['holds']), moved)   # a move: the other file takes it over
+
     def test_more_than_ten_grade_changes(self):
         rows = []
         for entry in self.head['guidance']['meta_review']['entries'][:11]:

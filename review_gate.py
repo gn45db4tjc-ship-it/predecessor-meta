@@ -40,6 +40,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -265,7 +266,10 @@ def evaluate(base, head, files, ledgers, supplements=(None, None), manifests=(No
     # The packet and the supplement can each hold a plan for the same hero and role, and which one the publisher uses depends
     # on the patch (patch_support.enrich), so a change in either is a change.
     extra_b, extra_h = ({key[1:]: row for key, row in items.items() if key[0] == 'plan'} for items in (supp_b, supp_h))
-    for key in sorted((set(plans_b) | set(extra_b)) - (set(plans_h) | set(extra_h))):
+    # A plan that leaves one file and stays as it was in the other is removed too, not moved (review of PR #285).
+    gone = {k for k in set(plans_b) - set(plans_h) if extra_h.get(k) in (None, extra_b.get(k))}
+    gone |= {k for k in set(extra_b) - set(extra_h) if plans_h.get(k) in (None, plans_b.get(k))}
+    for key in sorted(gone):
         holds.append('DECISION NEEDED: the %s/%s build plan would be removed.' % key)
     for key, plan, old in sorted([(k, p, plans_b.get(k, extra_b.get(k))) for k, p in plans_h.items()]
                                  + [(k, p, extra_b.get(k, plans_b.get(k))) for k, p in extra_h.items()], key=lambda row: row[0]):
@@ -449,7 +453,12 @@ def live_rank(site, rank, cohort, fetch):
     target = urllib.parse.urljoin(site, url)
     if not target.startswith(site):
         return {'problem': '%s bundle is not on %s' % (rank, site)}
-    raw = fetch(target)
+    try:
+        raw = fetch(target)
+    except urllib.error.HTTPError as error:
+        if error.code not in (404, 410):
+            raise
+        return {'problem': '%s bundle is missing from the site (HTTP %d)' % (rank, error.code)}   # an answer, not an outage
     digest = hashlib.sha256(raw).hexdigest()
     if digest != declared:
         return {'problem': '%s bundle sha256 %s does not match the manifest %s' % (rank, digest[:12], declared[:12])}
@@ -500,9 +509,12 @@ def ranks_before_merge(state=None, sleep=None):
             ranks = state()
             problems = [s['problem'] for s in ranks.values() if s.get('problem') and not s.get('absent')]
             problems += ['%s is not in the live manifest' % rank for rank in RANKS if rank not in ranks]
-            if available_ranks(ranks) and not problems:
-                return available_ranks(ranks)
-            why = '; '.join(problems) or 'no rank is published'
+            live = available_ranks(ranks)
+            if 'gold' not in live and not problems:   # verified() always requires Gold+, so a good merge would be reverted
+                problems = ['gold has no published bundle']
+            if not problems:
+                return live
+            why = '; '.join(problems)
         except UNREADABLE + MALFORMED as error:
             why = str(error) or type(error).__name__
         if left:

@@ -1121,8 +1121,26 @@ class BeforeTheMerge(unittest.TestCase):
         def down():
             raise OSError('down')
         self.assertEqual(read(clean), ['gold', 'silver']); self.assertEqual(read(odd, down, clean), ['gold', 'silver'])
-        for bad in (odd, down, dict, unlisted):
+        no_gold = lambda: dict(rest, gold=absent, silver=good)   # the check after the merge requires Gold+ and would revert it
+        for bad in (odd, down, dict, unlisted, no_gold):
             self.assertRaises(gate.Unchecked, read, bad)
+
+    def test_a_declared_bundle_the_site_does_not_have_condemns_the_merge(self):
+        # Review of PR #285: a lasting 404 read as an outage, so the merge was neither verified nor reverted.
+        entry = {'status': 'available', 'url': 'b.json', 'sha256': '0' * 64}
+
+        def answer(code):
+            def fetch(url):
+                raise gate.urllib.error.HTTPError(url, code, '', None, None)
+            return fetch
+        for code in (404, 410):
+            self.assertIn('silver bundle is missing', gate.live_rank('https://s/', 'silver', entry, answer(code))['problem'])
+        for code in (403, 429, 500, 503):   # the site did not answer, which says nothing about the merge
+            self.assertRaises(gate.urllib.error.HTTPError, gate.live_rank, 'https://s/', 'silver', entry, answer(code))
+        state = lambda: {'gold': gate.live_rank('https://s/', 'gold', entry, answer(404))}
+        clock = iter(range(0, 10 ** 6, 600))
+        problems = gate.verify_live('m', {}, ['gold'], state=state, sleep=lambda s: None, clock=lambda: next(clock), packet=lambda: ('f', {}))
+        self.assertIn('gold bundle is missing', ' '.join(problems))
 
     def test_only_a_rank_never_published_is_absent(self):
         for entry, absent in (({'status': 'unavailable'}, True), ({}, True), ({'status': 'unavailable', 'url': 'a.json', 'sha256': '0' * 64}, True), ({'status': 'available'}, None), ({'status': 'available', 'url': ''}, None), ([], None)):
