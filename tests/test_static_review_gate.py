@@ -210,7 +210,7 @@ class LiveVerification(unittest.TestCase):
         return lambda url: files[url]
 
     def bundles(self, fingerprint='abc'):
-        return {r: {'guidance_fingerprint': fingerprint, 'guidance': {'meta_review': {'entries': [
+        return {r: {'bracket': {'segment': r}, 'heroes': {'adele': {}}, 'tier_list': [], 'guidance_fingerprint': fingerprint, 'guidance': {'meta_review': {'entries': [
             {'slug': 'adele', 'role': 'offlane', 'tier': 'B'}]}}} for r in gate.RANKS}
 
     def test_a_live_site_whose_bundles_match_their_digests_verifies(self):
@@ -224,10 +224,30 @@ class LiveVerification(unittest.TestCase):
         problems = gate.verified(gate.live_state(fetch=served), 'abc', {})
         self.assertEqual(len(problems), 1); self.assertIn('silver bundle sha256', problems[0])
 
+    def test_a_bundle_that_is_not_a_publication_of_its_own_rank_is_never_verified(self):
+        # Codex verify of PR #285: Gold's bytes under Silver's address verified, and so did a fingerprint with nothing around it.
+        good = self.bundles()['silver']
+        packet = lambda entries: dict(good, guidance={'meta_review': {'entries': entries}})
+        wrong = [self.bundles()['gold'], {'guidance_fingerprint': 'abc', 'bracket': [], 'guidance': []}, [good],
+                 dict(good, bracket='silver'), dict(good, heroes={}), dict(good, tier_list=None), dict(good, guidance=None),
+                 dict(good, guidance_fingerprint=['abc']), packet([]), packet({'a': 1}), packet(['a'])]
+        for bundle in wrong:
+            ranks = gate.live_state(fetch=self.site(dict(self.bundles(), silver=bundle)))
+            problems = gate.verified(ranks, 'abc', {}, ['gold', 'silver'])
+            self.assertEqual(len(problems), 1, bundle); self.assertIn('silver', problems[0])
+
+    def test_the_publishers_own_bundle_is_accepted_for_its_rank_only(self):
+        import gzip, static_publish
+        seed = json.loads(gzip.decompress((ROOT / 'public-seed-gold.json.gz').read_bytes()))
+        raw = json.dumps(dict(static_publish.public_bundle(seed), guidance_fingerprint='abc')).encode()
+        entry = {'url': 'g.json', 'sha256': hashlib.sha256(raw).hexdigest(), 'status': 'available'}
+        self.assertEqual(gate.live_rank('https://s/', 'gold', entry, lambda url: raw).get('fingerprint'), 'abc')
+        self.assertIn("for rank 'gold'", gate.live_rank('https://s/', 'silver', entry, lambda url: raw)['problem'])
+
     def test_a_rank_entry_without_a_usable_url_or_digest_is_never_verified(self):
         bundles = self.bundles()
         cases = {'bronze': {'url': 'data/bronze.json'}, 'silver': {'url': 'data/silver.json', 'sha256': 'ABC'},
-                 'platinum': {'sha256': '0' * 64}, 'diamond': 'data/diamond.json',
+                 'platinum': {'sha256': '0' * 64, 'status': 'available'}, 'diamond': 'data/diamond.json',
                  'master': {'url': 'https://example.com/master.json', 'sha256': '0' * 64}}
         problems = ' '.join(gate.verified(gate.live_state(fetch=self.site(bundles, **cases)), 'abc', {}))
         for rank in cases:
@@ -402,6 +422,8 @@ class WorkflowContract(unittest.TestCase):
         guard = decide.index('compare/main...$HEAD')                       # the bypass skips the up-to-date rule, so the gate keeps it
         self.assertLess(guard, merge); self.assertIn('if [ "$behind" != 0 ]', decide[guard:merge])
         target = decide.index('.base.ref + " " + .head.sha')                # a retargeted base cannot slip code past scope
+        self.assertIn('check-runs?check_name=verify&per_page=100', decide)
+        self.assertIn('map(select(. != "completed:success")) | first // "completed:success"', decide)   # every run, not only the first listed
         redecide = decide.index('review_gate.py decide --base "$(git rev-parse origin/main)" --head "$HEAD" --out gate-now.json')
         pushes = decide.index('review_gate.py pushes --pr "$PR" --head "$HEAD"')   # nobody but the owner pushed to the branch
         # The whole decision, not only scope, runs again; the PR's base and "behind main" are asked last, right before the merge.

@@ -67,7 +67,7 @@ PENDING_LABEL = 'review-gate-pending'
 PENDING_MARK = '<!-- review-gate-pending -->'
 RESUME_AFTER_MINUTES = 160
 RESUME_LIMIT = 3
-GIT_SILENCE = 5      # readings in a row without git before a failed live check stops counting against the merge
+LATE_READINGS = 5    # extra readings after the deadline while the last one could not be judged
 MERGE_ANSWERS = 7   # readings 20 seconds apart, two minutes in all
 MERGED_WITHIN_MINUTES = 20   # a merge long after the record was written was not the gate's
 # Only issues the workflow's own GITHUB_TOKEN opened are records: a person with Triage access can open and label an
@@ -281,7 +281,7 @@ def comment_text(result):
     """The PR comment for a decision."""
     head = {'merge': 'The review gate passed; merging, publishing and verifying the live site.',
             'hold': '**DECISION NEEDED.** The review gate holds this PR for the owner.',
-            'wait': 'The review gate passed, but auto-merge is not on, so this PR waits for the owner.',
+            'wait': 'The review gate passed, but it may not merge now, so this PR waits for the owner.',
             'fail': 'The review gate failed; this PR cannot merge as it is.'}[result['decision']]
     lines = [head, '']
     lines += ['- ' + f for f in result.get('failures') or []] + ['- ' + h for h in result.get('holds') or []]
@@ -299,10 +299,23 @@ def git(*args, binary=False):
 
 
 def show(sha, path):
+    """A file at a commit. None only when git says the commit has no such file; any other failure is raised."""
     try:
         return git('show', '%s:%s' % (sha, path), binary=True)
     except subprocess.CalledProcessError:
+        if git('ls-tree', '--name-only', sha, '--', path).strip():
+            raise
         return None
+
+
+def main_holds(commit, git_run=None):
+    """Whether the fetched main holds `commit`: a yes or a no only when git listed main's commits. `merge-base` gives an
+    error for a commit it does not have, which is not the same as "no" (Codex verify of PR #285)."""
+    git_run = git_run or (lambda *a: subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True))
+    listed = git_run('rev-list', 'origin/main')
+    if listed.returncode or not listed.stdout.strip():
+        raise Unchecked("git could not list main's commits")
+    return commit in listed.stdout.split()
 
 
 def show_json(sha, path):
@@ -378,7 +391,7 @@ def fingerprint(sha):
     for path in packet_files(sha):
         raw = show(sha, path)
         if raw is None:
-            raise ValueError('%s at %s could not be read' % (path, sha))   # a guess here would condemn a good merge
+            raise ValueError('%s has no %s' % (sha, path))   # a guess here would condemn a good merge
         digest.update(raw)
     return digest.hexdigest()[:16]
 
@@ -389,12 +402,15 @@ class LiveManifestError(ValueError):
 
 def live_rank(site, rank, cohort, fetch):
     """One manifest entry: its bundle's packet fingerprint and gold tiers, or why it can't be trusted.
-    The bundle must be on this site and its bytes must match the sha256 the manifest declares (PRED-M11 F1)."""
+    The bundle must be on this site, its bytes must match the sha256 the manifest declares (PRED-M11 F1), and it must be
+    a publication of this very rank (Codex verify of PR #285). "absent" marks a rank that was never published."""
     if not isinstance(cohort, dict):
         return {'problem': '%s entry is not an object' % rank}
     url, declared = cohort.get('url'), cohort.get('sha256')
+    if url is None and cohort.get('status') != 'available':
+        return {'problem': '%s has no published bundle' % rank, 'absent': True}
     if not isinstance(url, str) or not url:
-        return {'problem': '%s has no published bundle' % rank}
+        return {'problem': '%s has no usable bundle address' % rank}
     if not isinstance(declared, str) or not re.fullmatch(r'[0-9a-f]{64}', declared):
         return {'problem': '%s declares no valid sha256' % rank}
     target = urllib.parse.urljoin(site, url)
@@ -410,11 +426,17 @@ def live_rank(site, rank, cohort, fetch):
         return {'problem': '%s bundle is not JSON' % rank}
     if not isinstance(bundle, dict):
         return {'problem': '%s bundle is not an object' % rank}
-    review = (bundle.get('guidance') or {}).get('meta_review') if isinstance(bundle.get('guidance'), dict) else None
-    entries = (review or {}).get('entries') if isinstance(review, dict) else None
-    tiers = {'%s/%s' % (e.get('slug'), e.get('role')): e.get('tier')
-             for e in (entries if isinstance(entries, list) else []) if isinstance(e, dict)}
-    return {'fingerprint': bundle.get('guidance_fingerprint'), 'tiers': tiers}
+    def part(owner, key, kind):
+        value = owner.get(key)
+        return value if isinstance(value, kind) and value else None
+    segment = (part(bundle, 'bracket', dict) or {}).get('segment')
+    if segment != rank:
+        return {'problem': '%s bundle is for rank %r' % (rank, segment)}
+    entries = part(part(part(bundle, 'guidance', dict) or {}, 'meta_review', dict) or {}, 'entries', list)
+    if not (part(bundle, 'heroes', dict) and isinstance(bundle.get('tier_list'), list) and part(bundle, 'guidance_fingerprint', str)
+            and entries and all(isinstance(e, dict) for e in entries)):
+        return {'problem': '%s bundle lacks its heroes, tier rows or reviewed packet' % rank}
+    return {'fingerprint': bundle['guidance_fingerprint'], 'tiers': {'%s/%s' % (e.get('slug'), e.get('role')): e.get('tier') for e in entries}}
 
 
 def live_state(site=SITE, fetch=None):
@@ -434,6 +456,24 @@ def live_state(site=SITE, fetch=None):
 def available_ranks(ranks):
     """The ranks a live_state() reading shows with a trusted packet: the set a merge must keep (audit #239 F1)."""
     return sorted(r for r, s in ranks.items() if not s.get('problem') and s.get('fingerprint'))
+
+
+def ranks_before_merge(state=None, sleep=None):
+    """The ranks a merge must keep. A rank that is published but can't be trusted now is not "not live": without a clean
+    reading nothing may merge, because the check afterwards would not know what to require."""
+    state, sleep, why = state or live_state, sleep or time.sleep, ''
+    for left in reversed(range(3)):
+        try:
+            ranks = state()
+            problems = [s['problem'] for s in ranks.values() if s.get('problem') and not s.get('absent')]
+            if available_ranks(ranks) and not problems:
+                return available_ranks(ranks)
+            why = '; '.join(problems) or 'no rank is published'
+        except UNREADABLE + MALFORMED as error:
+            why = str(error) or type(error).__name__
+        if left:
+            sleep(20)
+    raise Unchecked(why)
 
 
 def verified(ranks, expected_fp, expected_tiers, required=None):
@@ -468,7 +508,10 @@ def expected_packet(sha, tiers, tip=None):
     """What the live site must carry once `sha` is published: (fingerprint, gold grades). Raises PacketChanged when main,
     at `tip`, holds any other packet."""
     packet = fingerprint(sha)
-    now = fingerprint(tip) if tip else packet
+    try:
+        now = fingerprint(tip) if tip else packet
+    except ValueError as error:   # main lost a packet file: that is a change too
+        now = str(error)
     if now != packet:
         raise PacketChanged('main at %s holds reviewed packet %s, not %s, which %s left there' % (tip, now, packet, sha))
     return packet, tiers
@@ -476,34 +519,40 @@ def expected_packet(sha, tiers, tip=None):
 
 def verify_live(sha, tiers, required, minutes=VERIFY_MINUTES, state=None, sleep=None, clock=None, packet=None):
     """Poll the live site until it carries the packet of `sha` (and the gold grades in `tiers`), or `minutes` pass.
-    Returns the last problems, empty when verified. An unreadable or invalid answer is retried, never final.
-    `packet` is asked before each reading (expected_packet by default). Raises Unchecked when the failure says nothing
-    about `sha`: git could not be read, or main's packet changed after `sha` (PacketChanged, at once)."""
+    Returns the last problems, empty when verified. `packet` says what the site should carry (expected_packet by default).
+    Every reading stands alone: it reads the site and then main, and only a reading that got both answers verifies or
+    condemns `sha`. When the last reading, or LATE_READINGS more, got no such answer, Unchecked is raised. PacketChanged
+    (main's packet is not the one of `sha` any more) ends the check at once (Codex verify of PR #285)."""
     state, sleep, clock = state or live_state, sleep or time.sleep, clock or time.time
     packet = packet or (lambda: expected_packet(sha, tiers))
     deadline = clock() + minutes * 60
-    problems, expected, unread, silent = ['not checked yet'], None, None, 0
-    while clock() < deadline:
+    problems, unknown, extra = [], 'nothing was read', 0
+    while True:
+        late = clock() >= deadline
+        if late and (not unknown or extra >= LATE_READINGS):
+            break
+        extra += late
+        ranks, broken, unknown = None, None, None
         try:
-            expected, silent = packet(), 0
+            ranks = state()
+        except LiveManifestError as error:
+            broken = ['live manifest invalid: %s' % error]
+        except UNREADABLE + MALFORMED as error:
+            unknown = 'live site unreadable: %r' % error
+        try:
+            fp, grades = packet()   # after the site, so that a change on main during the download counts
         except (subprocess.CalledProcessError, OSError) + MALFORMED as error:
-            unread, silent = error, silent + 1   # an earlier reading of the packet still serves to verify
-        if expected:
-            try:
-                fp, grades = expected
-                problems = verified(state(), fp, grades, required)
-                if not problems:
-                    print('Live site carries packet %s on every %srank; %d changed gold grades match.'
-                          % (fp, 'previously live ' if required is not None else '', len(grades)))
-                    return []
-            except UNREADABLE as error:
-                problems = ['live site unreadable: %s' % error]
-            except ValueError as error:
-                problems = ['live manifest invalid: %s' % error]
+            unknown = 'git could not be read: %s' % error
+        if not unknown:
+            problems = broken or verified(ranks, fp, grades, required)
+            if not problems:
+                print('Live site carries packet %s on every %srank; %d changed gold grades match.'
+                      % (fp, 'previously live ' if required is not None else '', len(grades)))
+                return []
         sleep(60)
-    print('Live verification failed after %d minutes: %s' % (minutes, '; '.join(problems)))
-    if silent >= GIT_SILENCE or not expected:
-        raise Unchecked('git could not be read, so what the live site should carry for %s is unknown: %s' % (sha, unread or 'never read'))
+    print('Live verification failed after %d minutes: %s' % (minutes, unknown or '; '.join(problems)))
+    if unknown:
+        raise Unchecked('what the live site carries for %s is unknown: %s' % (sha, unknown))
     return problems
 
 
@@ -524,9 +573,9 @@ def revert_on_main(merge, pr, push_url, git_run=None, attempts=3, sleep=None, be
             last = 'fetch failed: ' + fetched.stderr.strip()
             sleep(10)
             continue
-        if git_run('merge-base', '--is-ancestor', merge, 'origin/main').returncode:
+        if not main_holds(merge, git_run):
             raise RevertError('merge %s is not on main any more' % merge)
-        if commit and not git_run('merge-base', '--is-ancestor', commit, 'origin/main').returncode:
+        if commit and main_holds(commit, git_run):
             return commit   # the push that looked rejected had arrived
         if check:
             check()
@@ -628,7 +677,7 @@ class GateOps:
             return False
         if not self.fetch_main():
             raise Unchecked('main could not be fetched')
-        return not subprocess.run(['git', 'merge-base', '--is-ancestor', commit, 'origin/main'], cwd=ROOT, capture_output=True).returncode
+        return main_holds(commit)
 
     def merged(self, pr):
         # Right after a merge command GitHub can fail to answer or still say "not merged", and settle closes a record
@@ -638,20 +687,22 @@ class GateOps:
             data = json.loads(done.stdout) if not done.returncode else {}
             data = data if isinstance(data, dict) else {}
             head, base = (data.get(k) if isinstance(data.get(k), dict) else {} for k in ('head', 'base'))
-            if data.get('merged') and data.get('merge_commit_sha') or not left:
+            whole = data.get('merge_commit_sha') and head.get('sha') and base.get('ref') and data.get('merged_at')
+            if data.get('merged') is True and whole or not left:
                 break
             time.sleep(20)
-        if not data.get('merged'):
+        if data.get('merged') is not True:
             # "Not merged" closes the record for good, so git has the last word: main must not hold the PR's head.
             head = head.get('sha')
             if data.get('merged') is not False or not head:
                 raise RuntimeError('GitHub gave no usable answer about PR #%s' % pr)
             if not self.fetch_main():
                 raise RuntimeError('GitHub says PR #%s is not merged, and main could not be fetched to confirm it' % pr)
-            if not subprocess.run(['git', 'merge-base', '--is-ancestor', head, 'origin/main'],
-                                           cwd=ROOT, capture_output=True).returncode:
+            if main_holds(head):
                 raise RuntimeError('GitHub says PR #%s is not merged, but main holds its head %s' % (pr, head))
             return None
+        if not whole:
+            raise RuntimeError('GitHub says PR #%s is merged, but not how' % pr)
         # Merged into another branch is not the merge this gate recorded: without a head it is refused, and the owner told.
         return {'sha': data.get('merge_commit_sha'), 'head': head.get('sha') if base.get('ref') == 'main' else None, 'at': data.get('merged_at')}
 
@@ -732,9 +783,9 @@ class GateOps:
             if (issue.get('user') or {}).get('login') != RECORD_AUTHOR or issue.get('pull_request'):
                 continue
             closed = issue.get('state') == 'closed'
-            if closed and (issue.get('closed_by') or {}).get('login') == RECORD_AUTHOR:
-                continue
             record = parse_record(issue.get('body'))
+            if closed and (issue.get('closed_by') or {}).get('login') == RECORD_AUTHOR and (record is None or record.get('stage') in FINISHED):
+                continue   # closed by this gate, which saves the finished stage first; any other close does not finish it
             if record is None and self.began_as_record(issue['number']):
                 # A record whose text was changed until it can't be read is still a merge nobody has finished checking.
                 number = re.match(re.escape(RECORD_TITLE) + r'(\d{1,9})', str(issue.get('title') or ''))
@@ -749,18 +800,30 @@ class GateOps:
                 records.append(record)
         return records
 
-    def began_as_record(self, issue):
-        """Whether the workflow itself put the pending label on this issue, from GitHub's event log. Its text, title and
-        labels can all be edited, but nobody can edit that log (second review of PR #285)."""
-        page = 1
+    def events(self, issue):
+        """An issue's whole event log, which nobody can edit, or an exception."""
+        found, page = [], 1
         while True:
             events = json.loads(self.gh('api', 'repos/%s/issues/%s/events?per_page=100&page=%d' % (self.repo, issue, page)).stdout)
-            if any(e.get('event') == 'labeled' and (e.get('label') or {}).get('name') == PENDING_LABEL
-                   and (e.get('actor') or {}).get('login') == RECORD_AUTHOR for e in events):
-                return True
+            if not isinstance(events, list) or not all(isinstance(e, dict) for e in events):
+                raise RuntimeError('the event log of issue #%s is not readable' % issue)
+            found += events
             if len(events) < 100:
-                return False
+                return found
             page += 1
+
+    def began_as_record(self, issue):
+        """Whether the workflow itself put the pending label on this issue. Its text, title and labels can all be edited, but
+        not its event log (second review of PR #285)."""
+        return any(e.get('event') == 'labeled' and (e.get('label') or {}).get('name') == PENDING_LABEL
+                   and (e.get('actor') or {}).get('login') == RECORD_AUTHOR for e in self.events(issue))
+
+    def others_acts(self, issue):
+        """What anyone but the workflow did to this issue: closed it, renamed it or took the pending label off."""
+        verbs = {'closed': 'closed it', 'renamed': 'renamed it', 'unlabeled': 'took its label off'}
+        return sorted({'%s %s' % ((e.get('actor') or {}).get('login') or 'an unknown account', verbs[e['event']]) for e in self.events(issue)
+                       if e.get('event') in verbs and (e.get('actor') or {}).get('login') != RECORD_AUTHOR
+                       and (e['event'] != 'unlabeled' or (e.get('label') or {}).get('name') == PENDING_LABEL)})
 
     def other_editors(self, issue):
         """Who besides the workflow edited the issue's text, from GitHub's own edit history. Raises when it can't be read."""
@@ -860,7 +923,7 @@ def settle(record, ops):
         return finish_with_notice(record, ops)
     if record['stage'] in ('verified', 'not-merged'):
         # Finished, but the close did not reach GitHub: close it, and redo nothing (Codex review of PR #243).
-        ops.close(record)
+        close_record(record, ops)
         return record['stage']
     if record['stage'] not in ('merging', 'merged', 'reverting', 'reverted'):
         return record['stage']
@@ -877,7 +940,7 @@ def settle(record, ops):
         if record['stage'] == 'merging' and not merged:
             # GitHub kept saying the PR is not merged: nothing to verify or revert.
             record['stage'] = 'not-merged'
-            ops.close(record)
+            close_record(record, ops)
             return record['stage']
         # A later stage that GitHub does not back, or a merge that is not the recorded one, is refused outright: no
         # verify, revert or push. The owner is told, because main may hold a merge this gate has not checked.
@@ -918,7 +981,7 @@ def settle(record, ops):
             ops.comment(pr, 'Merged as %s, published, and verified live: every rank carries the merged packet, and the '
                             'changed Gold+ grades match.' % record['merge'])
             record['stage'] = 'verified'
-            ops.close(record)
+            close_record(record, ops)
             return record['stage']
         record['problems'] = ([] if dispatched else ['publish.yml could not be dispatched']) + list(problems)
         record['stage'] = 'reverting'
@@ -988,12 +1051,35 @@ def hand_over(record, ops, error):
     return finish_with_notice(record, ops)
 
 
+def tell_of_acts(record, ops, acts):
+    """Tell the owner once what someone else did to a record's issue. Returns whether the owner knows."""
+    return not acts or alarm_once(record, ops, 'acts', "Review gate: someone changed the pending record of PR #%s" % record['pr'],
+                                  'Issue #%s records a merge by the review gate, and its history shows: %s. The gate finishes the '
+                                  'record from its own data; it now stands at stage %s.' % (record.get('issue'), ', '.join(acts), record['stage']))
+
+
+def close_record(record, ops):
+    """Close a finished record, but only once its history was read and the owner knows of anything someone else did to the
+    issue (Codex verify of PR #285). Otherwise it stays open and the next resume tries again."""
+    ops.save(record)   # the finished stage first, so that a stop here is only a missing close
+    known = record['stage'] == 'abandoned' or 'edited' in record.get('alarmed', [])   # the owner has it already
+    if not known:
+        try:
+            known = tell_of_acts(record, ops, ['%s edited it' % who for who in ops.other_editors(record['issue'])] + ops.others_acts(record['issue']))
+        except (RuntimeError, OSError) + MALFORMED as error:
+            print('Issue #%s stays open: %s' % (record['issue'], error), file=sys.stderr)
+    if not known:
+        ops.save(record)
+        return False
+    return ops.close(record)
+
+
 def finish_with_notice(record, ops):
     """Close a finished record once its notice reached the owner; otherwise keep it open for the next resume."""
     notice = record.get('notice') or {}
     if alarm_once(record, ops, notice.get('key', 'notice'), notice.get('title', 'Review gate: PR #%s' % record['pr']),
                   notice.get('body', 'The review gate finished PR #%s at stage %s.' % (record['pr'], record['stage']))):
-        ops.close(record)
+        close_record(record, ops)
     else:
         ops.save(record)
     return record['stage']
@@ -1028,9 +1114,9 @@ def resume_one(record, ops):
     """Continue one stopped record and return the stage it ended on. Nothing in a record someone else edited is believed,
     not even that it is finished: the owner is told, and nothing is verified, reverted or pushed on its word."""
     try:
-        editors, unread = ops.other_editors(record['issue']), None
+        editors, acts, unread = ops.other_editors(record['issue']), ops.others_acts(record['issue']), None
     except (RuntimeError, OSError) + MALFORMED as error:
-        editors, unread = [], error
+        editors, acts, unread = [], [], error
     if editors:
         record['stage'], record['alarmed'] = 'refused', []
         record['notice'] = {'key': 'edited', 'title': 'Review gate: the pending record in issue #%s was edited' % record['issue'],
@@ -1048,6 +1134,7 @@ def resume_one(record, ops):
             return record['stage']
         record['alarmed'] = []
         return give_up(record, ops)
+    tell_of_acts(record, ops, acts)   # told first; an alarm that fails is sent again before the record closes
     if record.get('stage') in FINISHED:
         # Only a close or a notice is left: retried every time, never counted toward giving up.
         return settle(record, ops)
@@ -1102,13 +1189,14 @@ def main(argv=None):
                           if 'SOURCE-MANIFEST.json' in files else (None, None),
                           nightly=nightly_conclusions(), auto_merge=bool(config.get('review_auto_merge')))
         result['files'] = files
-        # The ranks live before the merge, so verification afterwards requires each of them (audit #239 F1). An
-        # unreadable site records None, and verification then requires every rank the site publishes.
-        try:
-            result['expected_ranks'] = available_ranks(live_state())
-        except UNREADABLE + MALFORMED as error:
-            result['expected_ranks'] = None
-            print('Live ranks before the merge are unreadable (%s); verification will require every rank.' % error, file=sys.stderr)
+        # The ranks live before the merge, so verification afterwards requires each of them (audit #239 F1).
+        result['expected_ranks'] = None
+        if result['decision'] == 'merge':
+            try:
+                result['expected_ranks'] = ranks_before_merge()
+            except Unchecked as error:
+                result['decision'] = 'wait'
+                result['holds'].append('The live site could not be read before the merge (%s), so the check after it would not know what to require.' % error)
         if args.out:
             args.out.write_text(json.dumps(result, indent=1) + '\n', encoding='utf-8')
         print(json.dumps(result, indent=1))
@@ -1145,7 +1233,7 @@ def main(argv=None):
             problem = GateOps().foreign_pushes(int(args.pr), args.head)
         except (RuntimeError, OSError, KeyError, TypeError, AttributeError) + MALFORMED as error:
             problem = 'GitHub did not show who pushed to its branch (%r)' % error
-        print(problem or 'Only the repository owner pushed to this branch.')
+        print(GateOps().scrub(problem or '') or 'Only the repository owner pushed to this branch.')
         return 1 if problem else 0
 
     if args.command == 'record':

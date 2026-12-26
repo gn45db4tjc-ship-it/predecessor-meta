@@ -128,7 +128,7 @@ jobs:
       - name: Wait for CI on the PR head
         run: |
           for attempt in $(seq 1 60); do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/check-runs" --jq '[.check_runs[] | select(.name == "verify")] | if length == 0 then "pending" else (.[0].status + ":" + (.[0].conclusion // "")) end')
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/check-runs?check_name=verify&per_page=100" --jq '[.check_runs[] | select(.name == "verify") | .status + ":" + (.conclusion // "")] | if length == 0 then "pending" else (map(select(. != "completed:success")) | first // "completed:success") end')
             case "$state" in
               completed:success) exit 0 ;;
               completed:*) echo "CI did not pass: $state"; exit 1 ;;
