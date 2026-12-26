@@ -22,6 +22,7 @@ Commands (used by .github/workflows/review-gate.yml):
   decide  --base SHA --head SHA --out FILE      the merge, hold, wait or fail decision
   validate-live BUNDLE...                       the packet validates against each live rank bundle
   verify-live --merge SHA --changes FILE        the live site carries the merged packet (polls up to 30 minutes)
+  ready   --pr N --head SHA --base SHA          right before the merge: PR, branch pushes, CI and main are still what was decided on
   record  --pr N --head SHA --changes FILE --out FILE   before the merge: a durable pending record (an issue) and its copy
   settle  --pr N --record FILE                  after the merge: publish, verify, else revert and confirm the revert
   pending                                       how many pending records a resume would pick up
@@ -47,12 +48,14 @@ ROOT = Path(__file__).resolve().parent
 SITE = 'https://gn45db4tjc-ship-it.github.io/predecessor-meta/'
 # Every rank the site publishes (predecessor_meta.BRACKETS). The live check needs all of them: a manifest that lists
 # fewer ranks, or none, is incomplete data, never a pass.
+SHA = r'[0-9a-f]{40}'
 RANKS = ('bronze', 'silver', 'gold', 'platinum', 'diamond', 'master', 'paragon')
 ALLOWED = (r'reviewed_guidance\.json', r'patch-[0-9.]+\.json', r'docs/rechecks/[0-9A-Za-z._-]+\.(json|md)', r'SOURCE-MANIFEST\.json')
+SUPPLEMENT = r'patch-[0-9.]+\.json'
 HOLD_FILES = {'predecessor_meta.py': 'the validator would change', 'STRATEGY-REVIEW-POLICY.md': 'the review policy would change'}
 ORDER = {'S': 0, 'A': 1, 'B': 2, 'C': 3}
 VERDICTS = ('changed', 'checked and retained', 'unresolved')
-PLAN_PARTS = ('core', 'finish', 'crest', 'augment', 'eternal', 'blessings')
+PLAN_PARTS = ('core', 'finish', 'crest', 'augment', 'eternal', 'blessings', 'skill_priority', 'auto_recommend')
 SUPPLEMENT_SECTIONS = ('heroes', 'perks', 'definitions', 'corrections', 'hero_context')
 MAX_GRADE_CHANGES = 10
 VERIFY_MINUTES = 30
@@ -69,6 +72,7 @@ RESUME_AFTER_MINUTES = 160
 RESUME_LIMIT = 3
 LATE_READINGS = 5    # extra readings after the deadline while the last one could not be judged
 MERGE_ANSWERS = 7   # readings 20 seconds apart, two minutes in all
+NOT_MERGED_ANSWERS = 3   # how many of the last ones in a row must say "not merged"
 MERGED_WITHIN_MINUTES = 20   # a merge long after the record was written was not the gate's
 # Only issues the workflow's own GITHUB_TOKEN opened are records: a person with Triage access can open and label an
 # issue, but not as this account, and cannot edit its body (Codex security review of PR #243).
@@ -88,7 +92,8 @@ def zoned(value):
         parsed = dt.datetime.fromisoformat(str(value).replace('Z', '+00:00'))
     except ValueError:
         return False
-    return parsed.tzinfo is not None
+    # Evidence from the future is a typing mistake, not a review (an hour allows for a clock that runs ahead).
+    return parsed.tzinfo is not None and parsed <= dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)
 
 
 def allowed(path):
@@ -110,8 +115,10 @@ def scope(files):
 
 def manifest_scope(base, head):
     """SOURCE-MANIFEST.json may change only in the hashes of review files."""
-    if base is None or head is None:
+    if base is None and head is None:
         return []
+    if base is None or head is None:
+        return ['SOURCE-MANIFEST.json is added or removed; a review may change only review-file hashes.']
     failures = []
     for key in set(base) | set(head):
         if key != 'files' and base.get(key) != head.get(key):
@@ -157,13 +164,22 @@ def supplement_items(supplement):
     return items
 
 
-def ledger_records(ledgers):
-    """Ledger entries by (kind, a, b): ('grade', slug, role), ('plan', slug, role) or ('mechanics', section, key)."""
+def repeated(name, rows):
+    """Failures for rows that share a hero and role: only one of them would be compared, and the other published unseen."""
+    keys = [(r.get('slug'), r.get('role')) for r in rows or []]
+    return ['%s lists %s/%s more than once.' % ((name,) + key) for key in sorted({k for k in keys if keys.count(k) > 1}, key=str)]
+
+
+def ledger_records(ledgers, failures):
+    """Ledger entries by (kind, a, b): ('grade', slug, role), ('plan', slug, role) or ('mechanics', section, key). A second
+    entry for the same thing is added to `failures`: it could contradict the first."""
     records = {}
     for path, ledger in ledgers.items():
         for row in (ledger or {}).get('entries') or []:
             kind = row.get('kind', 'grade')
             key = (kind, row.get('section'), str(row.get('key'))) if kind == 'mechanics' else (kind, row.get('slug'), row.get('role'))
+            if key in records:
+                failures.append('More than one ledger record for %s %s/%s.' % key)
             records[key] = dict(row, ledger=path)
     return records
 
@@ -174,12 +190,12 @@ def incomplete(record):
     if record.get('verdict') not in VERDICTS:
         missing.append('a verdict (%s)' % ', '.join(VERDICTS))
     for field, label in (('reason', 'a reason'), ('limitation', 'its uncertainties (limitation)')):
-        if not str(record.get(field) or '').strip():
+        if not isinstance(record.get(field), str) or not record[field].strip():
             missing.append(label)
     if not zoned(record.get('reviewed_at')):
         missing.append('a zoned review date')
     sources = record.get('sources') or []
-    if not sources or not all(isinstance(s, dict) and str(s.get('url', '')).startswith('https://') and zoned(s.get('fetched_at')) for s in sources):
+    if not sources or not all(isinstance(s, dict) and re.fullmatch(r'https://[\w-]+(\.[\w-]+)+([/?#]\S*)?', str(s.get('url'))) and zoned(s.get('fetched_at')) for s in sources):
         missing.append('dated https sources')
     return ', '.join(missing)
 
@@ -190,7 +206,22 @@ def evaluate(base, head, files, ledgers, supplements=(None, None), manifests=(No
     failures, holds = scope(files)
     failures += manifest_scope(*manifests)
     failures += manifest_line_endings(*manifest_bytes)
-    records = ledger_records(ledgers)
+    if sum(bool(re.fullmatch(SUPPLEMENT, path)) for path in files) > 1:
+        failures.append('Changes more than one patch supplement; the gate compares one.')
+    log_b = (base or {}).get('guidance', {}).get('recheck_log') or []
+    new_log = [r for r in (head or {}).get('guidance', {}).get('recheck_log') or [] if r not in log_b]
+    if not new_log:
+        failures.append('The pass is not logged in guidance.recheck_log.')
+    for row in new_log:
+        if row.get('ledger') not in ledgers:
+            failures.append('The logged pass cites %s, which this PR does not add or change.' % row.get('ledger'))
+        elif ledgers[row['ledger']] is None:
+            failures.append('The logged pass cites %s, which this PR removes.' % row['ledger'])
+    # Only the ledger a logged pass cites is evidence for it.
+    records = ledger_records({path: ledgers[path] for path in {row.get('ledger') for row in new_log} & set(ledgers)}, failures)
+    head_guidance = (head or {}).get('guidance') or {}
+    failures += repeated('The packet\'s grades', (head_guidance.get('meta_review') or {}).get('entries'))
+    failures += repeated('The packet\'s build plans', head_guidance.get('builds')) + repeated('The supplement', (supplements[1] or {}).get('plans'))
 
     def require(key, label):
         record = records.get(key)
@@ -231,16 +262,13 @@ def evaluate(base, head, files, ledgers, supplements=(None, None), manifests=(No
 
     plans_b, plans_h = entries(base, 'plans'), entries(head, 'plans')
     supp_b, supp_h = supplement_items(supplements[0]), supplement_items(supplements[1])
-    for (kind, a, b), row in supp_h.items():
-        if kind == 'plan':
-            plans_h.setdefault((a, b), row)
-    for (kind, a, b), row in supp_b.items():
-        if kind == 'plan':
-            plans_b.setdefault((a, b), row)
-    for key in sorted(set(plans_b) - set(plans_h)):
+    # The packet and the supplement can each hold a plan for the same hero and role, and which one the publisher uses depends
+    # on the patch (patch_support.enrich), so a change in either is a change.
+    extra_b, extra_h = ({key[1:]: row for key, row in items.items() if key[0] == 'plan'} for items in (supp_b, supp_h))
+    for key in sorted((set(plans_b) | set(extra_b)) - (set(plans_h) | set(extra_h))):
         holds.append('DECISION NEEDED: the %s/%s build plan would be removed.' % key)
-    for key, plan in sorted(plans_h.items()):
-        old = plans_b.get(key)
+    for key, plan, old in sorted([(k, p, plans_b.get(k, extra_b.get(k))) for k, p in plans_h.items()]
+                                 + [(k, p, extra_b.get(k, plans_b.get(k))) for k, p in extra_h.items()], key=lambda row: row[0]):
         if old == plan:
             continue
         label = 'the %s/%s plan' % key
@@ -249,24 +277,15 @@ def evaluate(base, head, files, ledgers, supplements=(None, None), manifests=(No
         result = ((plan.get('patch_review') or plan.get('maintenance_review') or {}).get('result'))
         if endorsed and (result == 'unresolved' or (record or {}).get('verdict') == 'unresolved'):
             failures.append('An unresolved review supports a newly endorsed choice in %s.' % label)
-    for key, row in sorted(supp_h.items()):
-        if key[0] == 'mechanics' and supp_b.get(key) != row:
-            require(key, 'the supplement %s "%s"' % (key[1], key[2]))
-
-    log_b = (base or {}).get('guidance', {}).get('recheck_log') or []
-    new_log = [r for r in (head or {}).get('guidance', {}).get('recheck_log') or [] if r not in log_b]
-    if not new_log:
-        failures.append('The pass is not logged in guidance.recheck_log.')
-    for row in new_log:
-        if row.get('ledger') not in ledgers:
-            failures.append('The logged pass cites %s, which this PR does not add or change.' % row.get('ledger'))
+    for key in sorted(k for k in set(supp_b) | set(supp_h) if k[0] == 'mechanics' and supp_b.get(k) != supp_h.get(k)):
+        require(key, 'the supplement %s "%s"' % (key[1], key[2]))   # a removed one too
 
     if failures:
         decision = 'fail'
     elif holds:
         decision = 'hold'
     elif not auto_merge:
-        decision, holds = 'wait', ['Auto-merge is off (free_hosting.json review_auto_merge on main).']
+        decision, holds = 'wait', ['Auto-merge is off (free_hosting.json review_auto_merge on main), or main could not be read.']
     elif list(nightly[:2]) != ['success', 'success']:
         decision, holds = 'wait', ['Auto-merge waits for two consecutive passing nightly live checks on main (last: %s).'
                                    % (', '.join(nightly[:2]) or 'none')]
@@ -319,12 +338,23 @@ def main_holds(commit, git_run=None):
 
 
 def show_json(sha, path):
+    """A JSON file at a commit, or None when the commit has no such file. Every file the gate reads holds an object."""
     raw = show(sha, path)
-    return None if raw is None else json.loads(raw)
+    if raw is None:
+        return None
+    value = json.loads(raw)
+    if not isinstance(value, dict):
+        raise ValueError('%s at %s is not a JSON object' % (path, sha))
+    return value
 
 
 def changed_files(base, head):
-    return [p for p in git('diff', '--name-only', '%s...%s' % (base, head)).splitlines() if p]
+    """Every path the head changes, both sides of a rename included: the old name alone can be a file outside a review."""
+    fields = git('diff', '--raw', '--no-renames', '-z', '%s...%s' % (base, head)).split('\0')
+    for row, path in zip(fields[::2], fields[1::2]):
+        if row.split()[1] not in ('100644', '000000'):
+            raise ValueError('%s would not be an ordinary file (mode %s)' % (path, row.split()[1]))
+    return fields[1::2]
 
 
 def nightly_conclusions(now=None, runs=None):
@@ -332,11 +362,15 @@ def nightly_conclusions(now=None, runs=None):
     too long ago (NIGHTLY_HOURS for the newest, a day more for the one before) or has no readable start time."""
     if runs is None:
         out = subprocess.run(['gh', 'run', 'list', '--workflow', 'live-check.yml', '--branch', 'main', '--status', 'completed',
-                              '--limit', '2', '--json', 'conclusion,createdAt'], capture_output=True, check=True, text=True).stdout
+                              '--limit', '2', '--json', 'databaseId,conclusion,createdAt'], capture_output=True, check=True, text=True).stdout
         runs = json.loads(out)
     now = now or dt.datetime.now(dt.timezone.utc)
-    conclusions = []
+    conclusions, seen = [], set()
     for i, run in enumerate(runs):
+        if type(run.get('databaseId')) is not int or run['databaseId'] in seen:
+            conclusions.append('unknown')   # one run listed twice is not two passes
+            continue
+        seen.add(run['databaseId'])
         started = parse_time(run.get('createdAt'))
         fresh = started is not None and dt.timedelta(0) <= now - started <= dt.timedelta(hours=NIGHTLY_HOURS + 24 * i)
         conclusions.append(run.get('conclusion') if fresh else 'expired')
@@ -363,16 +397,15 @@ def fetch_json(url):
     return json.loads(fetch_bytes(url))
 
 
-def current_main(fallback):
-    """The newest main commit (fetched now), or `fallback` when it cannot be read."""
+def auto_merge_on():
+    """The auto-merge switch on main as it is now. Off unless main was fetched now and says exactly `true`: an older copy
+    can still say so after the owner turned it off (Codex diagnosis of PR #285)."""
     try:
         git('fetch', '-q', 'origin', 'main')
-    except (subprocess.CalledProcessError, OSError):
-        pass
-    try:
-        return git('rev-parse', '--verify', '-q', 'origin/main').strip() or fallback
-    except (subprocess.CalledProcessError, OSError):
-        return fallback
+        return (show_json(git('rev-parse', '--verify', '-q', 'origin/main').strip(), 'free_hosting.json') or {}).get('review_auto_merge') is True
+    except (subprocess.CalledProcessError, OSError) + MALFORMED as error:
+        print('The auto-merge switch could not be read: %r' % error, file=sys.stderr)
+        return False
 
 
 def packet_files(sha):
@@ -407,7 +440,7 @@ def live_rank(site, rank, cohort, fetch):
     if not isinstance(cohort, dict):
         return {'problem': '%s entry is not an object' % rank}
     url, declared = cohort.get('url'), cohort.get('sha256')
-    if url is None and cohort.get('status') != 'available':
+    if cohort.get('status') != 'available':   # the site itself does not open such a rank, whatever else the entry says
         return {'problem': '%s has no published bundle' % rank, 'absent': True}
     if not isinstance(url, str) or not url:
         return {'problem': '%s has no usable bundle address' % rank}
@@ -466,6 +499,7 @@ def ranks_before_merge(state=None, sleep=None):
         try:
             ranks = state()
             problems = [s['problem'] for s in ranks.values() if s.get('problem') and not s.get('absent')]
+            problems += ['%s is not in the live manifest' % rank for rank in RANKS if rank not in ranks]
             if available_ranks(ranks) and not problems:
                 return available_ranks(ranks)
             why = '; '.join(problems) or 'no rank is published'
@@ -567,7 +601,7 @@ def revert_on_main(merge, pr, push_url, git_run=None, attempts=3, sleep=None, be
     git_run = git_run or (lambda *a: subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True))
     sleep = sleep or time.sleep
     last, commit = '', None
-    for attempt in range(attempts):
+    for attempt in range(attempts + 1):   # the last round only looks whether the last push arrived after all
         fetched = git_run('fetch', '-q', 'origin', 'main')
         if fetched.returncode:
             last = 'fetch failed: ' + fetched.stderr.strip()
@@ -577,6 +611,8 @@ def revert_on_main(merge, pr, push_url, git_run=None, attempts=3, sleep=None, be
             raise RevertError('merge %s is not on main any more' % merge)
         if commit and main_holds(commit, git_run):
             return commit   # the push that looked rejected had arrived
+        if attempt == attempts:
+            break
         if check:
             check()
         ready = git_run('checkout', '-q', '-B', 'revert-review-%s' % pr, 'origin/main')
@@ -586,7 +622,10 @@ def revert_on_main(merge, pr, push_url, git_run=None, attempts=3, sleep=None, be
         if reverted.returncode:
             git_run('revert', '--abort')
             raise RevertError('git revert of %s failed on main: %s' % (merge, (reverted.stderr or reverted.stdout).strip()))
-        commit = git_run('rev-parse', 'HEAD').stdout.strip()
+        made = git_run('rev-parse', '--verify', 'HEAD')
+        if made.returncode or not re.fullmatch(SHA, made.stdout.strip()):
+            raise RevertError('git did not name the revert it made of %s' % merge)   # never push what can't be recorded
+        commit = made.stdout.strip()
         if before_push:
             before_push(commit)
         pushed = git_run('-c', 'http.https://github.com/.extraheader=', 'push', '-q', push_url, 'HEAD:main')
@@ -621,19 +660,38 @@ class GateOps:
     def now(self):
         return dt.datetime.now(dt.timezone.utc)
 
-    def foreign_pushes(self, pr, head):
-        """Why the PR's branch is not wholly the repository owner's, or None. The gate merges past main's required checks,
-        so anyone else who may push to the branch could otherwise get unreviewed guidance onto main (Codex security
-        review of PR #285). GitHub's own record of each push decides, never a commit's author."""
-        branch = json.loads(self.gh('api', 'repos/%s/pulls/%s' % (self.repo, pr)).stdout)['head']['ref']
-        pushes = json.loads(self.gh('api', 'repos/%s/activity?ref=%s&per_page=100' % (
-            self.repo, urllib.parse.quote('refs/heads/' + branch, safe=''))).stdout)
+    def not_ready(self, pr, head, main):
+        """Why PR `pr` may not be merged at `head` onto `main` now, or None. Asked right before the merge, which goes past
+        main's required checks: everything that admitted the PR is asked again, and any answer that is not a clear yes stops
+        the merge (Codex security review and diagnosis of PR #285)."""
+        ask = lambda path: json.loads(self.gh('api', 'repos/%s/%s' % (self.repo, path)).stdout)
         owner = self.repo.split('/', 1)[0]
+        pull = lambda: ask('pulls/%d' % pr)
+        # Who pushed to the branch: GitHub's own record of each push decides, never a commit's author. It must be the whole
+        # history of this very branch, newest first and without a gap, back to its creation.
+        ref = 'refs/heads/' + pull()['head']['ref']
+        pushes = ask('activity?ref=%s&per_page=100' % urllib.parse.quote(ref, safe=''))
         others = sorted({(p.get('actor') or {}).get('login') or 'an unknown account' for p in pushes} - {owner})
         if others:
             return '%s changed its branch, not only %s' % (', '.join(others), owner)
-        if len(pushes) >= 100 or head not in [p.get('after') for p in pushes]:
+        chain = [head] + [p.get('before') for p in pushes]
+        if not pushes or len(pushes) >= 100 or any(p.get('ref') != ref for p in pushes) or [p.get('after') for p in pushes] != chain[:-1] or chain[-1] != '0' * 40:
             return 'GitHub does not show who pushed %s' % head
+        checks = ask('commits/%s/check-runs?check_name=verify&per_page=100' % head)
+        runs = [r for r in checks['check_runs'] if r['name'] == 'verify']
+        if checks['total_count'] != len(runs) or not any(r['app']['slug'] == 'github-actions' for r in runs) \
+                or any((r['status'], r['conclusion'], r['head_sha']) != ('completed', 'success', head) for r in runs):
+            return 'CI is not green on %s any more' % head
+        now = pull()
+        if (now['number'], now['base']['ref'], now['head']['sha'], 'refs/heads/' + now['head']['ref']) != (pr, 'main', head, ref):
+            return 'this review PR no longer targets main at the head the gate checked'
+        if (now['state'], now['draft'], now['user']['login'], now['head']['repo']['full_name']) != ('open', False, owner, self.repo) \
+                or 'automated-review' not in [label['name'] for label in now['labels']]:
+            return 'it is not an open automated-review PR of %s any more' % owner
+        compared = ask('compare/%s...%s' % (main, head))
+        if ask('git/ref/heads/main')['object']['sha'] != main or compared['base_commit']['sha'] != main \
+                or type(compared['behind_by']) is not int or compared['behind_by']:
+            return 'main moved on, or this review PR is behind it. Update the branch and the gate decides again'
         return None
 
     def dispatch_publish(self):
@@ -671,40 +729,64 @@ class GateOps:
         except (subprocess.CalledProcessError, OSError, ValueError):
             return None
 
-    def on_main(self, commit):
-        """Whether main holds the gate's own revert commit, as the record saved it before the push."""
-        if not re.fullmatch(r'[0-9a-f]{40}', str(commit)):
+    def on_main(self, commit, merge):
+        """Whether main holds the gate's own revert of `merge`, as the record saved it before the push. Any other commit on
+        main, the merge itself included, is no revert."""
+        if not re.fullmatch(SHA, str(commit)):
             return False
         if not self.fetch_main():
             raise Unchecked('main could not be fetched')
-        return main_holds(commit)
+        if not main_holds(commit):
+            return False
+        try:
+            return 'This reverts commit %s' % merge in git('show', '-s', '--format=%B', commit)
+        except (subprocess.CalledProcessError, OSError) as error:
+            raise Unchecked('git could not read %s: %s' % (commit, error)) from error
 
-    def merged(self, pr):
-        # Right after a merge command GitHub can fail to answer or still say "not merged", and settle closes a record
-        # whose PR was not merged, so that answer counts only once it has stayed the same for MERGE_ANSWERS readings.
+    def merged(self, pr, head):
+        """How GitHub merged PR `pr`: its merge commit, head and time, or None when it did not merge `head`. Right after a
+        merge command GitHub can fail to answer or still say "not merged", and settle closes a record whose PR was not
+        merged. So "not merged" needs the last NOT_MERGED_ANSWERS answers to say so, none to have said "merged", and a main
+        that does not hold the recorded head. "Merged" needs a whole answer that git confirms. Anything else raises."""
+        no, yes, why = 0, False, 'no usable answer'
         for left in reversed(range(MERGE_ANSWERS)):
-            done = self.gh('api', 'repos/%s/pulls/%s' % (self.repo, pr), check=not left)
-            data = json.loads(done.stdout) if not done.returncode else {}
-            data = data if isinstance(data, dict) else {}
-            head, base = (data.get(k) if isinstance(data.get(k), dict) else {} for k in ('head', 'base'))
-            whole = data.get('merge_commit_sha') and head.get('sha') and base.get('ref') and data.get('merged_at')
-            if data.get('merged') is True and whole or not left:
-                break
-            time.sleep(20)
-        if data.get('merged') is not True:
-            # "Not merged" closes the record for good, so git has the last word: main must not hold the PR's head.
-            head = head.get('sha')
-            if data.get('merged') is not False or not head:
-                raise RuntimeError('GitHub gave no usable answer about PR #%s' % pr)
+            done = self.gh('api', 'repos/%s/pulls/%s' % (self.repo, pr), check=False)
+            try:
+                data = json.loads(done.stdout) if not done.returncode else None
+            except MALFORMED:
+                data = None
+            answer = data.get('merged') if isinstance(data, dict) and data.get('number') == pr else None
+            no = no + 1 if answer is False else 0
+            if answer is True:
+                yes = True
+                try:
+                    return self.merge_of(data)
+                except (Unchecked, subprocess.CalledProcessError, OSError, ValueError) as error:
+                    why = 'it is merged, but %s' % error
+            if left:
+                time.sleep(20)
+        if yes or no < NOT_MERGED_ANSWERS or not re.fullmatch(SHA, str(head)):
+            raise RuntimeError('GitHub does not show whether PR #%s merged: %s' % (pr, why))
+        if not self.fetch_main():
+            raise RuntimeError('GitHub says PR #%s is not merged, and main could not be fetched to confirm it' % pr)
+        if main_holds(head):
+            raise RuntimeError('GitHub says PR #%s is not merged, but main holds its head %s' % (pr, head))
+        return None
+
+    def merge_of(self, data):
+        """The merge a whole "merged" answer describes. Its head is None, so that it is refused and the owner told, when it
+        went into another branch or is not a merge commit of that head. Raises when the answer or git can't say."""
+        head, base = (data.get(k) if isinstance(data.get(k), dict) else {} for k in ('head', 'base'))
+        sha, head, branch = data.get('merge_commit_sha'), head.get('sha'), base.get('ref')
+        if not (re.fullmatch(SHA, str(sha)) and re.fullmatch(SHA, str(head)) and isinstance(branch, str) and branch and parse_time(data.get('merged_at'))):
+            raise ValueError('GitHub does not say how')
+        if branch == 'main':
             if not self.fetch_main():
-                raise RuntimeError('GitHub says PR #%s is not merged, and main could not be fetched to confirm it' % pr)
-            if main_holds(head):
-                raise RuntimeError('GitHub says PR #%s is not merged, but main holds its head %s' % (pr, head))
-            return None
-        if not whole:
-            raise RuntimeError('GitHub says PR #%s is merged, but not how' % pr)
-        # Merged into another branch is not the merge this gate recorded: without a head it is refused, and the owner told.
-        return {'sha': data.get('merge_commit_sha'), 'head': head.get('sha') if base.get('ref') == 'main' else None, 'at': data.get('merged_at')}
+                raise OSError('main could not be fetched')
+            if not main_holds(sha):
+                raise Unchecked('main does not hold %s' % sha)
+            parents = git('rev-list', '--parents', '-n', '1', sha).split()[1:]
+        return {'sha': sha, 'head': head if branch == 'main' and len(parents) == 2 and parents[1] == head else None, 'at': data['merged_at']}
 
     def revert(self, merge, pr, before_push):
         writer = os.environ.get('WRITER')
@@ -744,10 +826,17 @@ class GateOps:
             print('Issue #%s could not be updated to stage %s; continuing.' % (record['issue'], record.get('stage')), file=sys.stderr)
             return record
         self.gh('label', 'create', PENDING_LABEL, '--force', '--color', 'fbca04', check=False)
-        made = json.loads(self.gh('api', 'repos/%s/issues' % self.repo, '-f', 'title=%s%s in progress' % (RECORD_TITLE, record['pr']),
+        issue = 'repos/%s/issues' % self.repo
+        made = json.loads(self.gh('api', issue, '-f', 'title=%s%s in progress' % (RECORD_TITLE, record['pr']),
                                   '-f', 'body=' + body, '-f', 'labels[]=' + PENDING_LABEL).stdout)
-        record['issue'], record['created_at'] = made['number'], made.get('created_at') or record.get('created_at')
-        self.gh('api', '-X', 'PATCH', 'repos/%s/issues/%s' % (self.repo, record['issue']), '-f', 'body=' + self.scrub(record_body(record)))
+        record['issue'], record['created_at'] = made['number'], made.get('created_at')
+        stored = json.loads(self.gh('api', '-X', 'PATCH', '%s/%s' % (issue, record['issue']), '-f', 'body=' + self.scrub(record_body(record))).stdout)
+        # What GitHub now holds must be what a resume looks for and settles from, or nothing may merge.
+        found = parse_record(stored.get('body')) or {}
+        if not (type(record['issue']) is int and stored.get('number') == record['issue'] and stored.get('state') == 'open' and parse_time(record['created_at'])
+                and (stored.get('user') or {}).get('login') == RECORD_AUTHOR and PENDING_LABEL in [l.get('name') for l in stored.get('labels') or []]
+                and all(found.get(k) == record[k] for k in ('pr', 'head', 'issue', 'stage', 'expected_ranks'))):
+            raise RuntimeError('GitHub did not store the pending record of PR #%s as it was written' % record['pr'])
         return record
 
     def close(self, record):
@@ -774,6 +863,8 @@ class GateOps:
         issues, page = [], 1
         while True:
             found = json.loads(self.gh('api', query + str(page)).stdout)
+            if not isinstance(found, list):
+                raise RuntimeError('GitHub did not list the issues')
             issues += found
             if len(found) < 100:
                 break
@@ -832,6 +923,8 @@ class GateOps:
         try:
             edits = json.loads(done.stdout)['data']['repository']['issue']['userContentEdits']
             nodes, total = edits['nodes'], edits['totalCount']
+            if not isinstance(nodes, list) or type(total) is not int:
+                raise TypeError('no list of edits')
             # GraphQL names a bot without the "[bot]" that REST adds, so its type is checked as well.
             others = {(e['editor'] or {}).get('login') or 'an unknown account' for e in nodes
                       if ((e['editor'] or {}).get('__typename'), (e['editor'] or {}).get('login')) != ('Bot', 'github-actions')}
@@ -848,8 +941,14 @@ EDITS = ('query($owner: String!, $name: String!, $number: Int!) { repository(own
 def merged_tiers(merge):
     """The gold grades a merge changed (its packet against its first parent's), as evaluate() records them."""
     packets = [show_json(sha, 'reviewed_guidance.json') for sha in (merge + '^1', merge)]
-    if None in packets:
-        raise ValueError('the reviewed packet of %s could not be read' % merge)   # never "no grade changed"
+    for packet in packets:   # a packet without whole grades is unreadable, never "no grade changed"
+        guidance = packet.get('guidance') if packet else None
+        review = guidance.get('meta_review') if isinstance(guidance, dict) else None
+        rows = review.get('entries') if isinstance(review, dict) else None
+        if not (isinstance(rows, list) and rows and all(isinstance(r, dict) and isinstance(r.get('slug'), str) and isinstance(r.get('role'), str)
+                                                        and str(r.get('tier')) in ORDER for r in rows)
+                and len({(r['slug'], r['role']) for r in rows}) == len(rows)):
+            raise ValueError('the reviewed grades of %s could not be read' % merge)
     base, head = (entries(packet, 'grades') for packet in packets)
     return {'%s/%s' % k: e.get('tier') for k, e in head.items() if base.get(k) != e}
 
@@ -908,7 +1007,7 @@ def bound(record, merged):
     """The record matches what GitHub says about its PR: merged at the recorded head, soon after the record was
     written, and (once known) as the recorded merge commit. Anything else is never verified, reverted or pushed."""
     created, at = parse_time(record.get('created_at')), parse_time((merged or {}).get('at'))
-    return bool(merged and merged.get('sha') and merged.get('head') == record.get('head') and created and at
+    return bool(merged and merged.get('sha') and merged.get('head') and merged['head'] == record.get('head') and created and at
                 and dt.timedelta(0) <= at - created <= dt.timedelta(minutes=MERGED_WITHIN_MINUTES)
                 and (record.get('merge') is None or record.get('merge') == merged.get('sha')))
 
@@ -928,7 +1027,7 @@ def settle(record, ops):
     if record['stage'] not in ('merging', 'merged', 'reverting', 'reverted'):
         return record['stage']
     try:
-        merged = ops.merged(pr)
+        merged = ops.merged(pr, record.get('head'))
     except (RuntimeError, OSError) + MALFORMED as error:
         # Main may hold the merge and nothing has checked it, so the owner is told now, not only once a resume gives up.
         alarm_once(record, ops, 'unanswered', 'Review gate: cannot tell whether PR #%s merged' % pr,
@@ -962,7 +1061,7 @@ def settle(record, ops):
     # from there. Without that commit on main, the merge is checked live (again). Any other change to main's packet, a
     # revert by someone else included, ends in PacketChanged and goes to the owner.
     try:
-        record['revert'] = record['revert'] if record.get('revert') and ops.on_main(record['revert']) else None
+        record['revert'] = record['revert'] if record.get('revert') and ops.on_main(record['revert'], record['merge']) else None
     except Unchecked as error:
         return not_judged(record, ops, error)
     record['stage'] = 'reverted' if record['revert'] else 'merged'
@@ -1160,7 +1259,7 @@ def give_up(record, ops):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('command', choices=['scope', 'decide', 'comment', 'validate-live', 'verify-live', 'update-manifest',
-                                            'pushes', 'record', 'settle', 'pending', 'resume'])
+                                            'ready', 'record', 'settle', 'pending', 'resume'])
     parser.add_argument('paths', nargs='*')
     parser.add_argument('--base'); parser.add_argument('--head'); parser.add_argument('--merge'); parser.add_argument('--pr')
     parser.add_argument('--out', type=Path); parser.add_argument('--changes', type=Path)
@@ -1177,17 +1276,16 @@ def main(argv=None):
     if args.command == 'decide':
         files = changed_files(args.base, args.head)
         ledgers = {p: show_json(args.head, p) for p in files if re.fullmatch(r'docs/rechecks/[0-9A-Za-z._-]+\.json', p)}
-        supplement = next((p for p in files if re.fullmatch(r'patch-[0-9.]+\.json', p)), None)
+        supplement = next((p for p in files if re.fullmatch(SUPPLEMENT, p)), None)
         # The auto-merge switch is read from main as it is now, not from the PR event's base, which can be an hour old
-        # by the time CI finishes (audit #239 F7). If main can't be read, the event base is the fallback.
-        config = show_json(current_main(args.base), 'free_hosting.json') or {}
+        # by the time CI finishes (audit #239 F7).
         result = evaluate(show_json(args.base, 'reviewed_guidance.json'), show_json(args.head, 'reviewed_guidance.json'), files, ledgers,
                           supplements=(show_json(args.base, supplement), show_json(args.head, supplement)) if supplement else (None, None),
                           manifests=(show_json(args.base, 'SOURCE-MANIFEST.json'), show_json(args.head, 'SOURCE-MANIFEST.json'))
                           if 'SOURCE-MANIFEST.json' in files else (None, None),
                           manifest_bytes=(show(args.base, 'SOURCE-MANIFEST.json'), show(args.head, 'SOURCE-MANIFEST.json'))
                           if 'SOURCE-MANIFEST.json' in files else (None, None),
-                          nightly=nightly_conclusions(), auto_merge=bool(config.get('review_auto_merge')))
+                          nightly=nightly_conclusions(), auto_merge=auto_merge_on())
         result['files'] = files
         # The ranks live before the merge, so verification afterwards requires each of them (audit #239 F1).
         result['expected_ranks'] = None
@@ -1228,12 +1326,12 @@ def main(argv=None):
             print('Not judged: %s' % error)
         return 1 if problems else 0
 
-    if args.command == 'pushes':
+    if args.command == 'ready':
         try:
-            problem = GateOps().foreign_pushes(int(args.pr), args.head)
+            problem = GateOps().not_ready(int(args.pr), args.head, args.base)
         except (RuntimeError, OSError, KeyError, TypeError, AttributeError) + MALFORMED as error:
-            problem = 'GitHub did not show who pushed to its branch (%r)' % error
-        print(GateOps().scrub(problem or '') or 'Only the repository owner pushed to this branch.')
+            problem = 'GitHub did not clearly show that it may merge (%r)' % error
+        print(GateOps().scrub(problem or '') or 'Ready to merge.')
         return 1 if problem else 0
 
     if args.command == 'record':

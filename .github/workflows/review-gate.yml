@@ -128,7 +128,7 @@ jobs:
       - name: Wait for CI on the PR head
         run: |
           for attempt in $(seq 1 60); do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/check-runs?check_name=verify&per_page=100" --jq '[.check_runs[] | select(.name == "verify") | .status + ":" + (.conclusion // "")] | if length == 0 then "pending" else (map(select(. != "completed:success")) | first // "completed:success") end')
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/check-runs?check_name=verify&per_page=100" --jq '[.check_runs[] | select(.name == "verify")] | if any(.app.slug == "github-actions") then (map(.status + ":" + (.conclusion // "")) | map(select(. != "completed:success")) | first // "completed:success") else "pending" end')
             case "$state" in
               completed:success) exit 0 ;;
               completed:*) echo "CI did not pass: $state"; exit 1 ;;
@@ -174,26 +174,17 @@ jobs:
           # head, and the whole decision (scope, holds, ledgers, grade moves), run again against main as it is now,
           # is still merge.
           git fetch -q origin main
-          GITHUB_OUTPUT= python -B review_gate.py decide --base "$(git rev-parse origin/main)" --head "$HEAD" --out gate-now.json >/dev/null
+          main=$(git rev-parse --verify origin/main)
+          GITHUB_OUTPUT= python -B review_gate.py decide --base "$main" --head "$HEAD" --out gate-now.json >/dev/null
           now=$(python -B -c 'import json; print(json.load(open("gate-now.json"))["decision"])')
           if [ "$now" != merge ]; then
             gh pr comment "$PR" --body "Not merged: decided again against main as it is now, the gate says $now, not merge."
             exit 1
           fi
-          # Every push to the PR's branch came from the repository owner's account, which the scheduled reviewer uses.
-          if ! pushes=$(python -B review_gate.py pushes --pr "$PR" --head "$HEAD"); then
-            gh pr comment "$PR" --body "Not merged: $pushes. The owner can still review and merge it."
-            exit 1
-          fi
-          # Last, because the steps above take time in which the PR can be retargeted or main can move on.
-          target=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.base.ref + " " + .head.sha')
-          if [ "$target" != "main $HEAD" ]; then
-            gh pr comment "$PR" --body "Not merged: this review PR no longer targets main at the head the gate checked ($target)."
-            exit 1
-          fi
-          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$HEAD" --jq .behind_by)
-          if [ "$behind" != 0 ]; then
-            gh pr comment "$PR" --body "Not merged: this review PR is $behind commit(s) behind main. Update the branch and the gate decides again."
+          # Last, because the steps above take time: the PR is still open, labelled and the owner's, targets main at this
+          # head, only the owner pushed to its branch, CI is green, and main is still the commit just decided against.
+          if ! ready=$(python -B review_gate.py ready --pr "$PR" --head "$HEAD" --base "$main"); then
+            gh pr comment "$PR" --body "Not merged: $ready. The owner can still review and merge it."
             exit 1
           fi
           # The durable pending record comes first: from here on a stopped run is finished by the resume job.

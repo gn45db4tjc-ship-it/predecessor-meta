@@ -18,6 +18,7 @@ import review_gate as gate
 
 UTC = dt.timezone.utc
 T0 = dt.datetime(2026, 11, 27, 12, tzinfo=UTC)
+HEAD, MERGE, BASE = 'e' * 40, 'a' * 40, 'b' * 40
 
 
 def at(minutes):
@@ -56,14 +57,14 @@ class FakeOps:
             raise result
         return result
 
-    def merged(self, pr):
+    def merged(self, pr, head):
         self.calls.append('merged?')
         return self.merged_info
 
     def tiers(self, merge):
         return dict(self.git_tiers)
 
-    def on_main(self, commit):
+    def on_main(self, commit, merge):
         if isinstance(self.main, Exception):
             raise self.main
         return str(commit) in self.main
@@ -123,6 +124,16 @@ def record(stage='merging', **extra):
 
 
 MERGED = {'sha': 'merge111', 'head': 'head999', 'at': at(1)}
+
+
+def stores(**change):
+    """GitHub as gh sees it: it stores the issue the gate creates and answers with it. `change` alters what it stored."""
+    issue = {'number': 50, 'state': 'open', 'created_at': at(0), 'user': {'login': gate.RECORD_AUTHOR}, 'labels': [{'name': gate.PENDING_LABEL}]}
+
+    def answer(command, **kwargs):
+        issue.update({'body': a[len('body='):] for a in command if a.startswith('body=')}, **change)
+        return subprocess.CompletedProcess([], 0, json.dumps(issue), '')
+    return answer
 
 
 class Settle(unittest.TestCase):
@@ -379,11 +390,17 @@ class EditedRecordBody(unittest.TestCase):
         self.assertFalse([c for c in ops.calls if c[0] in ('verify', 'revert')])
 
     def test_merged_tiers_reads_the_grades_from_git(self):
-        packets = {'m^1': {'grades': [{'hero': 'legion', 'role': 'carry', 'tier': 'A'}]},
-                   'm': {'grades': [{'hero': 'legion', 'role': 'carry', 'tier': 'S'}, {'hero': 'kira', 'role': 'mid', 'tier': 'B'}]}}
-        with unittest.mock.patch.object(gate, 'show_json', side_effect=lambda sha, path: packets[sha]), \
-                unittest.mock.patch.object(gate, 'entries', side_effect=lambda packet, key: {(g['hero'], g['role']): g for g in packet[key]}):
+        packet = lambda *rows: {'guidance': {'meta_review': {'entries': [dict(zip(('slug', 'role', 'tier'), row)) for row in rows]}}}
+        packets = {'m^1': packet(('legion', 'carry', 'A')), 'm': packet(('legion', 'carry', 'S'), ('kira', 'mid', 'B'))}
+        with unittest.mock.patch.object(gate, 'show_json', side_effect=lambda sha, path: packets[sha]):
             self.assertEqual(gate.merged_tiers('m'), {'legion/carry': 'S', 'kira/mid': 'B'})
+            # Grades that can't be read on either side are never "no grade changed" (Codex diagnosis of PR #285, D17).
+            whole = dict(packets)
+            for side in ('m^1', 'm'):
+                for bad in (None, {}, {'guidance': {}}, {'guidance': {'meta_review': []}}, packet(), packet(('legion', 'carry', None)), packet(('legion', 'carry')),
+                            packet(('legion', 'carry', 'S'), ('legion', 'carry', 'A')), {'guidance': {'meta_review': {'entries': {'a': 1}}}}):
+                    packets.clear(); packets.update(whole); packets[side] = bad
+                    self.assertRaises(ValueError, gate.merged_tiers, 'm')
 
     def test_ranks_are_kept_to_known_names(self):
         self.assertEqual(gate.trusted_ranks(['gold', 'x', 'silver']), ['gold', 'silver'])
@@ -475,6 +492,24 @@ class RevertOnNewestMain(unittest.TestCase):
                 gate.revert_on_main(self.merge, 7, str(self.remote), git_run=run, sleep=lambda s: None)
         self.assertEqual(self.git(self.remote, 'rev-parse', 'main'), self.merge)
 
+    def test_a_last_push_that_arrived_but_looked_rejected_is_found(self):
+        """Codex diagnosis of PR #285, D18."""
+        real = self.runner()
+
+        def run(*args):
+            done = real(*args)
+            return subprocess.CompletedProcess(args, 1, '', 'connection lost') if 'push' in args else done
+        revert = gate.revert_on_main(self.merge, 7, str(self.remote), git_run=run, attempts=1, sleep=lambda s: None)
+        self.assertEqual(self.git(self.remote, 'rev-parse', 'main'), revert)
+
+    def test_a_revert_git_cannot_name_is_never_pushed(self):
+        real, recorded = self.runner(), []
+        for code, text in ((128, ''), (0, ''), (0, 'HEAD')):
+            run = lambda *args: subprocess.CompletedProcess(args, code, text, '') if args[0] == 'rev-parse' else real(*args)
+            with self.assertRaises(gate.RevertError):
+                gate.revert_on_main(self.merge, 7, str(self.remote), git_run=run, sleep=lambda s: None, before_push=recorded.append)
+        self.assertEqual((recorded, self.git(self.remote, 'rev-parse', 'main')), ([], self.merge))
+
     def test_a_push_that_keeps_failing_raises(self):
         with self.assertRaises(gate.RevertError):
             gate.revert_on_main(self.merge, 7, str(self.tmp / 'missing.git'), git_run=self.runner(), sleep=lambda s: None)
@@ -523,29 +558,29 @@ class VerifyLiveRetries(unittest.TestCase):
 class SwitchFromCurrentMain(unittest.TestCase):
     """Audit #239 F7: the auto-merge switch is read from main as it is now, not from the PR event's base."""
 
-    def test_the_newest_main_is_used_after_a_fetch(self):
+    def read(self, config, fetch=None):
         calls = []
 
         def git(*args, binary=False):
             calls.append(args[0])
-            return 'c' * 40 + '\n' if args[0] == 'rev-parse' else ''
+            if args[0] == 'fetch' and fetch:
+                raise fetch
+            return b'%s' % config if binary else 'c' * 40 + '\n'
         with unittest.mock.patch.object(gate, 'git', side_effect=git):
-            self.assertEqual(gate.current_main('a' * 40), 'c' * 40)
-        self.assertEqual(calls, ['fetch', 'rev-parse'])
+            return gate.auto_merge_on(), calls
 
-    def test_an_unreadable_main_falls_back_to_the_event_base(self):
-        with unittest.mock.patch.object(gate, 'git', side_effect=subprocess.CalledProcessError(128, ['git'])):
-            self.assertEqual(gate.current_main('a' * 40), 'a' * 40)
-
-    def test_decide_reads_the_switch_from_current_main(self):
-        text = Path(gate.__file__).read_text(encoding='utf-8')
-        self.assertIn("show_json(current_main(args.base), 'free_hosting.json')", text)
-        self.assertNotIn("show_json(args.base, 'free_hosting.json')", text)
+    def test_only_a_literal_true_on_a_main_fetched_now_turns_it_on(self):
+        self.assertEqual(self.read(b'{"review_auto_merge": true}'), (True, ['fetch', 'rev-parse', 'show']))
+        for config in (b'{"review_auto_merge": false}', b'{"review_auto_merge": "false"}', b'{"review_auto_merge": 1}', b'{}', b'null', b'[]', b'<html>'):
+            self.assertFalse(self.read(config)[0], config)
+        # An older copy of main can still say "on" after the owner turned it off (Codex diagnosis of PR #285, D01).
+        for error in (subprocess.CalledProcessError(128, ['git']), OSError('git')):
+            self.assertFalse(self.read(b'{"review_auto_merge": true}', fetch=error)[0])
 
 
 class NightlyAge(unittest.TestCase):
     def runs(self, *hours):
-        return [{'conclusion': 'success', 'createdAt': (T0 - dt.timedelta(hours=h)).isoformat().replace('+00:00', 'Z')} for h in hours]
+        return [{'databaseId': n, 'conclusion': 'success', 'createdAt': (T0 - dt.timedelta(hours=h)).isoformat().replace('+00:00', 'Z')} for n, h in enumerate(hours)]
 
     def test_two_recent_successes_pass(self):
         self.assertEqual(gate.nightly_conclusions(T0, self.runs(17, 41)), ['success', 'success'])
@@ -558,8 +593,13 @@ class NightlyAge(unittest.TestCase):
         self.assertEqual(gate.nightly_conclusions(T0, self.runs(20, 80)), ['success', 'expired'])
 
     def test_a_run_with_no_or_a_future_start_time_is_expired(self):
-        self.assertEqual(gate.nightly_conclusions(T0, [{'conclusion': 'success'}, {'conclusion': 'success', 'createdAt': at(60)}]),
+        self.assertEqual(gate.nightly_conclusions(T0, [{'databaseId': 1, 'conclusion': 'success'}, {'databaseId': 2, 'conclusion': 'success', 'createdAt': at(60)}]),
                          ['expired', 'expired'])
+
+    def test_one_run_listed_twice_is_not_two_passes(self):
+        one = self.runs(17)
+        self.assertEqual(gate.nightly_conclusions(T0, one + one), ['success', 'unknown'])
+        self.assertEqual(gate.nightly_conclusions(T0, [dict(one[0], databaseId=None)]), ['unknown'])
 
     def test_expired_runs_make_auto_merge_wait(self):
         self.assertNotEqual(list(gate.nightly_conclusions(T0, self.runs(80, 104))[:2]), ['success', 'success'])
@@ -589,7 +629,7 @@ class UnreadableAnswers(unittest.TestCase):
         deep = b'[' * 200000
         with self.assertRaises(gate.LiveManifestError):
             gate.live_state('https://s/', fetch=lambda url: deep)
-        cohort = {'url': 'b.json', 'sha256': gate.hashlib.sha256(deep).hexdigest()}
+        cohort = {'url': 'b.json', 'status': 'available', 'sha256': gate.hashlib.sha256(deep).hexdigest()}
         self.assertIn('not JSON', gate.live_rank('https://s/', 'gold', cohort, lambda url: deep)['problem'])
 
     def test_a_status_update_github_refuses_does_not_stop_the_revert(self):
@@ -599,24 +639,6 @@ class UnreadableAnswers(unittest.TestCase):
             self.assertEqual(ops.save(record(issue=50))['issue'], 50)
             with self.assertRaises(RuntimeError):   # but nothing may merge without a record
                 ops.save(record())
-
-    def test_a_late_merged_answer_is_waited_for(self):
-        ops = gate.GateOps()
-        answer = lambda **d: subprocess.CompletedProcess([], 0, json.dumps(d), '')
-        yes = dict(merged=True, merge_commit_sha='m', head={'sha': 'h'}, base={'ref': 'main'}, merged_at=at(1))
-        no = answer(merged=False, head={'sha': 'h'})
-        with unittest.mock.patch.object(gate.time, 'sleep'):
-            for first in (answer(merged=False), answer(**dict(yes, merge_commit_sha=None)), subprocess.CompletedProcess([], 1, '', '502')):
-                with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=[first, first, answer(**yes)]):
-                    self.assertEqual(ops.merged(7)['sha'], 'm')
-            for unusable in (answer(**dict(yes, merge_commit_sha=None)), answer(**dict(yes, merged_at=None)), answer(**dict(yes, merged='yes')), answer(merged=False), answer(message='x'), subprocess.CompletedProcess([], 0, '[]', '')):
-                with unittest.mock.patch.object(gate.subprocess, 'run', return_value=unusable), self.assertRaises(RuntimeError):
-                    ops.merged(7)   # no head to look for on main, or no answer at all, is never "not merged"
-            asked = []
-            run = lambda command, **kwargs: (subprocess.CompletedProcess([], 0, 'main000\n', '') if command[0] == 'git'
-                                             else asked.append(1) or no)
-            with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=run):
-                self.assertIsNone(ops.merged(7)); self.assertEqual(len(asked), gate.MERGE_ANSWERS)
 
     def test_a_merge_that_is_not_the_recorded_one_is_never_closed_silently(self):
         for merged in (dict(MERGED, head='other'), dict(MERGED, at=at(300)), dict(MERGED, sha=None)):
@@ -630,8 +652,7 @@ class UnreadableAnswers(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             changes, out = Path(temp, 'changes.json'), Path(temp, 'pending.json')
             changes.write_text(json.dumps({'expected_ranks': ['gold'], 'expected_tiers': {}}))
-            made = subprocess.CompletedProcess([], 0, json.dumps({'number': 50, 'created_at': at(0)}), '')
-            with unittest.mock.patch.object(gate.subprocess, 'run', return_value=made):
+            with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=stores()):
                 self.assertEqual(gate.main(['record', '--pr', '7', '--head', 'head999', '--changes', str(changes), '--out', str(out)]), 0)
             ops = FakeOps(merged=MERGED, verify_results=[[]])
             ops.open_records = lambda: self.fail('looked for the record again')
@@ -639,27 +660,101 @@ class UnreadableAnswers(unittest.TestCase):
                 self.assertEqual(gate.main(['settle', '--pr', '7', '--record', str(out)]), 0)
             self.assertEqual(ops.closed, [50])
 
-    def test_a_brief_github_error_does_not_hide_the_merge(self):
-        ops = gate.GateOps()
-        good = subprocess.CompletedProcess([], 0, json.dumps({'merged': True, 'merge_commit_sha': 'm', 'head': {'sha': 'h'}, 'base': {'ref': 'main'}, 'merged_at': at(1)}), '')
-        bad = subprocess.CompletedProcess([], 1, '', 'HTTP 502')
-        with unittest.mock.patch.object(gate.time, 'sleep'):
-            with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=[bad, bad, good]):
-                self.assertEqual(ops.merged(7), {'sha': 'm', 'head': 'h', 'at': at(1)})
-            with unittest.mock.patch.object(gate.subprocess, 'run', return_value=bad), self.assertRaises(RuntimeError):
-                ops.merged(7)
-            for merged, head in ((False, None), (False, 'x'), (True, None)):   # a head that is no object is no crash
-                odd = subprocess.CompletedProcess([], 0, json.dumps({'merged': merged, 'merge_commit_sha': 'm', 'head': head, 'base': head}), '')
-                with unittest.mock.patch.object(gate.subprocess, 'run', return_value=odd):
-                    self.assertRaises(RuntimeError, ops.merged, 7)
+    def test_a_merge_into_another_branch_or_of_another_head_is_refused(self):
+        for answer, main in ((WhatGitHubMerged.answer(base={'ref': 'other'}), {}), (WhatGitHubMerged.answer(), {'parents': [BASE, 'c' * 40]}),
+                             (WhatGitHubMerged.answer(), {'parents': [BASE]})):   # a squash, or another merge
+            with github(answer, **main):
+                ops = FakeOps(merged=gate.GateOps().merged(7, HEAD))
+            self.assertEqual(gate.settle(record(head=HEAD), ops), 'refused')
+            self.assertEqual(ops.alarms(), ['Review gate: refused a pending record for PR #7'])
 
-    def test_a_merge_into_another_branch_is_refused(self):
-        answer = {'merged': True, 'merge_commit_sha': 'merge111', 'head': {'sha': 'head999'}, 'base': {'ref': 'other'}, 'merged_at': MERGED['at']}
-        done = subprocess.CompletedProcess([], 0, json.dumps(answer), '')
-        with unittest.mock.patch.object(gate.subprocess, 'run', return_value=done):
-            ops = FakeOps(merged=gate.GateOps().merged(7))
-        self.assertEqual(gate.settle(record(), ops), 'refused')
-        self.assertEqual(ops.alarms(), ['Review gate: refused a pending record for PR #7'])
+    def test_a_record_is_kept_only_when_github_shows_it_stored(self):
+        """Codex diagnosis of PR #285, D20: without a record a resume can find, nothing may merge."""
+        ops = gate.GateOps()
+        with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=stores()):
+            self.assertEqual(ops.save(record())['issue'], 50)
+        for change in ({'number': True}, {'number': None}, {'state': 'closed'}, {'created_at': None}, {'labels': []}, {'user': {'login': 'someone'}},
+                       {'user': None}, {'body': 'other text'}, {'body': gate.record_body(record(issue=50, head='x'))}, {'body': None}):
+            with unittest.mock.patch.object(gate.subprocess, 'run', side_effect=stores(**change)), self.assertRaises(RuntimeError, msg=change):
+                ops.save(record())
+
+
+class github:
+    """GitHub and git as GateOps.merged() sees them. `answers` are its readings of the PR; the last one repeats."""
+
+    def __init__(self, *answers, holds=(MERGE, HEAD), parents=(BASE, HEAD), fetched=True, listed=0):
+        self.answers, self.asked, self.waits = list(answers), 0, []
+
+        def run(command, **kwargs):
+            if command[0] == 'gh':
+                self.asked += 1
+                answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+                return answer if isinstance(answer, subprocess.CompletedProcess) else subprocess.CompletedProcess([], 0, json.dumps(answer), '')
+            if 'fetch' in command:
+                return subprocess.CompletedProcess([], 0 if fetched else 1, '', '')
+            if '--parents' in command:
+                return subprocess.CompletedProcess([], 0, ' '.join([MERGE, *parents]).encode(), b'')
+            return subprocess.CompletedProcess([], listed, '\n'.join([BASE, *holds]) if not listed else '', '')
+        self.patches = [unittest.mock.patch.object(gate.subprocess, 'run', side_effect=run),
+                        unittest.mock.patch.object(gate.time, 'sleep', side_effect=self.waits.append)]
+
+    def __enter__(self):
+        for patch in self.patches:
+            patch.start()
+        return self
+
+    def __exit__(self, *error):
+        for patch in self.patches:
+            patch.stop()
+
+
+class WhatGitHubMerged(unittest.TestCase):
+    """GateOps.merged(): only a whole answer that git confirms says "merged", and only a steady one that git does not
+    contradict says "not merged" (Codex diagnosis of PR #285, D09 to D11). Anything else raises, which keeps the record."""
+
+    @staticmethod
+    def answer(**change):
+        return dict({'number': 7, 'merged': True, 'merge_commit_sha': MERGE, 'head': {'sha': HEAD}, 'base': {'ref': 'main'}, 'merged_at': at(1)}, **change)
+
+    NO = {'number': 7, 'merged': False, 'head': {'sha': HEAD}}
+    DOWN = subprocess.CompletedProcess([], 1, '', 'HTTP 502')
+
+    def ask(self, *answers, **main):
+        with github(*answers, **main) as seen:
+            return gate.GateOps().merged(7, HEAD), seen.asked
+
+    def test_a_late_answer_is_waited_for(self):
+        yes = {'sha': MERGE, 'head': HEAD, 'at': at(1)}
+        for first in (self.NO, self.DOWN, self.answer(merge_commit_sha=None), subprocess.CompletedProcess([], 0, '<html>', '')):
+            self.assertEqual(self.ask(first, first, self.answer()), (yes, 3))
+        self.assertEqual(self.ask(self.answer()), (yes, 1))
+
+    def test_an_incomplete_or_wrong_answer_never_says_merged(self):
+        for change in ({'merge_commit_sha': None}, {'merge_commit_sha': [MERGE]}, {'merge_commit_sha': 'abc'}, {'merged_at': None}, {'merged_at': 'soon'},
+                       {'head': None}, {'head': {'sha': None}}, {'head': 'x'}, {'base': None}, {'base': {'ref': ''}}, {'merged': 'yes'}, {'merged': 1},
+                       {'merged': None}, {'number': 8}):
+            self.assertRaises(RuntimeError, self.ask, self.answer(**change))
+        for unusable in ([], None, 'x', {'message': 'x'}, self.DOWN, subprocess.CompletedProcess([], 0, '[' * 200000, '')):
+            self.assertRaises(RuntimeError, self.ask, unusable)
+
+    def test_a_merge_main_does_not_show_is_no_merge_yet(self):
+        for main in ({'holds': ()}, {'fetched': False}, {'listed': 128}):
+            self.assertRaises(RuntimeError, self.ask, self.answer(), **main)
+
+    def test_not_merged_needs_a_steady_answer_and_a_main_without_the_recorded_head(self):
+        free = {'holds': ()}
+        self.assertEqual(self.ask(self.NO, **free), (None, gate.MERGE_ANSWERS))
+        self.assertEqual(self.ask(self.DOWN, self.NO, **free)[0], None)
+        for answers in ([self.DOWN] * 6 + [self.NO],                                  # one "no" after six failures
+                        [self.answer(merge_commit_sha=None)] + [self.NO],             # it said "merged" once
+                        [self.NO] * 6 + [self.DOWN], [dict(self.NO, number=8)], [dict(self.NO, merged=None)], [dict(self.NO, merged=0)]):
+            self.assertRaises(RuntimeError, self.ask, *answers, **free)
+        # The head it names now can be a later one: the recorded head is the one that must not be on main.
+        self.assertRaises(RuntimeError, self.ask, dict(self.NO, head={'sha': 'c' * 40}))
+        for main in ({'holds': (HEAD,)}, {'fetched': False}, {'listed': 128, 'holds': ()}):
+            self.assertRaises(RuntimeError, self.ask, self.NO, **main)
+        with github(self.NO, holds=()):
+            self.assertRaises(RuntimeError, gate.GateOps().merged, 7, None)
 
 
 class NotThisMergesFault(unittest.TestCase):
@@ -739,35 +834,18 @@ class NotThisMergesFault(unittest.TestCase):
     def test_an_unanswered_merge_alarms_and_stays_pending(self):
         for error in (RuntimeError('HTTP 502'), json.JSONDecodeError('x', '', 0), OSError('gh')):
             ops = FakeOps()
-            ops.merged = lambda pr: (_ for _ in ()).throw(error)
+            ops.merged = lambda pr, head: (_ for _ in ()).throw(error)
             with self.assertRaises(type(error)):
                 gate.settle(record(issue=50), ops)
             self.assertEqual(ops.alarms(), ['Review gate: cannot tell whether PR #7 merged'])
             self.assertEqual((ops.closed, ops.records[50]['stage'], ops.records[50]['alarmed']), ([], 'merging', ['unanswered']))
 
-    def test_not_merged_is_believed_only_when_git_says_main_does_not_hold_the_head(self):
-        ops, answer = gate.GateOps(), subprocess.CompletedProcess([], 0, json.dumps({'merged': False, 'head': {'sha': 'h'}}), '')
-        for code, listed, believed in ((0, 'a\nh\n', False), (0, 'a\nb\n', True), (128, '', False), (1, 'a\n', False), (0, '', False)):
-            def run(command, **kwargs):
-                return subprocess.CompletedProcess([], code, listed, '') if 'rev-list' in command else answer
-            with unittest.mock.patch.object(gate.time, 'sleep'), unittest.mock.patch.object(gate.subprocess, 'run', side_effect=run):
-                with unittest.mock.patch.object(ops, 'fetch_main', return_value=False), self.assertRaises(RuntimeError):
-                    ops.merged(7)
-                with unittest.mock.patch.object(ops, 'fetch_main', return_value=True):
-                    if believed:
-                        self.assertIsNone(ops.merged(7))
-                    else:
-                        self.assertRaises(RuntimeError, ops.merged, 7)
-
     def test_a_git_error_after_not_merged_keeps_the_record_and_alarms(self):
         """Codex verify of PR #285, finding 2, through the real merged() and settle()."""
-        real, ops = gate.GateOps(), FakeOps()
-        answer = subprocess.CompletedProcess([], 0, json.dumps({'merged': False, 'head': {'sha': 'h'}}), '')
-        run = lambda command, **kwargs: subprocess.CompletedProcess([], 128, '', 'fatal') if command[0] == 'git' and 'fetch' not in command else answer
-        ops.merged = real.merged
-        with unittest.mock.patch.object(gate.time, 'sleep'), unittest.mock.patch.object(gate.subprocess, 'run', side_effect=run), \
-                self.assertRaises(gate.Unchecked):
-            gate.settle(record(issue=50), ops)
+        ops = FakeOps()
+        ops.merged = gate.GateOps().merged
+        with github(WhatGitHubMerged.NO, holds=(), listed=128), self.assertRaises(gate.Unchecked):
+            gate.settle(record(issue=50, head=HEAD), ops)
         self.assertEqual((ops.closed, ops.alarms()), ([], ['Review gate: cannot tell whether PR #7 merged']))
 
     def test_no_label_cancels_a_running_gate(self):
@@ -808,28 +886,61 @@ class WrongShapedRecords(unittest.TestCase):
         ops = FakeOps(merged=MERGED, verify_results=[[]], now=T0 + dt.timedelta(minutes=300))
         ops.records = {50: record(issue=50, pr=8), 51: record(issue=51)}
         merged = ops.merged
-        ops.merged = lambda pr: merged(pr) if pr == 7 else (_ for _ in ()).throw(RuntimeError('HTTP 502'))
+        ops.merged = lambda pr, head: merged(pr, head) if pr == 7 else (_ for _ in ()).throw(RuntimeError('HTTP 502'))
         self.assertEqual(gate.resume(ops), {'8': 'error', '7': 'verified'})
 
 
-class OnlyTheOwnersPushes(unittest.TestCase):
-    """Codex security review of PR #285: a collaborator who can push to a review PR's branch must not reach main."""
+class ReadyToMerge(unittest.TestCase):
+    """The last look before the merge, which goes past main's required checks (Codex security review and diagnosis of
+    PR #285, D05, D07 and D08): one answer that is not a clear yes stops it."""
 
-    def run_command(self, pushes, head='head999'):
-        answers = [json.dumps({'head': {'ref': 'review/recheck-1'}}), pushes if isinstance(pushes, str) else json.dumps(pushes)]
+    def answers(self):
+        ref, push = 'refs/heads/review/recheck-1', lambda before, after, kind='push': {
+            'actor': {'login': 'owner'}, 'ref': ref, 'before': before, 'after': after, 'activity_type': kind}
+        return {'pulls/7': {'number': 7, 'state': 'open', 'draft': False, 'user': {'login': 'owner'}, 'labels': [{'name': 'automated-review'}],
+                            'base': {'ref': 'main'}, 'head': {'ref': 'review/recheck-1', 'sha': HEAD, 'repo': {'full_name': 'owner/repo'}}},
+                'activity?ref=refs%2Fheads%2Freview%2Frecheck-1&per_page=100': [push('c' * 40, HEAD), push('0' * 40, 'c' * 40, 'branch_creation')],
+                'commits/%s/check-runs?check_name=verify&per_page=100' % HEAD: {'total_count': 1, 'check_runs': [
+                    {'name': 'verify', 'app': {'slug': 'github-actions'}, 'status': 'completed', 'conclusion': 'success', 'head_sha': HEAD}]},
+                'compare/%s...%s' % (BASE, HEAD): {'behind_by': 0, 'base_commit': {'sha': BASE}},
+                'git/ref/heads/main': {'object': {'sha': BASE}}}
+
+    def run_command(self, answers):
         ops = gate.GateOps(); ops.repo = 'owner/repo'
-        with unittest.mock.patch.object(ops, 'gh', side_effect=[subprocess.CompletedProcess([], 0, a, '') for a in answers]) as asked, \
-                unittest.mock.patch.object(gate, 'GateOps', return_value=ops):
-            code = gate.main(['pushes', '--pr', '7', '--head', head])
-        self.assertIn('activity?ref=refs%2Fheads%2Freview%2Frecheck-1&', asked.call_args.args[1])
-        return code
+        gh = lambda api, path: subprocess.CompletedProcess([], 0, json.dumps(answers[path[len('repos/owner/repo/'):]]), '')
+        with unittest.mock.patch.object(ops, 'gh', side_effect=gh), unittest.mock.patch.object(gate, 'GateOps', return_value=ops):
+            return gate.main(['ready', '--pr', '7', '--head', HEAD, '--base', BASE])
 
-    def test_every_push_to_the_branch_must_be_the_owners(self):
-        push = lambda login, after: {'actor': {'login': login} if login else None, 'after': after, 'activity_type': 'push'}
-        self.assertEqual(self.run_command([push('owner', 'head999'), push('owner', 'older')]), 0)
-        for refused in ([push('someone', 'head999'), push('owner', 'older')], [push('owner', 'head999'), push('someone', 'older')],
-                        [push(None, 'head999')], [push('owner', 'older')], [], [push('owner', 'head999')] * 100, '{"message": "x"}', 'null', ''):
-            self.assertEqual(self.run_command(refused), 1, refused)
+    def test_a_pr_that_is_still_what_the_gate_checked_may_merge(self):
+        self.assertEqual(self.run_command(self.answers()), 0)
+
+    def test_every_answer_that_is_not_a_clear_yes_stops_the_merge(self):
+        pull, activity, checks, compare, main = self.answers()
+        other = {'actor': {'login': 'someone'}}
+        changes = [(pull, change) for change in (
+            {'number': 8}, {'state': 'closed'}, {'draft': True}, {'draft': None}, {'user': {'login': 'someone'}}, {'user': None}, {'labels': []}, {'labels': None},
+            {'base': {'ref': 'release/9'}}, {'head': {'ref': 'review/recheck-1', 'sha': 'c' * 40, 'repo': {'full_name': 'owner/repo'}}},
+            {'head': {'ref': 'review/recheck-1', 'sha': HEAD, 'repo': {'full_name': 'someone/repo'}}}, {'head': {'ref': 'review/recheck-1', 'sha': HEAD, 'repo': None}})]
+        changes += [(compare, change) for change in ({'behind_by': 2}, {'behind_by': '0'}, {'behind_by': None}, {'behind_by': False}, {'base_commit': {'sha': HEAD}})]
+        changes += [(main, {'object': {'sha': HEAD}}), (checks, {'check_runs': [], 'total_count': 0}), (checks, {'total_count': 2})]
+        for path, change in changes:
+            answers = self.answers(); answers[path].update(change)
+            self.assertEqual(self.run_command(answers), 1, (path, change))
+        for change in ({'status': 'in_progress', 'conclusion': None}, {'conclusion': 'failure'}, {'app': {'slug': 'other'}}, {'app': None}, {'head_sha': BASE}):
+            answers = self.answers(); answers[checks]['check_runs'][0].update(change)
+            self.assertEqual(self.run_command(answers), 1, change)
+            answers = self.answers(); run = answers[checks]['check_runs'][0]          # a second run that is not green counts too
+            answers[checks].update(check_runs=[run, dict(run, **change)], total_count=2)
+            self.assertEqual(self.run_command(answers), 1 if 'app' not in change else 0, change)   # whichever app made it
+        for row, change in ((0, other), (1, other), (0, {'actor': None}), (0, {'after': BASE}), (0, {'before': BASE}), (1, {'before': BASE}), (0, {'ref': 'refs/heads/x'})):
+            answers = self.answers(); answers[activity][row].update(change)
+            self.assertEqual(self.run_command(answers), 1, (row, change))
+        rows = self.answers()[activity]
+        for wrong in ([], rows[:1], rows[1:], rows[::-1], [rows[0]] * 100, {'message': 'x'}, None, ''):
+            self.assertEqual(self.run_command(dict(self.answers(), **{activity: wrong})), 1, wrong)
+        for path in self.answers():
+            for wrong in ({}, None, [], 'x'):
+                self.assertEqual(self.run_command(dict(self.answers(), **{path: wrong})), 1, (path, wrong))
 
 
 class PacketsInGit(unittest.TestCase):
@@ -939,15 +1050,17 @@ class PacketsInGit(unittest.TestCase):
                     unittest.mock.patch.object(gate.time, 'time', side_effect=lambda: next(clock)):
                 self.assertIn('legion/carry', ' '.join(ops.verify(self.merge, None, ['gold'])))
             self.git('revert', '-m', '1', '--no-edit', self.merge); revert = self.git('rev-parse', 'HEAD')
-            self.assertFalse(ops.on_main(revert))           # built, never pushed
+            self.assertFalse(ops.on_main(revert, self.merge))           # built, never pushed
             self.git('update-ref', 'refs/remotes/origin/main', revert)
-            self.assertTrue(ops.on_main(revert)); self.assertFalse(ops.on_main('--all'))
+            self.assertTrue(ops.on_main(revert, self.merge)); self.assertFalse(ops.on_main('--all', self.merge))
+            # A commit on main that is not the revert of this merge confirms nothing, the merge itself least of all (D19).
+            self.assertFalse(ops.on_main(self.merge, self.merge)); self.assertFalse(ops.on_main(revert, '0' * 40))
             with unittest.mock.patch.dict(gate.os.environ, {'WRITER': 'secret'}), \
                     unittest.mock.patch.object(gate, 'revert_on_main', side_effect=lambda *a, check, **k: check()), \
                     self.assertRaises(gate.PacketChanged):  # the real check stops a revert of what main no longer holds
                 ops.revert(self.merge, 7, None)
         with unittest.mock.patch.object(ops, 'fetch_main', return_value=False), self.assertRaises(gate.Unchecked):
-            ops.on_main(revert)
+            ops.on_main(revert, self.merge)
 
 
 class ActsOfOthers(unittest.TestCase):
@@ -999,18 +1112,20 @@ class ActsOfOthers(unittest.TestCase):
 
 class BeforeTheMerge(unittest.TestCase):
     def test_nothing_merges_without_a_clean_reading_of_the_live_ranks(self):
-        good, absent = {'fingerprint': 'f', 'tiers': {}}, {'problem': 'master has no published bundle', 'absent': True}
+        good, absent = {'fingerprint': 'f', 'tiers': {}}, {'problem': 'no published bundle', 'absent': True}
+        rest = {r: absent for r in gate.RANKS if r not in ('gold', 'silver')}
         read = lambda *answers: gate.ranks_before_merge(state=lambda a=list(answers): a.pop(0)() if len(a) > 1 else a[0](), sleep=lambda s: None)
-        clean = lambda: {'gold': good, 'silver': good, 'master': absent}
-        odd = lambda: {'gold': good, 'silver': {'problem': 'silver bundle sha256 differs'}}
+        clean = lambda: dict(rest, gold=good, silver=good)
+        odd = lambda: dict(rest, gold=good, silver={'problem': 'silver bundle sha256 differs'})
+        unlisted = lambda: dict(rest, gold=good)   # a manifest without a rank is incomplete, not "never published" (D12)
         def down():
             raise OSError('down')
         self.assertEqual(read(clean), ['gold', 'silver']); self.assertEqual(read(odd, down, clean), ['gold', 'silver'])
-        for bad in (odd, down, dict):
+        for bad in (odd, down, dict, unlisted):
             self.assertRaises(gate.Unchecked, read, bad)
 
     def test_only_a_rank_never_published_is_absent(self):
-        for entry, absent in (({'status': 'unavailable'}, True), ({}, True), ({'status': 'available'}, None), ({'url': ''}, None), ([], None)):
+        for entry, absent in (({'status': 'unavailable'}, True), ({}, True), ({'status': 'unavailable', 'url': 'a.json', 'sha256': '0' * 64}, True), ({'status': 'available'}, None), ({'status': 'available', 'url': ''}, None), ([], None)):
             self.assertEqual(gate.live_rank('https://s/', 'silver', entry, None).get('absent'), absent, entry)
 
 
@@ -1036,10 +1151,10 @@ class ChangedByOthers(unittest.TestCase):
 
 class NoTokenInPublicText(unittest.TestCase):
     def test_a_token_in_an_error_never_reaches_an_issue_or_a_comment(self):
-        ops, sent = gate.GateOps(), []
+        ops, sent, github = gate.GateOps(), [], stores()
 
         def gh(*args, **kwargs):
-            sent.append(' '.join(args)); return subprocess.CompletedProcess([], 0, '{"number": 50, "created_at": "x"}', '')
+            sent.append(' '.join(args)); return github(args)
         with unittest.mock.patch.dict(gate.os.environ, {'WRITER': 'tok-writer', 'GH_TOKEN': 'tok-job'}), \
                 unittest.mock.patch.object(ops, 'gh', side_effect=gh):
             text = 'fatal: https://x-access-token:tok-writer@github.com/x tok-job'

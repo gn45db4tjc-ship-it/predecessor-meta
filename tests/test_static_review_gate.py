@@ -149,6 +149,87 @@ class Fail(Fixture):
         self.assertEqual(self.decide([row], files=files, supplements=(supplement, changed))['decision'], 'merge')
 
 
+class EvidenceThatSettlesNothing(Fixture):
+    """Codex diagnosis of PR #285, D02 to D04: evidence that is missing, doubled or of the wrong kind never supports a merge."""
+
+    def fails(self, words, *args, **kw):
+        result = self.decide(*args, **kw)
+        self.assertEqual(result['decision'], 'fail', result); self.assertIn(words, ' '.join(result['failures']))
+
+    def test_a_record_of_the_wrong_kind_is_incomplete(self):
+        self.move()
+        ahead = '2999-01-01T00:00:00+00:00'
+        for change, words in (({'reason': True}, 'a reason'), ({'limitation': [0]}, 'limitation'), ({'reviewed_at': ahead}, 'review date'), ({'sources': [dict(SOURCE, fetched_at=ahead)]}, 'sources'),
+                              ({'sources': [dict(SOURCE, url='https://')]}, 'sources'), ({'sources': [dict(SOURCE, url='https:// x')]}, 'sources')):
+            self.fails(words, [record(self.slug, self.role, self.old, self.new, **change)])
+
+    def test_a_second_record_cannot_replace_the_first(self):
+        self.move()
+        rows = [record(self.slug, self.role, self.old, self.new, policy_exception='x'), record(self.slug, self.role, self.old, self.new)]
+        self.fails('More than one ledger record', rows)
+
+    def test_only_the_cited_ledger_is_evidence(self):
+        self.move()
+        rows = {'entries': [record(self.slug, self.role, self.old, self.new)]}
+        run = lambda ledgers: gate.evaluate(self.base, self.head, ['reviewed_guidance.json'], ledgers, auto_merge=True, nightly=['success'] * 2)
+        self.assertEqual(run({LEDGER: rows})['decision'], 'merge')
+        self.assertIn('which this PR removes', ' '.join(run({LEDGER: None, 'docs/rechecks/b.json': rows})['failures']))
+        self.assertIn('No ledger record', ' '.join(run({LEDGER: {'entries': []}, 'docs/rechecks/b.json': rows})['failures']))
+
+    def test_a_grade_or_plan_listed_twice_fails(self):
+        self.move()
+        self.head['guidance']['meta_review']['entries'].append(copy.deepcopy(self.target))
+        self.fails('more than once')
+        self.setUp(); self.move(); self.head['guidance']['builds'].append(copy.deepcopy(self.head['guidance']['builds'][0]))
+        self.fails('more than once')
+
+    def test_an_added_or_removed_manifest_and_a_second_supplement_fail(self):
+        self.move()
+        for pair in (({}, None), (None, {})):
+            self.fails('added or removed', manifests=pair)
+        self.fails('more than one patch supplement', files=['reviewed_guidance.json', LEDGER, 'patch-1.17.json', 'patch-1.18.json'])
+
+    def test_a_removed_mechanics_entry_needs_a_record(self):
+        supplement = json.loads((ROOT / 'patch-1.17.json').read_text(encoding='utf-8'))
+        changed = copy.deepcopy(supplement); gone = changed['corrections'].pop(0)
+        logged(self.head)
+        files = ['patch-1.17.json', LEDGER]
+        self.fails('No ledger record for the supplement corrections', [], files=files, supplements=(supplement, changed))
+        row = dict(record(None, None, None, None), kind='mechanics', section='corrections', key=str(gone['id']))
+        self.assertEqual(self.decide([row], files=files, supplements=(supplement, changed))['decision'], 'merge')
+
+    def test_a_supplement_plan_is_compared_even_when_the_packet_has_one(self):
+        plan = copy.deepcopy(self.head['guidance']['builds'][0])
+        changed = dict(plan, core=list(reversed(plan['core'])))
+        logged(self.head)
+        self.fails('No ledger record for the %s/%s plan' % (plan['slug'], plan['role']), [], files=['patch-1.17.json', LEDGER],
+                   supplements=({'plans': [plan]}, {'plans': [changed]}))
+
+    def test_an_unresolved_review_cannot_support_a_new_skill_order(self):
+        plan = self.head['guidance']['builds'][0]
+        plan['skill_priority'] = list(reversed(plan['skill_priority'])) if isinstance(plan['skill_priority'], list) else plan['skill_priority'] + ' x'
+        logged(self.head)
+        self.fails('newly endorsed choice', [dict(record(plan['slug'], plan['role'], None, None, 'unresolved'), kind='plan')])
+
+
+@unittest.skipUnless(shutil.which('git'), 'needs git')
+class ChangedFiles(unittest.TestCase):
+    def test_a_rename_shows_the_file_it_removes_and_only_ordinary_files_pass(self):
+        """D03: git names only the new path of a rename, so moving a code file into docs/rechecks looked like a review."""
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(gate, 'ROOT', Path(temp)):
+            git = lambda *args: subprocess.run(['git', *args], cwd=temp, check=True, capture_output=True, text=True).stdout.strip()
+            git('init', '-q', '-b', 'main'); git('config', 'user.name', 't'); git('config', 'user.email', 't@example.com')
+            Path(temp, 'code.py').write_text('x = 1\n' * 50); git('add', '.'); git('commit', '-qm', 'a')
+            Path(temp, 'docs/rechecks').mkdir(parents=True); git('mv', 'code.py', 'docs/rechecks/x.md'); git('commit', '-qm', 'b')
+            self.assertEqual(sorted(gate.changed_files('HEAD^', 'HEAD')), ['code.py', 'docs/rechecks/x.md'])
+            self.assertEqual(gate.main(['scope', '--base', 'HEAD^', '--head', 'HEAD']), 1)
+            self.assertEqual(gate.changed_files('HEAD', 'HEAD'), [])
+            Path(temp, 'docs/rechecks/y.md').symlink_to('/etc/hosts'); git('add', '.'); git('commit', '-qm', 'c')
+            self.assertRaises(ValueError, gate.changed_files, 'HEAD^', 'HEAD')
+            Path(temp, 'packet.json').write_text('null'); git('add', '.'); git('commit', '-qm', 'd')
+            self.assertRaises(ValueError, gate.show_json, 'HEAD', 'packet.json'); self.assertIsNone(gate.show_json('HEAD', 'none.json'))
+
+
 class Hold(Fixture):
     def test_first_grade_removal_policy_and_validator(self):
         new = copy.deepcopy(self.target); new['role'] = 'experimental-role'
@@ -203,7 +284,7 @@ class LiveVerification(unittest.TestCase):
         for rank, bundle in bundles.items():
             raw = json.dumps(bundle).encode('utf8')
             files[gate.SITE + 'data/%s.json' % rank] = raw
-            cohorts[rank] = {'url': 'data/%s.json' % rank, 'sha256': hashlib.sha256(raw).hexdigest()}
+            cohorts[rank] = {'status': 'available', 'url': 'data/%s.json' % rank, 'sha256': hashlib.sha256(raw).hexdigest()}
         for rank, entry in override.items():
             cohorts[rank] = entry
         files[gate.SITE + 'manifest.json'] = json.dumps({'cohorts': cohorts}).encode('utf8')
@@ -246,9 +327,9 @@ class LiveVerification(unittest.TestCase):
 
     def test_a_rank_entry_without_a_usable_url_or_digest_is_never_verified(self):
         bundles = self.bundles()
-        cases = {'bronze': {'url': 'data/bronze.json'}, 'silver': {'url': 'data/silver.json', 'sha256': 'ABC'},
+        cases = {'bronze': {'status': 'available', 'url': 'data/bronze.json'}, 'silver': {'status': 'available', 'url': 'data/silver.json', 'sha256': 'ABC'},
                  'platinum': {'sha256': '0' * 64, 'status': 'available'}, 'diamond': 'data/diamond.json',
-                 'master': {'url': 'https://example.com/master.json', 'sha256': '0' * 64}}
+                 'master': {'status': 'available', 'url': 'https://example.com/master.json', 'sha256': '0' * 64}}
         problems = ' '.join(gate.verified(gate.live_state(fetch=self.site(bundles, **cases)), 'abc', {}))
         for rank in cases:
             self.assertIn(rank, problems)
@@ -288,25 +369,15 @@ line = ' '.join(args)
 if name == 'sleep':
     sys.exit(0)
 if name == 'gh':
-    if args[:1] == ['api'] and '.base.ref' in line:
-        print({'retargeted': 'release/9 ', 'new-head': 'main x'}.get(scene[0], 'main ') + os.environ['HEAD'])
-    elif args[:1] == ['api'] and 'select(.merged)' in line:
-        print('' if 'no-merge-sha' in scene else 'merge111')
-    elif args[:1] == ['api'] and 'compare/' in line:
-        print('2' if 'behind' in scene else '0')
-    elif args[:2] == ['pr', 'merge']:
+    if args[:2] == ['pr', 'merge']:
         sys.exit(1 if 'merge-fails' in scene else 0)
     elif args[:2] == ['workflow', 'run']:
         runs = open(os.environ['CALLS']).read().count('gh workflow run')
         sys.exit(1 if 'publish-fails' in scene or ('first-publish-fails' in scene and runs == 1) else 0)
     sys.exit(0)
 if name == 'git':
-    if args[:2] == ['rev-parse', 'origin/main']:
-        print('main000')
-    elif args[:2] == ['rev-parse', 'HEAD']:
-        print('revert222')
-    elif 'push' in args:
-        sys.exit(1 if 'push-fails' in scene else 0)
+    if args == ['rev-parse', '--verify', 'origin/main']:
+        print('main000'); sys.exit(1 if 'no-main' in scene else 0)
     sys.exit(0)
 if name == 'python':
     if '-c' in args:
@@ -314,9 +385,9 @@ if name == 'python':
     if 'decide' in args:
         open('gate-now.json', 'w').write('{"decision": "%s"}' % ('hold' if 'now-holds' in scene else 'merge'))
         sys.exit(0)
-    if 'pushes' in args:
-        print('someone changed its branch' if 'foreign-push' in scene else 'Only the repository owner pushed to this branch.')
-        sys.exit(1 if 'foreign-push' in scene else 0)
+    if 'ready' in args:
+        print('main moved on' if 'not-ready' in scene else 'Ready to merge.')
+        sys.exit(1 if 'not-ready' in scene else 0)
     if 'record' in args:
         sys.exit(1 if 'record-fails' in scene else 0)
     if 'settle' in args:
@@ -365,9 +436,9 @@ class MergeStepOutcomes(unittest.TestCase):
         self.assertEqual(code, 1); self.assertNotIn('pr merge', calls); self.assertNotIn('settle', calls)
 
     def test_a_pr_that_changed_since_the_decision_is_not_merged(self):
-        for scene in ('retargeted', 'new-head', 'now-holds', 'behind', 'foreign-push'):
+        for scene in ('now-holds', 'not-ready', 'no-main'):
             code, calls = self.run_step(scene, 'settle-verifies')
-            self.assertEqual(code, 1, scene); self.assertIn('--body Not merged:', calls, scene)
+            self.assertEqual(code, 1, scene); self.assertEqual('--body Not merged:' in calls, scene != 'no-main', scene)
             for step in ('pr merge', 'review_gate.py record', 'review_gate.py settle'):
                 self.assertNotIn(step, calls, scene)
 
@@ -419,18 +490,16 @@ class WorkflowContract(unittest.TestCase):
         self.assertIn('--match-head-commit "$HEAD"', decide)
         merge = decide.index('gh pr merge')
         self.assertIn('gh pr merge "$PR" --admin --merge', decide)       # gh's pre-check refuses the App's bypass without it
-        guard = decide.index('compare/main...$HEAD')                       # the bypass skips the up-to-date rule, so the gate keeps it
-        self.assertLess(guard, merge); self.assertIn('if [ "$behind" != 0 ]', decide[guard:merge])
-        target = decide.index('.base.ref + " " + .head.sha')                # a retargeted base cannot slip code past scope
         self.assertIn('check-runs?check_name=verify&per_page=100', decide)
+        self.assertIn('any(.app.slug == "github-actions")', decide)
         self.assertIn('map(select(. != "completed:success")) | first // "completed:success"', decide)   # every run, not only the first listed
-        redecide = decide.index('review_gate.py decide --base "$(git rev-parse origin/main)" --head "$HEAD" --out gate-now.json')
-        pushes = decide.index('review_gate.py pushes --pr "$PR" --head "$HEAD"')   # nobody but the owner pushed to the branch
-        # The whole decision, not only scope, runs again; the PR's base and "behind main" are asked last, right before the merge.
-        self.assertLess(redecide, pushes); self.assertLess(pushes, target); self.assertLess(target, guard)
-        self.assertIn('if ! pushes=$(python -B review_gate.py pushes', decide); self.assertIn('exit 1', decide[pushes:target])
-        self.assertIn('if [ "$target" != "main $HEAD" ]', decide[target:merge])
-        self.assertIn('if [ "$now" != merge ]', decide[redecide:merge])
+        # The whole decision, not only scope, runs again; then review_gate.py ready asks everything about the PR and main
+        # again, for the same main commit, right before the merge (its answers: ReadyToMerge in the settle tests).
+        main = decide.index('main=$(git rev-parse --verify origin/main)')
+        redecide = decide.index('review_gate.py decide --base "$main" --head "$HEAD" --out gate-now.json')
+        guard = decide.index('if ! ready=$(python -B review_gate.py ready --pr "$PR" --head "$HEAD" --base "$main"); then')
+        self.assertLess(main, redecide); self.assertLess(redecide, guard); self.assertLess(guard, merge)
+        self.assertIn('if [ "$now" != merge ]', decide[redecide:guard]); self.assertIn('exit 1', decide[guard:merge])
         record = decide.index('review_gate.py record --pr "$PR" --head "$HEAD" --changes gate-now.json')
         self.assertLess(guard, record); self.assertLess(record, merge)   # a durable record before main changes (F2)
         self.assertIn('review_gate.py settle --pr "$PR"', decide[merge:])
