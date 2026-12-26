@@ -8909,7 +8909,7 @@
           "result": "checked and retained",
           "reviewed_at": "2026-12-21T04:40:00+00:00",
           "reviewer": "Claude, 1.19 patch-targeted build pass",
-          "reason": "Official changes since the 1.18 review: Eden (1.19 General, Tachyon Lance, Axiom Strike, Sidewind, Talon Drive, Limit Break; 1.19.1 General, Tachyon Lance, Axiom Strike, Limit Break, Kindred Light, Benediction); Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal). Every other listed change is a numeric adjustment (values, scalings, durations, base stats, costs) or CC buffering, which leaves the plan's item and ability interactions intact, so the plan holds. Statz Gold+ carry (labelled patch 1.18): 49.9% over 3774 games (collected 2026-12-20).",
+          "reason": "Official changes since the 1.18 review: Eden (1.19 General, Tachyon Lance, Axiom Strike, Sidewind, Talon Drive, Limit Break; 1.19.1 General, Tachyon Lance, Axiom Strike, Limit Break); Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal). Every other listed change is a numeric adjustment (values, scalings, durations, base stats, costs) or CC buffering, which leaves the plan's item and ability interactions intact, so the plan holds. Statz Gold+ carry (labelled patch 1.18): 49.9% over 3774 games (collected 2026-12-20).",
           "alternative": "From the 1.17 review: Focal Lens with Weald and a Terminus > Scattershot path (1.16 Gold+ 51.9%; Scattershot 64.2% in 1.17 Bronze+).",
           "limitation": "Patch-targeted pass from the official notes: when this pass was written (21 Dec 2026) no source this app read published 1.19 kit or item text (Statz and the retained Pred.gg text were 1.18.2 or earlier), so the 1.19 and 1.19.1 numbers come from the official notes; since the 23 Dec 2026 collection Statz publishes 1.19 text, and the preconditions are pinned to it. Statz labelled its sample 1.18 then, so no part was chosen on win rate. Item order, skill order and the other ranks were not re-reviewed. No in-game test.",
           "sources": [
@@ -15377,7 +15377,7 @@
           "reviewed_at": "2026-12-21T04:40:00+00:00",
           "reviewer": "Claude, 1.19 patch-targeted build pass",
           "reason": "Official changes since the 1.18 review: Kaelen (1.18.2 General, Heart Of Ice, Razorstorm, Winter’s Pursuit, Frostfall; 1.19 General, Heart of Ice, Razorstorm, Winter’s Pursuit, Rimefang, Frostfall); Basilisk (1.19 Physical Power; 1.19.1 Physical Power); Forticus (1.18.2 Cost, Immovable Shield Max Health Scaling, Immovable Shield Duration, Immovable Cooldown, Swell Base Health Gain, Swell Movement Speed; 1.19 Health, Tenacity); Aegis Of Agawar (1.19 Bludgeon Bonus Health to Physical Power Scaling). Every other listed change is a numeric adjustment (values, scalings, durations, base stats, costs) or CC buffering, which leaves the plan's item and ability interactions intact, so the plan holds. Statz Gold+ jungle (labelled patch 1.18): 59.2% over 3740 games (collected 2026-12-20).",
-          "alternative": "Last Winter suits a team that follows Frostfall: allies in the zone gain 20% movement speed and Kaelen gains a shield on landing. Krix with Regenerative Tissue and Predator is the most-played Eternal setup. Earthshaker or Overlord as a first item adds more damage at the cost of armor.",
+          "alternative": "Last Winter suits a team that follows Frostfall: allies in the zone gain 20% movement speed and Kaelen gains a shield on landing. In the 1.18 review Krix with Regenerative Tissue and Predator was the most-played Eternal setup; 1.19 removed both blessings. Earthshaker or Overlord as a first item adds more damage at the cost of armor.",
           "limitation": "Patch-targeted pass from the official notes: when this pass was written (21 Dec 2026) no source this app read published 1.19 kit or item text (Statz and the retained Pred.gg text were 1.18.2 or earlier), so the 1.19 and 1.19.1 numbers come from the official notes; since the 23 Dec 2026 collection Statz publishes 1.19 text, and the preconditions are pinned to it. Statz labelled its sample 1.18 then, so no part was chosen on win rate. Item order, skill order and the other ranks were not re-reviewed. No in-game test. From the 1.18 review: First plan for a new hero, from about four days of 1.18 data (Gold+ collected 7 Nov). Slot samples are small and many slots were compared, so no part was chosen on win rate alone. No in-game test. In the 1.18 review Pred.gg's kit text gave Frostfall's health scaling as +6% health where the official notes say +6% bonus health; the plan does not depend on the difference. In the 1.18 review (8 Nov 2026) Pred.gg listed Tenacity as a percentage on some items; it was not used for item choice. Watch, in the Gold+ 1.18 jungle sample: first item Basilisk 160 games 48.8%; crest Saphir's Mantle 53 games 52.8% vs Iceskorn Talons 62 games 41.9%; augment Neverending Chase 147 games 52.4% vs Last Winter 110 games 50.9%; Eternal Idrisil 74 games 62.2% vs Krix 137 games 46.0%; first blessing Frost Snap 69 games 60.9% vs Regenerative Tissue 92 games 42.4%; second blessing Glacier 48 games 64.6% vs Predator 93 games 44.1%.",
           "sources": [
             {
@@ -38480,7 +38480,7 @@
             "ability_keys": [
               "LMB"
             ],
-            "reason": "Reworked in 1.19: 40% attack speed, 30 physical power and 4% movement speed, and no longer any haste. Every third basic attack within 3 seconds deals 60 (+3 per level after 1.19.1) magical damage, up to twice as much against low-health targets; the hits required adjust with on-hit modifiers. It stays the first on-hit item."
+            "reason": "Reworked in 1.19: 40% attack speed, 30 physical power and 4% movement speed, and no longer any haste. Every third basic attack within 3 seconds deals 60 (+3 per level after 1.19.1) magical damage, more against low-health targets (up to 1.75 times in the item text collected 23 Dec 2026; the official 1.19 notes say 2 times); the hits required adjust with on-hit modifiers. It comes second, after Prophecy, and adds to its on-hit damage."
           },
           {
             "item": "Orion",
@@ -41254,7 +41254,7 @@
           },
           {
             "item": "Spectra",
-            "reason": "Reworked in 1.19: 40% attack speed, 30 physical power and 4% movement speed, and no longer any haste. Every third basic attack within 3 seconds deals 60 (+3 per level after 1.19.1) magical damage, up to twice as much against low-health targets; the hits required adjust with on-hit modifiers. It stays the first on-hit item.",
+            "reason": "Reworked in 1.19: 40% attack speed, 30 physical power and 4% movement speed, and no longer any haste. Every third basic attack within 3 seconds deals 60 (+3 per level after 1.19.1) magical damage, more against low-health targets (up to 1.75 times in the item text collected 23 Dec 2026; the official 1.19 notes say 2 times); the hits required adjust with on-hit modifiers. It comes second, after Prophecy, and adds to its on-hit damage.",
             "ability_keys": [
               "LMB"
             ]
@@ -41806,7 +41806,7 @@
           "reviewer": "Claude, 1.19 low-data plan review",
           "reason": "New plan for a role with little or no play data, authored from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text (owner's standing instruction of 21 Dec 2026). Official changes it accounts for: Morigesh (1.18.2 General; 1.19 General, Pestilence, Hive, Mark); Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste); Lifebinder (1.19 Ability Haste); Magnify (1.19 Ability Haste; 1.19.1 Ability Haste); Spellbreaker (1.19 Ability Haste); Soulbearer (1.18.2 Anima Shield, Anima Shield Magical Power Scaling, Anima Shield Max Mana Scaling). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Platinum+ (475 games, 53.5%), Diamond+ (126 games, 48.4%), Master+ (16 games, 62.5%), Paragon (82 games, 53.7%), samples labelled patch 1.18 and too small to judge a build. They are not pooled.",
           "alternative": "Caustica in place of Magnify against stacked magical armor; Aion and Philosopher is the other common Eternal on this role.",
-          "limitation": "Small samples on Platinum+ (about 475 games) and below 130 elsewhere; no Gold+ sample on 21 Dec 2026. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
+          "limitation": "On 21 Dec 2026 Statz had small samples on Platinum+ (about 475 games), below 130 elsewhere and none on Gold+. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "sources": [
             {
               "title": "Official 1.19 Crown of Winter patch notes (live)",
@@ -41849,7 +41849,7 @@
           "result": "changed",
           "reviewed_at": "2026-12-21T19:45:00+00:00",
           "reason": "New plan (21 Dec 2026). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Platinum+ (475 games, 53.5%), Diamond+ (126 games, 48.4%), Master+ (16 games, 62.5%), Paragon (82 games, 53.7%), samples labelled patch 1.18 and too small to judge a build. They are not pooled. Re-pinned on 24 Dec 2026 to the 1.19 source text of the 23 Dec 2026 collection (the first in which Statz labelled its data 1.19): Lifebinder stats, Megacosm stats, Spellbreaker stats. Each change is one the official 1.19, 1.19.1 or 1.18.2 notes list and the plan was already judged on, so the build is unchanged.",
-          "limitation": "Small samples on Platinum+ (about 475 games) and below 130 elsewhere; no Gold+ sample on 21 Dec 2026. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
+          "limitation": "On 21 Dec 2026 Statz had small samples on Platinum+ (about 475 games), below 130 elsewhere and none on Gold+. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
           "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this recheck (24 Dec 2026), so no rank sample is attached.",
           "rank_samples": [
@@ -42264,7 +42264,7 @@
           },
           {
             "item": "Spectra",
-            "reason": "Reworked in 1.19: 40% attack speed, 30 physical power and 4% movement speed, and no longer any haste. Every third basic attack within 3 seconds deals 60 (+3 per level after 1.19.1) magical damage, up to twice as much against low-health targets; the hits required adjust with on-hit modifiers. It stays the first on-hit item.",
+            "reason": "Reworked in 1.19: 40% attack speed, 30 physical power and 4% movement speed, and no longer any haste. Every third basic attack within 3 seconds deals 60 (+3 per level after 1.19.1) magical damage, more against low-health targets (up to 1.75 times in the item text collected 23 Dec 2026; the official 1.19 notes say 2 times); the hits required adjust with on-hit modifiers. It comes second, after Prophecy, and adds to its on-hit damage.",
             "ability_keys": [
               "LMB"
             ]
@@ -42288,15 +42288,16 @@
           },
           {
             "item": "Caustica",
-            "reason": "Ignores 35% of magical armor for the damage-over-time effect, the on-hit damage and the spells. Arcane Might's extra damage needs ability damage on a hero above 50% health.",
+            "reason": "Ignores 35% of magical armor for her spells and the magical on-hit damage of Prophecy and Spectra. Arcane Might's extra damage needs ability damage on a hero above 50% health, so it favours opening with Photon Disruptor or Stasis Bomb.",
             "ability_keys": [
               "LMB",
-              "E"
+              "RMB",
+              "Q"
             ]
           },
           {
             "item": "Spellbreaker",
-            "reason": "Magical armor, magical power and haste; Veil blocks the next ability every 60 seconds and adds 15% magical power while it holds. Buy it earlier when a mage or assassin can burst you before Neural Regenesis matters.",
+            "reason": "Magical armor, magical power and haste; Veil blocks the next ability every 60 seconds and adds 15% magical power while it holds. Buy it earlier when a mage or assassin can burst you before you can cast Ion Strike.",
             "ability_keys": [
               "R",
               "Q"
@@ -43113,7 +43114,7 @@
           "result": "changed",
           "reviewed_at": "2026-12-21T19:45:00+00:00",
           "reviewer": "Claude, 1.19 low-data plan review",
-          "reason": "New plan for a role with little or no play data, authored from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text (owner's standing instruction of 21 Dec 2026). Official changes it accounts for: Eden (1.19 General, Tachyon Lance, Axiom Strike, Sidewind, Talon Drive, Limit Break; 1.19.1 General, Tachyon Lance, Axiom Strike, Limit Break, Kindred Light, Benediction); Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (11 games, 36.4%), Paragon (17 games, 41.2%), samples labelled patch 1.18 and too small to judge a build. They are not pooled.",
+          "reason": "New plan for a role with little or no play data, authored from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text (owner's standing instruction of 21 Dec 2026). Official changes it accounts for: Eden (1.19 General, Tachyon Lance, Axiom Strike, Sidewind, Talon Drive, Limit Break; 1.19.1 General, Tachyon Lance, Axiom Strike, Limit Break); Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (11 games, 36.4%), Paragon (17 games, 41.2%), samples labelled patch 1.18 and too small to judge a build. They are not pooled.",
           "alternative": "Play the carry plan in its own lane; this jungle version is for a draft that already has a carry.",
           "limitation": "On 21 Dec 2026 Statz listed jungle Eden only on Master+ and Paragon (under 30 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "sources": [
@@ -43431,7 +43432,7 @@
           "result": "changed",
           "reviewed_at": "2026-12-21T19:45:00+00:00",
           "reviewer": "Claude, 1.19 low-data plan review",
-          "reason": "New plan for a role with little or no play data, authored from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text (owner's standing instruction of 21 Dec 2026). Official changes it accounts for: Eden (1.19 General, Tachyon Lance, Axiom Strike, Sidewind, Talon Drive, Limit Break; 1.19.1 General, Tachyon Lance, Axiom Strike, Limit Break, Kindred Light, Benediction); Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (11 games, 36.4%), samples labelled patch 1.18 and too small to judge a build. They are not pooled.",
+          "reason": "New plan for a role with little or no play data, authored from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text (owner's standing instruction of 21 Dec 2026). Official changes it accounts for: Eden (1.19 General, Tachyon Lance, Axiom Strike, Sidewind, Talon Drive, Limit Break; 1.19.1 General, Tachyon Lance, Axiom Strike, Limit Break); Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (11 games, 36.4%), samples labelled patch 1.18 and too small to judge a build. They are not pooled.",
           "alternative": "Play the carry plan when the draft has another mid laner.",
           "limitation": "On 21 Dec 2026 Statz listed mid Eden only on Master+ (about 11 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "sources": [
@@ -43744,7 +43745,7 @@
           "result": "changed",
           "reviewed_at": "2026-12-21T19:45:00+00:00",
           "reviewer": "Claude, 1.19 low-data plan review",
-          "reason": "New plan for a role with little or no play data, authored from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text (owner's standing instruction of 21 Dec 2026). Official changes it accounts for: Eden (1.19 General, Tachyon Lance, Axiom Strike, Sidewind, Talon Drive, Limit Break; 1.19.1 General, Tachyon Lance, Axiom Strike, Limit Break, Kindred Light, Benediction); Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (10 games, 50.0%), samples labelled patch 1.18 and too small to judge a build. They are not pooled.",
+          "reason": "New plan for a role with little or no play data, authored from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text (owner's standing instruction of 21 Dec 2026). Official changes it accounts for: Eden (1.19 General, Tachyon Lance, Axiom Strike, Sidewind, Talon Drive, Limit Break; 1.19.1 General, Tachyon Lance, Axiom Strike, Limit Break); Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal). No Statz Gold+ sample for this role on 21 Dec 2026; on 21 Dec 2026 Statz listed it only on Master+ (10 games, 50.0%), samples labelled patch 1.18 and too small to judge a build. They are not pooled.",
           "alternative": "Swap Mesmer for a defensive item against a heavy physical lane.",
           "limitation": "On 21 Dec 2026 Statz listed offlane Eden only on Master+ (about 10 games). Experimental: on 21 Dec 2026 Statz listed this role only on high ranks with a handful of games, so the plan is reasoned from the kit, the hero's reviewed plans for other roles and the item text, not from a build sample. It is never suggested automatically. Authored from the official notes and the source text, not from a build sample: when it was written (21 Dec 2026) Statz labelled its sample 1.18 and its item and blessing text was 1.18.2 or earlier, so 1.19 and 1.19.1 numbers come from the official notes; its preconditions are now pinned to the 1.19 text of the 23 Dec 2026 collection. No in-game test; item order and skill order are judgments.",
           "sources": [
@@ -45187,7 +45188,7 @@
           "Primary",
           "Secondary"
         ],
-        "why": "Mid Skylar keeps the carry plan's attack core; the solo lane gives her experience and gold without sharing, so she reaches her ability ranks sooner. 1.19 raised the tools a solo lane uses: Plasma Grenade's damage and scaling, with its slow lengthened from 1s to 1.5s, Air Assault's damage, and her base physical power, its growth and Starfire's scaling. Trade with Plasma Grenade and basic attacks, keep Air Assault to change angle or leave, and save Hypercharge for a target that cannot leave.",
+        "why": "Mid Skylar keeps the carry plan's attack core; the solo lane gives her experience and gold without sharing, so she reaches her ability ranks sooner. 1.19 raised the tools a solo lane uses: Plasma Grenade's damage and scaling (its slow went from 1s to 1.5s in 1.19 and to 1.25s in 1.19.1, while the ability text collected 23 Dec 2026 still says 1s), Air Assault's damage, and her base physical power, its growth and Starfire's scaling. Trade with Plasma Grenade and basic attacks, keep Air Assault to change angle or leave, and save Hypercharge for a target that cannot leave.",
         "caution": "Mid laners burst harder than carries, so do not spend Air Assault to start a trade against a mage with a stun. Liberator is a carry crest; its cleanse is the plan's answer to one catch. Experimental: carry stays her reviewed role.",
         "rune_note": "Authored for the stated kit and role. Blessings are checked against their Eternal and slot. No whole-loadout win rate is inferred.",
         "sources": [
@@ -46570,7 +46571,7 @@
           },
           {
             "item": "Lunaria",
-            "reason": "The most magical power and heal and shield power of the three; damage you deal fills charges that Mending spends to heal the lowest ally, so Binding Verse, Sacred Tome and Libellus poke become healing.",
+            "reason": "The only core item with heal and shield power (15%), at the price of the least magical power of the three; damage you deal fills charges that Mending spends to heal the lowest ally, so Binding Verse, Sacred Tome and Libellus poke become healing.",
             "ability_keys": [
               "Q",
               "RMB",
@@ -48064,7 +48065,7 @@
           "slug": "morigesh",
           "role": "midlane",
           "tier": "C",
-          "why": "A shorter Hive cooldown and Mark set up close-range pressure and healing trades before Curse finishes the marked target.",
+          "why": "Hive and Mark set up close-range pressure and healing trades before Curse finishes the marked target.",
           "watch": "Lowered from B: on the first Statz Gold+ 1.19 sample (47.2% over 1,071 Gold+ midlane games, 95% interval 44.3 to 50.2, role average 51.3%) she sits clearly below the midlane average, and 1.19 raised Hive's and Mark's cooldowns and cut her health growth.",
           "ability_keys": [
             "RMB",
@@ -48554,7 +48555,7 @@
           "slug": "twinblast",
           "role": "carry",
           "tier": "A",
-          "why": "Vaporize now applies on-hit effects at higher effectiveness and Vortex Grenade scales better, rewarding ability-attack weaving; Rocket Dash lets him preserve a firing position or follow a confirmed catch.",
+          "why": "Vaporize applies on-hit effects at 150% effectiveness and Vortex Grenade adds a slow, rewarding ability-attack weaving; Rocket Dash lets him preserve a firing position or follow a confirmed catch.",
           "watch": "Kept at A for 1.19: the official 1.18.2, 1.19 and 1.19.1 changes and the first Statz Gold+ 1.19 sample (48.4% over 1,737 Gold+ carry games, 95% interval 46.1 to 50.8, role average 50.3%) do not point the same way strongly enough to move it.",
           "ability_keys": [
             "RMB",

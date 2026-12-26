@@ -113,6 +113,37 @@ class ReviewProseTests(unittest.TestCase):
         # packet's patch; since 24 Dec every grade cites Statz's Gold+ sample labelled 1.19.
         self.assertEqual((meta['patch'], meta['sample_patch']), ('1.19', '1.18'))
 
+    def test_notes_describe_their_own_hero_and_items(self):
+        # Antigravity review of 6193c4a: Dekker's notes copied from Zinx named Zinx's ultimate, Eden's change list named two
+        # of Faith's abilities, and Faith's note called Lunaria the strongest item on magical power when it was the weakest.
+        packet = json.loads((ROOT / 'reviewed_guidance.json').read_text(encoding='utf-8'))
+        owners = {}
+        for r in packet['change_review'] + packet['unverified_changes']:
+            if r.get('kind') == 'hero':
+                owners.setdefault(re.sub(r' \[.*', '', r.get('field') or ''), set()).add(r['key'])
+        additions = json.loads((ROOT / 'official-additions.json').read_text(encoding='utf-8'))
+        for entry in additions['additions']:
+            for slug, hero in (entry.get('heroes') or {}).items():
+                for a in hero.get('abilities') or []:
+                    owners.setdefault(a.get('display_name') or a.get('name') or '', set()).add(slug)
+        self.assertIn('faith', owners['Benediction'])
+        self.assertIn('zinx', owners['Neural Regenesis'])
+        # Two-word names only: one-word names ("Curse", "Siphon") are also ordinary words, items or another hero's ability.
+        names = {n: s for n, s in owners.items() if ' ' in n}
+        names['Benediction'] = owners['Benediction']
+        found = []
+        for p in packet['guidance']['builds']:
+            own_changes = re.sub(r'\); .*', ')', (p.get('patch_review') or {}).get('reason') or '')
+            texts = [p.get('title'), p.get('why'), p.get('caution'), own_changes] + [n['reason'] for n in p.get('item_notes') or []]
+            found += [(p['slug'], p['role'], n) for n, s in names.items() if p['slug'] not in s for t in texts if t and n in t]
+        self.assertEqual(found, [], 'a plan names another hero\'s ability')
+        for p in packet['guidance']['builds']:
+            power = {i: float(p['source_preconditions']['items'][i]['stats'].get('Magical power') or 0) for i in p['core'] if i in p['source_preconditions'].get('items', {})}
+            for n in p.get('item_notes') or []:
+                if n['reason'].startswith('The most magical power'):
+                    with self.subTest(plan=(p['slug'], p['role']), item=n['item']):
+                        self.assertEqual(power[n['item']], max(power.values()))
+
 
 if __name__ == '__main__':
     unittest.main()
