@@ -531,7 +531,15 @@ class ExpectedRanks(unittest.TestCase):
         self.assertEqual(gate.verified({}, 'fp', {}, []), ['gold was live before the merge and is missing now'])
 
     def test_a_rank_unavailable_before_the_merge_may_stay_unavailable(self):
-        self.assertEqual(gate.verified(self.state(gold='fp', paragon='bad no bundle'), 'fp', {}, ['gold']), [])
+        absent = {'problem': 'paragon has no published bundle', 'absent': True}
+        self.assertEqual(gate.verified(dict(self.state(gold='fp'), paragon=absent), 'fp', {}, ['gold']), [])
+        self.assertEqual(gate.verified(dict(self.state(gold='fp'), paragon=absent), 'fp', {}, ['gold', 'paragon']), ['paragon has no published bundle'])
+
+    def test_a_rank_published_for_the_first_time_is_checked_too(self):
+        # Codex verify of PR #285: a rank that came live with a bad digest was left out of the check.
+        self.assertEqual(gate.verified(self.state(gold='fp', silver='bad digest'), 'fp', {}, ['gold']), ['bad digest'])
+        self.assertEqual(gate.verified(self.state(gold='fp', silver='old'), 'fp', {}, ['gold']), ['silver carries old, not fp'])
+        self.assertEqual(gate.verified(self.state(gold='fp', silver='fp'), 'fp', {}, ['gold']), [])
 
     def test_an_empty_live_manifest_never_verifies(self):
         self.assertTrue(gate.verified({}, 'fp', {}, ['gold', 'silver']))
@@ -716,7 +724,7 @@ class WhatGitHubMerged(unittest.TestCase):
     def answer(**change):
         return dict({'number': 7, 'merged': True, 'merge_commit_sha': MERGE, 'head': {'sha': HEAD}, 'base': {'ref': 'main'}, 'merged_at': at(1)}, **change)
 
-    NO = {'number': 7, 'merged': False, 'head': {'sha': HEAD}}
+    NO = {'number': 7, 'state': 'open', 'merged': False, 'merged_at': None, 'head': {'sha': HEAD}, 'base': {'ref': 'main'}}
     DOWN = subprocess.CompletedProcess([], 1, '', 'HTTP 502')
 
     def ask(self, *answers, **main):
@@ -749,6 +757,13 @@ class WhatGitHubMerged(unittest.TestCase):
                         [self.answer(merge_commit_sha=None)] + [self.NO],             # it said "merged" once
                         [self.NO] * 6 + [self.DOWN], [dict(self.NO, number=8)], [dict(self.NO, merged=None)], [dict(self.NO, merged=0)]):
             self.assertRaises(RuntimeError, self.ask, *answers, **free)
+        # A "no" that is not a whole answer, or that contradicts itself, is none (Codex verify of PR #285).
+        for change in ({'merged_at': at(1)}, {'state': None}, {'head': None}, {'head': {'sha': None}}, {'base': None}, {'base': {}}):
+            self.assertRaises(RuntimeError, self.ask, dict(self.NO, **change), **free)
+        self.assertRaises(RuntimeError, self.ask, {'number': 7, 'merged': False}, **free)
+        self.assertRaises(RuntimeError, self.ask, {k: v for k, v in self.NO.items() if k != 'merged_at'}, **free)
+        self.assertRaises(RuntimeError, self.ask, dict(self.NO, merged_at=at(1)), self.NO, **free)   # it named a merge time once
+        self.assertEqual(self.ask(dict(self.NO, state='closed'), **free)[0], None)
         # The head it names now can be a later one: the recorded head is the one that must not be on main.
         self.assertRaises(RuntimeError, self.ask, dict(self.NO, head={'sha': 'c' * 40}))
         for main in ({'holds': (HEAD,)}, {'fetched': False}, {'listed': 128, 'holds': ()}):
@@ -918,7 +933,7 @@ class ReadyToMerge(unittest.TestCase):
         pull, activity, checks, compare, main = self.answers()
         other = {'actor': {'login': 'someone'}}
         changes = [(pull, change) for change in (
-            {'number': 8}, {'state': 'closed'}, {'draft': True}, {'draft': None}, {'user': {'login': 'someone'}}, {'user': None}, {'labels': []}, {'labels': None},
+            {'number': 8}, {'state': 'closed'}, {'draft': True}, {'draft': None}, {'draft': 0}, {'user': {'login': 'someone'}}, {'user': None}, {'labels': []}, {'labels': None},
             {'base': {'ref': 'release/9'}}, {'head': {'ref': 'review/recheck-1', 'sha': 'c' * 40, 'repo': {'full_name': 'owner/repo'}}},
             {'head': {'ref': 'review/recheck-1', 'sha': HEAD, 'repo': {'full_name': 'someone/repo'}}}, {'head': {'ref': 'review/recheck-1', 'sha': HEAD, 'repo': None}})]
         changes += [(compare, change) for change in ({'behind_by': 2}, {'behind_by': '0'}, {'behind_by': None}, {'behind_by': False}, {'base_commit': {'sha': HEAD}})]
@@ -935,6 +950,9 @@ class ReadyToMerge(unittest.TestCase):
         for row, change in ((0, other), (1, other), (0, {'actor': None}), (0, {'after': BASE}), (0, {'before': BASE}), (1, {'before': BASE}), (0, {'ref': 'refs/heads/x'})):
             answers = self.answers(); answers[activity][row].update(change)
             self.assertEqual(self.run_command(answers), 1, (row, change))
+        for gap in (None, '', 'abc'):   # a missing link looks like the one it should join
+            answers = self.answers(); answers[activity][0]['before'] = answers[activity][1]['after'] = gap
+            self.assertEqual(self.run_command(answers), 1, gap)
         rows = self.answers()[activity]
         for wrong in ([], rows[:1], rows[1:], rows[::-1], [rows[0]] * 100, {'message': 'x'}, None, ''):
             self.assertEqual(self.run_command(dict(self.answers(), **{activity: wrong})), 1, wrong)

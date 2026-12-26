@@ -7,6 +7,7 @@ grade changes; and auto-merge waits for its switch and two passing nightly check
 gate exists, so nothing could merge a review PR safely, and nothing would stop an unsafe one."""
 import contextlib
 import copy
+import gzip
 import hashlib
 import io
 import json
@@ -224,7 +225,9 @@ class ChangedFiles(unittest.TestCase):
             self.assertEqual(sorted(gate.changed_files('HEAD^', 'HEAD')), ['code.py', 'docs/rechecks/x.md'])
             self.assertEqual(gate.main(['scope', '--base', 'HEAD^', '--head', 'HEAD']), 1)
             self.assertEqual(gate.changed_files('HEAD', 'HEAD'), [])
-            Path(temp, 'docs/rechecks/y.md').symlink_to('/etc/hosts'); git('add', '.'); git('commit', '-qm', 'c')
+            # A symlink made in the index: Windows refuses to create one on disk without a special right.
+            Path(temp, 'target').write_text('/etc/hosts'); blob = git('hash-object', '-w', 'target'); Path(temp, 'target').unlink()
+            git('update-index', '--add', '--cacheinfo', '120000,%s,docs/rechecks/y.md' % blob); git('commit', '-qm', 'c')
             self.assertRaises(ValueError, gate.changed_files, 'HEAD^', 'HEAD')
             Path(temp, 'packet.json').write_text('null'); git('add', '.'); git('commit', '-qm', 'd')
             self.assertRaises(ValueError, gate.show_json, 'HEAD', 'packet.json'); self.assertIsNone(gate.show_json('HEAD', 'none.json'))
@@ -276,7 +279,19 @@ class Wait(Fixture):
         self.assertEqual(self.decide(nightly=['success'])['decision'], 'wait')
 
 
+def small_publication():
+    """The dated seed cut down to one hero and role: small, and still a bundle the publisher accepts."""
+    seed = json.loads(gzip.decompress((ROOT / 'public-seed-gold.json.gz').read_bytes()))
+    row = seed['tier_list'][0]
+    return dict({k: seed[k] for k in ('schema', 'generated_at', 'bracket', 'sources')}, tier_list=[row],
+                heroes={row['slug']: {'roles': {row['role']: seed['heroes'][row['slug']]['roles'][row['role']]}}})
+
+
 class LiveVerification(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.publication = small_publication()
+
     def test_every_rank_must_carry_the_merged_packet_and_its_grades(self):
         ranks = {r: {'fingerprint': 'abc', 'tiers': {'adele/offlane': 'B'}} for r in gate.RANKS}
         self.assertEqual(gate.verified(ranks, 'abc', {'adele/offlane': 'B'}), [])
@@ -303,7 +318,7 @@ class LiveVerification(unittest.TestCase):
         return lambda url: files[url]
 
     def bundles(self, fingerprint='abc'):
-        return {r: {'bracket': {'segment': r}, 'heroes': {'adele': {}}, 'tier_list': [], 'guidance_fingerprint': fingerprint, 'guidance': {'meta_review': {'entries': [
+        return {r: {**self.publication, 'bracket': {'segment': r}, 'guidance_fingerprint': fingerprint, 'guidance': {'meta_review': {'entries': [
             {'slug': 'adele', 'role': 'offlane', 'tier': 'B'}]}}} for r in gate.RANKS}
 
     def test_a_live_site_whose_bundles_match_their_digests_verifies(self):
@@ -322,15 +337,24 @@ class LiveVerification(unittest.TestCase):
         good = self.bundles()['silver']
         packet = lambda entries: dict(good, guidance={'meta_review': {'entries': entries}})
         wrong = [self.bundles()['gold'], {'guidance_fingerprint': 'abc', 'bracket': [], 'guidance': []}, [good],
-                 dict(good, bracket='silver'), dict(good, heroes={}), dict(good, tier_list=None), dict(good, guidance=None),
+                 dict(good, bracket='silver'), dict(good, heroes={}), dict(good, tier_list=None),
+                 dict(good, tier_list=[]), dict(good, tier_list=[None]), dict(good, heroes=dict(good['heroes'], ghost=None)), dict(good, heroes=dict(good['heroes'], ghost={})),
+                 packet([{}]), packet([{'slug': 'adele', 'role': 'offlane'}]), packet([{'slug': 'adele', 'role': 'offlane', 'tier': 'Z'}]), dict(good, guidance=None),
                  dict(good, guidance_fingerprint=['abc']), packet([]), packet({'a': 1}), packet(['a'])]
         for bundle in wrong:
             ranks = gate.live_state(fetch=self.site(dict(self.bundles(), silver=bundle)))
             problems = gate.verified(ranks, 'abc', {}, ['gold', 'silver'])
             self.assertEqual(len(problems), 1, bundle); self.assertIn('silver', problems[0])
 
+    def test_a_rank_whose_source_was_discontinued_may_have_no_tier_rows(self):
+        after = {'status': 'discontinued', 'discontinued_after_patch': '1.18'}
+        bundle = dict(self.bundles()['paragon'], tier_list=[])
+        bundle['sources'] = dict(bundle['sources'], statz_tierlist=after, statz_hero_pages=after)
+        ranks = gate.live_state(fetch=self.site(dict(self.bundles(), paragon=bundle)))
+        self.assertEqual(gate.verified(ranks, 'abc', {}), [])
+
     def test_the_publishers_own_bundle_is_accepted_for_its_rank_only(self):
-        import gzip, static_publish
+        import static_publish
         seed = json.loads(gzip.decompress((ROOT / 'public-seed-gold.json.gz').read_bytes()))
         raw = json.dumps(dict(static_publish.public_bundle(seed), guidance_fingerprint='abc')).encode()
         entry = {'url': 'g.json', 'sha256': hashlib.sha256(raw).hexdigest(), 'status': 'available'}

@@ -437,6 +437,10 @@ class LiveManifestError(ValueError):
     """The live manifest itself cannot be read as a publication: no rank on it can be trusted."""
 
 
+def whole_grade(entry):
+    return isinstance(entry, dict) and isinstance(entry.get('slug'), str) and isinstance(entry.get('role'), str) and str(entry.get('tier')) in ORDER
+
+
 def live_rank(site, rank, cohort, fetch):
     """One manifest entry: its bundle's packet fingerprint and gold tiers, or why it can't be trusted.
     The bundle must be on this site, its bytes must match the sha256 the manifest declares (PRED-M11 F1), and it must be
@@ -475,8 +479,13 @@ def live_rank(site, rank, cohort, fetch):
     if segment != rank:
         return {'problem': '%s bundle is for rank %r' % (rank, segment)}
     entries = part(part(part(bundle, 'guidance', dict) or {}, 'meta_review', dict) or {}, 'entries', list)
+    try:   # the publisher's own rule, exceptions such as a discontinued source included (Codex verify of PR #285)
+        import static_publish
+        static_publish.validate_publication_bundle(bundle, rank)
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        return {'problem': '%s bundle is not one the publisher would publish (%s)' % (rank, str(error)[:200])}
     if not (part(bundle, 'heroes', dict) and isinstance(bundle.get('tier_list'), list) and part(bundle, 'guidance_fingerprint', str)
-            and entries and all(isinstance(e, dict) for e in entries)):
+            and entries and all(whole_grade(e) for e in entries) and all(isinstance(h, dict) and h for h in bundle['heroes'].values())):
         return {'problem': '%s bundle lacks its heroes, tier rows or reviewed packet' % rank}
     return {'fingerprint': bundle['guidance_fingerprint'], 'tiers': {'%s/%s' % (e.get('slug'), e.get('role')): e.get('tier') for e in entries}}
 
@@ -530,7 +539,8 @@ def verified(ranks, expected_fp, expected_tiers, required=None):
     if required is not None:
         required = set(required) | {'gold'}
         problems = ['%s was live before the merge and is missing now' % r for r in sorted(required) if r not in ranks]
-        ranks = {r: s for r, s in ranks.items() if r in required}
+        # A rank that was not live may stay so. One that is published now is checked like any other.
+        ranks = {r: s for r, s in ranks.items() if r in required or not s.get('absent')}
     else:
         problems = ['%s is missing from the live manifest' % r for r in RANKS if r not in ranks]
     problems += [s['problem'] for r, s in ranks.items() if s.get('problem')]
@@ -600,6 +610,13 @@ def verify_live(sha, tiers, required, minutes=VERIFY_MINUTES, state=None, sleep=
     if unknown:
         raise Unchecked('what the live site carries for %s is unknown: %s' % (sha, unknown))
     return problems
+
+
+def whole_no(data):
+    """Whether an answer of GitHub that says "not merged" is a whole one and says nothing else (Codex verify of PR #285)."""
+    head, base = data.get('head'), data.get('base')
+    return data.get('state') in ('open', 'closed') and 'merged_at' in data and data['merged_at'] is None \
+        and isinstance(head, dict) and bool(re.fullmatch(SHA, str(head.get('sha')))) and isinstance(base, dict) and bool(base.get('ref'))
 
 
 class RevertError(RuntimeError):
@@ -687,6 +704,8 @@ class GateOps:
         if others:
             return '%s changed its branch, not only %s' % (', '.join(others), owner)
         chain = [head] + [p.get('before') for p in pushes]
+        if not all(re.fullmatch(SHA, str(sha)) for sha in chain + [p.get('after') for p in pushes]):   # two missing links look alike
+            return 'GitHub does not show who pushed %s' % head
         if not pushes or len(pushes) >= 100 or any(p.get('ref') != ref for p in pushes) or [p.get('after') for p in pushes] != chain[:-1] or chain[-1] != '0' * 40:
             return 'GitHub does not show who pushed %s' % head
         checks = ask('commits/%s/check-runs?check_name=verify&per_page=100' % head)
@@ -697,7 +716,7 @@ class GateOps:
         now = pull()
         if (now['number'], now['base']['ref'], now['head']['sha'], 'refs/heads/' + now['head']['ref']) != (pr, 'main', head, ref):
             return 'this review PR no longer targets main at the head the gate checked'
-        if (now['state'], now['draft'], now['user']['login'], now['head']['repo']['full_name']) != ('open', False, owner, self.repo) \
+        if now['draft'] is not False or (now['state'], now['user']['login'], now['head']['repo']['full_name']) != ('open', owner, self.repo) \
                 or 'automated-review' not in [label['name'] for label in now['labels']]:
             return 'it is not an open automated-review PR of %s any more' % owner
         compared = ask('compare/%s...%s' % (main, head))
@@ -768,7 +787,9 @@ class GateOps:
             except MALFORMED:
                 data = None
             answer = data.get('merged') if isinstance(data, dict) and data.get('number') == pr else None
-            no = no + 1 if answer is False else 0
+            no = no + 1 if answer is False and whole_no(data) else 0
+            # An answer that names a merge time says it merged, whatever `merged` reads.
+            yes = yes or (answer is False and data.get('merged_at') is not None)
             if answer is True:
                 yes = True
                 try:
@@ -957,8 +978,7 @@ def merged_tiers(merge):
         guidance = packet.get('guidance') if packet else None
         review = guidance.get('meta_review') if isinstance(guidance, dict) else None
         rows = review.get('entries') if isinstance(review, dict) else None
-        if not (isinstance(rows, list) and rows and all(isinstance(r, dict) and isinstance(r.get('slug'), str) and isinstance(r.get('role'), str)
-                                                        and str(r.get('tier')) in ORDER for r in rows)
+        if not (isinstance(rows, list) and rows and all(whole_grade(r) for r in rows)
                 and len({(r['slug'], r['role']) for r in rows}) == len(rows)):
             raise ValueError('the reviewed grades of %s could not be read' % merge)
     base, head = (entries(packet, 'grades') for packet in packets)
