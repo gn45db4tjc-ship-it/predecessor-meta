@@ -17,9 +17,27 @@ class RoleReviewTests(unittest.TestCase):
         p.base.validate_guidance_packet(self.packet,None)
         plans=self.packet['guidance']['builds']
         # 1.18 build pass (owner's 28 Oct decision): four experimental plans retired, Wraith Support promoted.
-        # 1.18 strategy review (8 Nov): Kaelen Jungle added.
-        self.assertEqual(len({(r['slug'],r['role']) for r in plans}),93)
-        self.assertEqual(sum(bool(r.get('experimental_role')) for r in plans),2)
+        # 1.18 strategy review (8 Nov): Kaelen Jungle added. 21 Dec low-data review: Faith Support, Kaelen Support,
+        # Kaelen Offlane and Zinx Midlane added; after the PR 281 verification, every other offered hero and role (Morigesh
+        # Offlane, Yin Carry and nine experimental plans; Baron Valmont Offlane joins the supplement). 24 Dec: the first 1.19
+        # collection offered five more pairs (Skylar Midlane, TwinBlast Midlane, Grux Support, Mourn Offlane, Faith Midlane).
+        self.assertEqual(len({(r['slug'],r['role']) for r in plans}),113)
+        self.assertEqual(sum(bool(r.get('experimental_role')) for r in plans),16)
+
+    def test_every_hero_and_role_a_rank_offers_has_a_reviewed_plan(self):
+        # Owner's standing instruction of 21 Dec 2026 (STRATEGY-REVIEW-POLICY.md): every offered hero and role has a reviewed
+        # plan. The fixture lists the pairs each rank offered (engine roles) in the 21 Dec 2026 18:19 UTC publication; the
+        # dated supplement's plans (Baron Valmont) count only when they are on the build pass's patch, as the engine applies
+        # them. PR 281 verification found 12 pairs missing before this check; the 23 Dec 2026 collection (the first Statz
+        # labels 1.19) offered five more.
+        supplement=json.loads((p.base.TOOL_DIR/'patch-1.17.json').read_text(encoding='utf8'))
+        build_patch=self.packet['guidance']['build_patch_review']['patch']
+        planned={r['slug']+'/'+r['role'] for r in self.packet['guidance']['builds']}
+        planned|={r['slug']+'/'+r['role'] for r in supplement['plans'] if r.get('patch')==build_patch}
+        for name in ('offered-roles-2026-12-21.json','offered-roles-2026-12-23.json'):
+            offered=json.loads((Path(__file__).parent/'fixtures'/name).read_text(encoding='utf8'))
+            for rank,pairs in offered['ranks'].items():
+                with self.subTest(fixture=name,rank=rank):self.assertEqual(sorted(set(pairs)-planned),[])
 
     def test_missing_purchase_or_loadout_precondition_rejected(self):
         for field in ('items','perks','abilities'):
@@ -68,3 +86,60 @@ class RoleReviewTests(unittest.TestCase):
             self.assertEqual(first['cohorts']['gold']['sha256'],second['cohorts']['gold']['sha256'])
             self.assertEqual(p.load_publication(root,'gold')['generated_at'],b['generated_at'])
             self.assertEqual(p.load_publication(root,'gold')['sources'],b['sources'])
+
+
+class NewlyOfferedPlanTests(unittest.TestCase):
+    """24 Dec 2026 (Muse and Codex reviews of PR 281): the five plans for pairs the 23 Dec collection newly offered stay
+    experimental, and every packet plan's preconditions equal the Gold+ source text of that collection."""
+    NEW=(('skylar','midlane'),('twinblast','midlane'),('grux','support'),('mourn','offlane'),('faith','midlane'))
+
+    def setUp(self):
+        self.packet=json.loads((p.base.TOOL_DIR/'reviewed_guidance.json').read_text(encoding='utf8'))
+        self.plans={(r['slug'],r['role']):r for r in self.packet['guidance']['builds']}
+
+    def test_newly_offered_pairs_are_experimental_manual_plans(self):
+        for key in self.NEW:
+            with self.subTest(plan=key):
+                r=self.plans[key]
+                self.assertIs(r['experimental_role'],True);self.assertIs(r['auto_recommend'],False)
+                self.assertEqual(r['role_confidence'],'Experimental role; manual planning')
+                self.assertEqual(r['patch'],'1.19');self.assertEqual(r['patch_review']['result'],'changed')
+                self.assertNotIn('previous_review',r)
+
+    def test_preconditions_match_the_23_dec_gold_source_text(self):
+        # Muse review of 0a4f7ed: perks and the supplement's plans are checked too. An augment no source lists yet (absent
+        # from the fixture) is skipped, as the engine skips a precondition whose source field is missing.
+        import gzip
+        src=json.loads(gzip.decompress((Path(__file__).parent/'fixtures'/'gold-source-text-2026-12-23.json.gz').read_bytes()))
+        self.assertEqual(src['patch'],'1.19')
+        supplement=json.loads((p.base.TOOL_DIR/'patch-1.17.json').read_text(encoding='utf8'))['plans']
+        build_patch=self.packet['guidance']['build_patch_review']['patch']
+        plans=list(self.plans.items())+[((r['slug'],r['role'],'supplement'),r) for r in supplement if r.get('patch')==build_patch]
+        self.assertEqual(len(plans),len(self.plans)+2)
+        checked=0
+        for key,r in plans:
+            pre=r['source_preconditions']
+            with self.subTest(plan=key):
+                for k,text in pre['abilities'].items():self.assertEqual(text,src['abilities'][r['slug']][k],(key,k))
+                for name,fields in pre['items'].items():
+                    for field,value in fields.items():self.assertEqual(value,src['items'][name][field],(key,name,field))
+                for name,text in pre.get('perks',{}).items():
+                    if name in src['perks']:self.assertEqual(text,src['perks'][name],(key,name));checked+=1
+        self.assertGreater(checked,400)
+
+    def test_capability_reviews_on_1_19_match_the_23_dec_gold_text(self):
+        # Codex VERIFY-6 on afbc7ff: Kaelen's and Faith's capability reviews pinned older text, so they never activated.
+        # Every review on 1.19 must pin the 23 Dec Gold+ ability and augment text (an augment Gold+ lacks is skipped there).
+        import gzip
+        src=json.loads(gzip.decompress((Path(__file__).parent/'fixtures'/'gold-source-text-2026-12-23.json.gz').read_bytes()))
+        reviews=[r for r in self.packet['guidance']['capability_reviews'] if r['patch']=='1.19']
+        self.assertTrue({('kaelen','Neverending Chase'),('kaelen','Last Winter'),('faith','Libellus')}<={(r['slug'],r['augment']) for r in reviews})
+        for r in reviews:
+            with self.subTest(review=(r['slug'],r['augment'])):
+                self.assertEqual(r['ability_text'],src['abilities'][r['slug']][r['ability_key']])
+                if r['augment'] in src['perks']:self.assertEqual(r['augment_description'],src['perks'][r['augment']])
+
+    def test_faith_midlane_levels_binding_verse_first(self):
+        r=self.plans['faith','midlane']
+        self.assertIn('rank Binding Verse first',r['why'])
+        self.assertEqual(r['skill_priority'][0],'Primary') # skill_guide.js: Primary is Q, Binding Verse.

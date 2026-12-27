@@ -1,5 +1,11 @@
 # Scheduled reasoning reviews
 
+## Standing instruction (21 December 2026)
+
+The owner's words: "i want all available data in, tier lists updated (prioritize silver to platinum....so mainly gold), and AI reviewed builds. i definitely want the reviewed builds, especially for those with minimal data so far. and that can be standing instructions. review builds based off patch notes, characters, abilities, item details, etc to give the best recommended builds."
+
+So every hero and role the app offers gets a reviewed plan, including a role with little or no play data: such a plan is reasoned from the kit, the official notes and the item and blessing text, says so in its limitation, and never claims a win rate. "Offered" means every hero and role any rank's selector offers (engine `roles`), not only Gold+; a role with only a handful of games on one rank gets an experimental plan, never suggested automatically (`docs/rechecks/2026-12-21-1945.md`, checked by `tests/test_static_role_coverage.py` against the 21 Dec publication). This supersedes the 28 Oct 2026 parking of Akeron Support and Wukong Offlane and the 28 Oct retirement of Maco Midlane, which returns as an experimental plan. The same day the owner chose interim Gold+ grades for 1.19 on Statz's sample still labelled 1.18 (meta review `sample_patch`; `docs/rechecks/2026-12-21-1700.md`).
+
 ## Current scheduling decision (2 October 2026)
 
 The owner's decisions of 2 October 2026, in the owner's words. They supersede the
