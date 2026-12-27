@@ -5221,7 +5221,9 @@ def review_saved_sources(bundle):
     # 2.44.0: a changed reviewed packet is re-applied in full (grades, builds, notes) at publication, so a merged
     # review is visible at the next publication instead of the next collection. Source dates are unchanged.
     pred = bundle.get('pred_game_data')
-    full_possible = isinstance(pred,dict) and bool(pred.get('heroes')) and bundle_is_publishable(bundle)
+    # 27 Dec 2026: a collection that could not read Pred.gg at all has nothing of Pred.gg to re-apply, so its grades and
+    # notes are replayed too; before, only its build plans were, and new grades waited for a newer Windows collector.
+    full_possible = isinstance(pred,dict) and (bool(pred.get('heroes')) or pred_game_data_failed(pred)) and bundle_is_publishable(bundle)
     if full_possible and (bundle.get('tool_version')!=VERSION or bundle.get('guidance_fingerprint')!=guidance_fingerprint()):
         try:
             return full_review_replay(bundle)
@@ -5255,11 +5257,18 @@ def review_saved_sources(bundle):
 ENRICHMENT_NOTICE_SOURCES={'Official correction review','Official definition review','Statz build definitions'}
 
 
+def pred_game_data_failed(pred):
+    """A Pred.gg game-data collection that ran and failed outright: its audit trail is there and holds no kit, item, perk or
+    page record. A bundle without that audit trail doesn't count."""
+    kinds=('heroes','items','perks','records','role_data')
+    return pred.get('status')=='failed' and all(k in pred and not pred[k] for k in kinds)
+
+
 def full_review_replay(bundle):
     b=source_records_before_review(bundle)
     b['errors']=[e for e in b.get('errors',[]) if e.get('source') not in ENRICHMENT_NOTICE_SOURCES]
     enrich_bundle(b,b['official'])
-    apply_pred_game_data(b)
+    if not pred_game_data_failed(b['pred_game_data']):apply_pred_game_data(b)
     # As in a fresh collection, the same-patch supplement runs again after the Pred.gg pass, so its corrections see the
     # loadout rows only Pred.gg supplies (3 Oct 2026: Peal and Hellfire Strikes read "source field missing" otherwise).
     patch_support.apply(b, json.loads(guidance_packet_path().read_text(encoding='utf8')), validate_guidance_packet, clean_text, derive_capabilities)

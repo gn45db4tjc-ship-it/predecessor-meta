@@ -36,6 +36,30 @@ class PublicationGuidance(unittest.TestCase):
             self.assertEqual(r[key], b[key], key)                              # no source or sample date changes
         self.assertIs(p.base.review_saved_sources(r), r)                       # applied once
 
+    def test_grades_are_applied_when_pred_gg_could_not_be_read_at_all(self):
+        # 27 Dec 2026: Pred.gg was unreadable and the Windows collector still carried the previous packet, so each publication
+        # applied PR 281's build plans but not its 1.19 grades, on every rank.
+        b = collected(guidance_fingerprint='an-older-packet')
+        b['pred_game_data'] = {'status': 'failed', 'heroes': {}, 'items': {}, 'perks': {}, 'records': [], 'role_data': {}}
+        original = copy.deepcopy(b)
+        with patch.object(p.base, 'enrich_bundle', side_effect=enrich), patch.object(p.base, 'apply_pred_game_data') as pred:
+            r = p.base.review_saved_sources(b)
+            pred.assert_not_called()                                           # there is no Pred.gg record to apply
+        self.assertEqual(b, original)
+        self.assertEqual(r['guidance']['meta_review']['entries'], ['rechecked'])
+        self.assertEqual(r['guidance_fingerprint'], p.base.guidance_fingerprint())
+        for key in ('generated_at', 'sources', 'tier_list', 'errors', 'pred_game_data'):
+            self.assertEqual(r[key], b[key], key)
+        self.assertIs(p.base.review_saved_sources(r), r)
+
+    def test_a_partly_read_pred_gg_collection_without_kits_is_not_replayed_in_full(self):
+        for pred in ({'status': 'failed', 'heroes': {}, 'records': [{'url': 'https://pred.gg/items'}]}, {'status': 'partial', 'heroes': {}}, None):
+            b = collected(guidance_fingerprint='an-older-packet')
+            b['pred_game_data'] = pred
+            with self.subTest(pred=pred), patch.object(p.base, 'enrich_bundle') as e:
+                p.base.review_saved_sources(b)
+                e.assert_not_called()
+
     def test_an_unchanged_packet_on_the_same_version_is_left_alone(self):
         b = collected(guidance_fingerprint=p.base.guidance_fingerprint())
         with patch.object(p.base, 'enrich_bundle') as e:
