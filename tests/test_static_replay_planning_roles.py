@@ -35,5 +35,22 @@ class ReplayPlanningRoleTests(unittest.TestCase):
         self.assertNotIn('support', hero['role_evidence'])
 
 
+    def test_supplement_plan_role_is_selectable(self):
+        # Codex VERIFY-7 on eb85103: add_planning_roles runs before patch_support.apply appends the supplement's plans, so
+        # Valmont Offlane (patch-1.17.json) had an active plan but no selectable role on any rank.
+        data = m.patch_support.load()
+        plan = next(x for x in data['plans'] if (x['slug'], x['role']) == ('valmont', 'offlane'))
+        bundle = {'heroes': {'valmont': {'display_name': 'Baron Valmont', 'roles_order': ['midlane'], 'roles': {'midlane': {'status': 'ok'}},
+                                         'role_evidence': {}, 'abilities': []}},
+                  'guidance': {'builds': [], 'build_patch_review': {'patch': plan['patch']}}, 'official': {}}
+        with patch.object(m.patch_support, 'current', return_value=False):
+            m.patch_support.apply(bundle, self.packet, lambda *a: None, m.clean_text, m.derive_capabilities)
+        hero = bundle['heroes']['valmont']
+        self.assertEqual(hero['roles_order'], ['midlane', 'offlane'])
+        self.assertEqual(hero['roles']['midlane'], {'status': 'ok'})
+        self.assertEqual(hero['roles']['offlane']['status'], 'unavailable')  # no sample is invented
+        self.assertIn('planning role', hero['role_evidence']['offlane'])
+        self.assertTrue(any((b['slug'], b['role']) == ('valmont', 'offlane') for b in bundle['guidance']['builds']))
+
 if __name__ == '__main__':
     unittest.main()
