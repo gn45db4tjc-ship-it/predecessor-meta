@@ -186,7 +186,7 @@
     "recommendation_view.js": "e91043d234099c260802a1c35e76bc0e963a85cc030d7f73a5b5c0cdc7b7a559",
     "review_gate.py": "249514f03de92b9528886c74553113ee1ef389dcd47539e73d9b03aa512190cb",
     "review_queue.cjs": "4b791e5229ee4166fd9c9ebd64a4f602be3a65639cdd8a0a1b5b55784f960e0d",
-    "reviewed_guidance.json": "3307235c4bed229a330474940f770cbe7ca64c4bedaea0d14f100edd905f492c",
+    "reviewed_guidance.json": "d486e21a9862788497344b7f0537d2013fcf124d28b105bd612a71f067fd76a8",
     "shared_server.py": "1fff1e172f74d5764ed1ee9671fba59ec4c1eb7b4f87b0959eaf532602a339f7",
     "skill_guide.js": "d5b9d7c9d5cbb2d0bd5e41b2c9c9d73116caf9f0ef1e82cb58c211a4dc6c1312",
     "static_client.js": "37dd2053b6b6bc9cb002bfb9ead448791266f2cb13dde2129dbf754701339912",
@@ -278,7 +278,7 @@
     "tests/test_static_audit_regressions.py": "32e835801dfdff9fd1233078974f345e4cfbc9fada6e57e8e8a4e9376cefbe26",
     "tests/test_static_automatic_fallback.py": "938bb384e2ffd8591403f1728910aa208b4ac8ff2d1ba19be4377634020f8db4",
     "tests/test_static_broadcast.py": "c81c8a0778d1b51907f971aa166c45d0cbefdea909e2d84190c9dcc46b2697af",
-    "tests/test_static_build_patch_review.py": "7e3d3762d49458498bf8a468705070ec4c36658d970dcf5f8cafe8760413b7a0",
+    "tests/test_static_build_patch_review.py": "5466abb2eaa0c5374c892b6d183a3a080a52f5267a96579b961f15ea0bc50bef",
     "tests/test_static_cloud_primary.py": "269f65d0c54255b8f980bb9e4394b4b9194b8917f48dc17f98c8ae257fc01282",
     "tests/test_static_community_builds.py": "f90f8f473b806ccb2b694b8eb19b1f1cd022ffc58bdb87e577dc3906c5617c72",
     "tests/test_static_companion.py": "e3ebc6afb9c9ca6e87c82c6892a2a04684710b7883163f1fbc02ed36c102a5ca",
@@ -315,10 +315,10 @@
     "tests/test_static_replay_planning_roles.py": "91e4f591313cc98a8717227665096473d5203836f80e364489dfa80cfa456ba0",
     "tests/test_static_restore_live.py": "03a1803ad5239fce3a9766605498e71b327c24534919a79aaa9aae4195be9f10",
     "tests/test_static_review_gate.py": "9db1552b397137f5045325a5c7412c46c6e7a452c3ae5b19520c8d19624f94e3",
-    "tests/test_static_role_coverage.py": "7c236ccd63875044a7ed119cc701695de483ff5ac13c9f4476d4beaa6614f007",
+    "tests/test_static_role_coverage.py": "41e96c0be5af069d72fdb1ed330cbe1b66627aa41213891b76c9b43c24f4db01",
     "tests/test_static_scoped_movement.py": "541e3f242ec17fde939873e9080c4ba0ff6e6fb76515cbf4f969acfbe4d3a7ba",
     "tests/test_static_stage_packet.py": "135e2ae2dc51aeac170e5d3845112e9d6f67e6dc926ed7a9a49d5d847fc6921a",
-    "tests/test_static_strategy_review.py": "3fa3970e8f24755dc88a822c6c94ad5aea7592afcafe4f706b5143d54e2b89cc",
+    "tests/test_static_strategy_review.py": "759b2e3080cae726fc5d94379c6a469818fe5663a89197feda7dfde8e1deb9bb",
     "tests/test_static_visor_look.py": "f0736a04a2fbd534d1ad7b8cb9bdc25182939f43be35b9e2794ad850e605a57c",
     "tests/test_static_watchdog.py": "cc1d6032d14f0a4f9d89b3d3c6baa6b981fc5838160f19b0b4bc8a742a6f26fd",
     "tests/verification_guard.test.cjs": "bf449da15c3725ec7cc52f6cd0811f533f82c9dd3f9a907e3c9d0ce7066f68f2",
@@ -430,6 +430,8 @@
     "tests/test_static_receipt_rejection.py": "67ccc3e4aec3c757301c4740bca578f6c04bb098f753b713eb3b2cfc3844af5e",
     "tests/test_static_state_recovery.py": "db1936afad1bd44cc5ebddeb6efe8fa03214959fa2637ac89c96f8331f8dab25",
     "tests/test_static_watchdog_audit.py": "e3ba82d4b430ef027d7b31e8ef2d003c3e5338a5327f52324d320241b00823c2",
-    "tests/test_static_wrong_shaped_inputs.py": "b5f3818ec07c0758897960b7437f65ad6d8e2bd347081e19bd7e0e0bf9488632"
+    "tests/test_static_wrong_shaped_inputs.py": "b5f3818ec07c0758897960b7437f65ad6d8e2bd347081e19bd7e0e0bf9488632",
+    "docs/rechecks/2026-12-27-0915.md": "a25bc7d5dbca67e45eeb4d217ec99b330c590735512023ea1798f53b7eaff2d8",
+    "tests/fixtures/offered-roles-2026-12-26.json": "f89658c346247ade783a3aaa2483b8ea624a4ae4e3217f36d167a2e66806efce"
   }
 }

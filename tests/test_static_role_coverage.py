@@ -21,20 +21,21 @@ class RoleReviewTests(unittest.TestCase):
         # Kaelen Offlane and Zinx Midlane added; after the PR 281 verification, every other offered hero and role (Morigesh
         # Offlane, Yin Carry and nine experimental plans; Baron Valmont Offlane joins the supplement). 24 Dec: the first 1.19
         # collection offered five more pairs (Skylar Midlane, TwinBlast Midlane, Grux Support, Mourn Offlane, Faith Midlane).
-        self.assertEqual(len({(r['slug'],r['role']) for r in plans}),113)
-        self.assertEqual(sum(bool(r.get('experimental_role')) for r in plans),16)
+        # 27 Dec: Faith Carry, first offered in the 26 Dec collection.
+        self.assertEqual(len({(r['slug'],r['role']) for r in plans}),114)
+        self.assertEqual(sum(bool(r.get('experimental_role')) for r in plans),17)
 
     def test_every_hero_and_role_a_rank_offers_has_a_reviewed_plan(self):
         # Owner's standing instruction of 21 Dec 2026 (STRATEGY-REVIEW-POLICY.md): every offered hero and role has a reviewed
         # plan. The fixture lists the pairs each rank offered (engine roles) in the 21 Dec 2026 18:19 UTC publication; the
         # dated supplement's plans (Baron Valmont) count only when they are on the build pass's patch, as the engine applies
         # them. PR 281 verification found 12 pairs missing before this check; the 23 Dec 2026 collection (the first Statz
-        # labels 1.19) offered five more.
+        # labels 1.19) offered five more, and the 26 Dec 2026 one Faith Carry.
         supplement=json.loads((p.base.TOOL_DIR/'patch-1.17.json').read_text(encoding='utf8'))
         build_patch=self.packet['guidance']['build_patch_review']['patch']
         planned={r['slug']+'/'+r['role'] for r in self.packet['guidance']['builds']}
         planned|={r['slug']+'/'+r['role'] for r in supplement['plans'] if r.get('patch')==build_patch}
-        for name in ('offered-roles-2026-12-21.json','offered-roles-2026-12-23.json'):
+        for name in ('offered-roles-2026-12-21.json','offered-roles-2026-12-23.json','offered-roles-2026-12-26.json'):
             offered=json.loads((Path(__file__).parent/'fixtures'/name).read_text(encoding='utf8'))
             for rank,pairs in offered['ranks'].items():
                 with self.subTest(fixture=name,rank=rank):self.assertEqual(sorted(set(pairs)-planned),[])
@@ -89,9 +90,9 @@ class RoleReviewTests(unittest.TestCase):
 
 
 class NewlyOfferedPlanTests(unittest.TestCase):
-    """24 Dec 2026 (Muse and Codex reviews of PR 281): the five plans for pairs the 23 Dec collection newly offered stay
-    experimental, and every packet plan's preconditions equal the Gold+ source text of that collection."""
-    NEW=(('skylar','midlane'),('twinblast','midlane'),('grux','support'),('mourn','offlane'),('faith','midlane'))
+    """24 Dec 2026 (Muse and Codex reviews of PR 281): the five plans for pairs the 23 Dec collection newly offered,
+    and Faith Carry from the 26 Dec one, stay experimental, and every packet plan's preconditions equal the Gold+ source text of that collection."""
+    NEW=(('skylar','midlane'),('twinblast','midlane'),('grux','support'),('mourn','offlane'),('faith','midlane'),('faith','carry'))
 
     def setUp(self):
         self.packet=json.loads((p.base.TOOL_DIR/'reviewed_guidance.json').read_text(encoding='utf8'))
