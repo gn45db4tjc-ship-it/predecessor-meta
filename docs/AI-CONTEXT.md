@@ -26,7 +26,7 @@ Guidance must have actual evidence, date and review scope. Patch-only build revi
 - Each rank gets an engine-calculated tier for every hero and role from that rank's own current sample. It is labeled "Calculated" and never "Reviewed". Gold+ reviewed grades remain the editorial reference.
 - Reviews of builds and grades are queued automatically and run by a scheduled agent. A review PR merges itself when it passes the Phase 4 gate.
 - For this objective only, code may merge to main when every check passes, provided the live site verifies afterward and is reverted at once if it doesn't.
-- 28 Dec 2026: a site that has stopped updating says so, and keeps its reviewed grades with their date. A Statz-backed grade needs a sample that was fresh when the publication was collected (`statzSampleFresh`), not when the page is read.
+- 28 Dec 2026: a site that has stopped updating says so, and keeps its reviewed grades with their date. A Statz-backed grade needs a sample that was fresh when the publication was collected (`statzSampleFresh`), not when the page is read; only the website asks for that (`keepCollectedGrades`), the Windows app and exported snapshots don't.
 - Unchanged: Windows installs need the owner's separate approval; no paid APIs; Pred.gg access stops are never bypassed.
 
 ## Deployment and safe work

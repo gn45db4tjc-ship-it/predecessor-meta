@@ -4904,54 +4904,57 @@ probes.PW4 = async browser => {
   verdict('PW4', ['phone', 'desktop'].some(k => { const s = seen[k]; return !s.expected || !s.summary || !s.summary.includes(s.patch) || s.open || s.rows !== s.expected || s.judged; }), seen);
 };
 probes.NU1 = async browser => {
-  // A site that stopped updating (no publication and no patch check for over 30 hours) says so once, with the data's date
-  // and patch, and names no next attempt, collector or schedule. Old data on a site that still publishes, and a page that
-  // is offline, keep the earlier wording.
-  const misleading = /Next attempt|has not finished yet|has not checked in|more than 30 hours old|update target|Patch checks every|patch checks run every|update daily/i, seen = {};
-  for (const [k, options] of Object.entries({desktop: {viewport: {width: 1440, height: 900}}, phone: {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}}))
-    for (const [name, alive] of [['stopped', false], ['publishing', true]]) {
-      const context = await browser.newContext({serviceWorkers: 'block', ...options}), page = await context.newPage();
-      const at = Date.parse((await (await context.request.get(url + 'manifest.json')).json()).cohorts.gold.generated_at), now = at + 40 * 86400000;
-      await page.addInitScript(() => { const key = 'predecessor-companion-v1'; localStorage.setItem(key, JSON.stringify({...JSON.parse(localStorage.getItem(key) || '{}'), fullDetails: false})); });   // the phone as it opens by default
-      await page.clock.install({time: new Date(now)});
-      await page.route('**/manifest.json', async route => { const response = await route.fetch(), m = await response.json(), last = new Date(alive ? now - 3600000 : at).toISOString();
-        m.published_at = last; m.patch_check = {...m.patch_check, checked_at: last}; await route.fulfill({response, json: m}); });
-      await page.goto(url); await page.waitForFunction(() => !!B && !latestStatus.busy, null, {timeout: 120000});
-      const read = () => page.evaluate(() => { const out = {}; for (const r of ['meta', 'data']) { changeRoute(r); chrome(); const copy = document.body.cloneNode(true); copy.querySelectorAll('script,style').forEach(n => n.remove()); out[r] = copy.textContent.replace(/\s+/g, ' '); }
-        return {...out, material: document.querySelector('#material-notices')?.textContent || '', first: (changeRoute('meta'), chrome(), document.body.innerText), day: dayDate(B.generated_at), version: B.official.live.version, date: date(B.generated_at)}; });
-      const r = await read(), s = seen[k + ' ' + name] = {notes: r.material.match(/isn’t being updated right now/g)?.length || 0, dated: r.material.includes(r.date) && r.material.includes('v' + r.version),
-        visible: r.first.includes(k === 'phone' ? 'Not being updated · data from ' + r.day : 'The data shown is from ' + r.date), misleading: [r.meta, r.data].map(t => t.match(misleading)?.[0]).filter(Boolean)};
-      if (!alive) { await context.setOffline(true); s.offline = await page.evaluate(() => { chrome(); return /isn’t being updated/.test(document.querySelector('#material-notices')?.textContent || ''); }); }
-      await context.close();
-    }
-  // An open phone page follows a change by itself, without a navigation (Codex and Muse, PR 293): both dates count, the
-  // note needs no other warning on the page, and it goes when the site publishes again, a check fails or the page is offline.
-  {
-    const HOUR = 3600000, context = await browser.newContext({serviceWorkers: 'block', viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}), page = await context.newPage();
-    const at = Date.parse((await (await context.request.get(url + 'manifest.json')).json()).cohorts.gold.generated_at), now = at + 29 * HOUR;
-    await page.addInitScript(() => { const key = 'predecessor-companion-v1'; localStorage.setItem(key, JSON.stringify({...JSON.parse(localStorage.getItem(key) || '{}'), fullDetails: false})); });
+  // A site that stopped updating (no publication and no patch check for over 30 hours) says so once on Meta and Data (and on the
+  // hero page of the full layouts; the compact phone hero shows source dates only), with the data's date, and names no next attempt, collector or schedule. Old data on a site that still publishes, and a page
+  // that is offline, keep the earlier wording. Its reviewed grades stay (the page's engine is told to keep them).
+  const HOUR = 3600000, misleading = /Next attempt|has not finished yet|has not checked in|more than 30 hours old|update target|Patch checks every|patch checks run every|update daily/i, seen = {};
+  const phoneSize = {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true};
+  const kinds = {desktop: [{viewport: {width: 1440, height: 900}}, false], phone: [phoneSize, false], 'phone full': [phoneSize, true]};
+  const start = async (kind, now, serve) => {
+    const [options, full] = kinds[kind], context = await browser.newContext({serviceWorkers: 'block', ...options}), page = await context.newPage();
+    await page.addInitScript(full => { const key = 'predecessor-companion-v1'; localStorage.setItem(key, JSON.stringify({...JSON.parse(localStorage.getItem(key) || '{}'), fullDetails: full})); }, full);
     await page.clock.install({time: new Date(now)});
-    const serve = {published: at, checked: at, fail: false, saved: false};
     await page.route('**/manifest.json', async route => { if (serve.fail) return route.fulfill({status: 503, body: 'unavailable'}); const response = await route.fetch(), m = await response.json();
       m.published_at = new Date(serve.published).toISOString(); m.patch_check = {...m.patch_check, checked_at: new Date(serve.checked).toISOString()};
       if (serve.saved) m.cohorts.gold.saved_copy = true; await route.fulfill({response, json: m}); });
     await page.goto(url); await page.waitForFunction(() => !!B && !latestStatus.busy, null, {timeout: 120000});
-    const line = () => page.evaluate(() => /Not being updated · data from /.test(document.querySelector('#main').innerText));
+    // How often the page as shown (closed disclosures included, hidden regions not) states it. Reading changes nothing.
+    await page.evaluate(() => { window.statedOnPage = () => { const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let count = 0;
+      while (walk.nextNode()) { const el = walk.currentNode.parentElement; if (/^(SCRIPT|STYLE)$/.test(el.tagName) || !/n(o|’)t being updated/i.test(walk.currentNode.data)) continue;
+        const closed = [...document.querySelectorAll('details:not([open])')].filter(d => d.contains(el)); closed.forEach(d => { d.open = true; }); if (el.getClientRects().length) count++; closed.forEach(d => { d.open = false; }); }
+      return count; }; });
+    return {context, page};
+  };
+  const manifestContext = await browser.newContext(), at = Date.parse((await (await manifestContext.request.get(url + 'manifest.json')).json()).cohorts.gold.generated_at); await manifestContext.close();
+  for (const kind of Object.keys(kinds)) {
+    for (const alive of [false, true]) {
+      const now = at + 40 * 24 * HOUR, last = alive ? now - HOUR : at, {context, page} = await start(kind, now, {published: last, checked: last});
+      const s = seen[kind + (alive ? ' publishing' : ' stopped')] = await page.evaluate(async pattern => { const out = {stated: {}, misleading: [], dated: false}, bad = new RegExp(pattern, 'i');
+        for (const r of ['meta', 'data', 'hero']) { if (r === 'hero') openHero('argus', E.roles('argus')[0]); else changeRoute(r); chrome(); await new Promise(done => setTimeout(done, 0)); out.stated[r] = statedOnPage();
+          const copy = document.body.cloneNode(true); copy.querySelectorAll('script,style').forEach(n => n.remove()); const found = copy.textContent.match(bad); if (found) out.misleading.push(r + ': ' + found[0]); }
+        changeRoute('meta'); chrome(); const text = document.body.innerText; out.dated = text.includes('Not being updated · data from ' + dayDate(B.generated_at)) || text.includes('The data shown is from ' + date(B.generated_at) + ', on patch v' + B.official.live.version); return out; }, misleading.source);
+      await context.close();
+      s.bad = alive ? Object.values(s.stated).some(Boolean) || !s.misleading.length : ['meta', 'data', 'hero'].some(r => s.stated[r] !== (kind === 'phone' && r === 'hero' ? 0 : 1)) || !s.dated || s.misleading.length > 0;
+    }
+    // An open page follows a change by itself, without a navigation (Codex and Muse, PR 293): both dates count, it appears
+    // within five minutes of the 30 hours, and it goes when the site publishes again, a check fails or the page is offline.
+    const serve = {published: at, checked: at, fail: false, saved: false}, {context, page} = await start(kind, at + 30 * HOUR - 60000, serve);
+    const stated = () => page.evaluate(() => statedOnPage());
     const check = async change => { Object.assign(serve, change); const before = await page.evaluate(() => latestStatus.checkedAt || ''); await page.clock.runFor(1500);
       await page.evaluate(() => { window.dispatchEvent(new Event('online')); });
-      await page.waitForFunction(b => !latestStatus.busy && latestStatus.checkedAt !== b, before, {timeout: 60000}); await page.clock.runFor(1500); return line(); };
-    const open = seen.open = {before: await line()};
-    open.saved_statistics = await page.evaluate(() => !!E.displayPerformancePolicy().saved);
-    await page.clock.runFor(2 * HOUR); open.crossed = await line();   // no reload, no navigation: the page's own five-minute check
-    const late = at + 31 * HOUR;
-    open.patch_check_recent = await check({checked: late}); open.stopped_again = await check({checked: at}); open.publication_recent = await check({published: late});
-    open.stopped = await check({published: at}); open.check_failed = await check({fail: true}); open.recovered = await check({fail: false});
-    open.saved_copy = await check({saved: true}); open.fresh_copy = await check({saved: false});
-    open.connection_lost = await page.evaluate(() => { connectionLost = true; redrawForEvidence(); return /Not being updated/.test(document.querySelector('#main').innerText); });
+      await page.waitForFunction(b => !latestStatus.busy && latestStatus.checkedAt !== b, before, {timeout: 60000}); await page.clock.runFor(1500); return stated(); };
+    const o = seen[kind + ' open'] = {before: await stated(), saved_statistics: await page.evaluate(() => !!E.displayPerformancePolicy().saved)}, late = at + 30 * HOUR;
+    await page.clock.runFor(5 * 60000 + 1000); await page.waitForFunction(() => !latestStatus.busy, null, {timeout: 60000}); await page.clock.runFor(1500); o.crossed = await stated();
+    o.patch_check_recent = await check({checked: late}); o.stopped_again = await check({checked: at}); o.publication_recent = await check({published: late});
+    o.stopped = await check({published: at}); o.check_failed = await check({fail: true}); o.recovered = await check({fail: false});
+    o.saved_copy = await check({saved: true}); o.fresh_copy = await check({saved: false});
+    await context.setOffline(true); await page.waitForFunction(() => !navigator.onLine); await page.clock.runFor(1500); o.offline = await stated();
+    await context.setOffline(false); await page.waitForFunction(() => navigator.onLine && !latestStatus.busy); await page.clock.runFor(1500); o.online = await check({});
+    o.connection_lost = await page.evaluate(() => { connectionLost = true; redrawForEvidence(); return statedOnPage(); });
     await context.close();
+    o.bad = o.saved_statistics || ['before', 'patch_check_recent', 'publication_recent', 'check_failed', 'saved_copy', 'offline', 'connection_lost'].some(k => o[k] !== 0) || ['crossed', 'stopped_again', 'stopped', 'recovered', 'fresh_copy', 'online'].some(k => o[k] !== 1);
   }
-  const o = seen.open, wrong = [o.before, o.patch_check_recent, o.publication_recent, o.check_failed, o.saved_copy, o.connection_lost].some(Boolean) || ![o.crossed, o.stopped_again, o.stopped, o.recovered, o.fresh_copy].every(Boolean);
-  verdict('NU1', wrong || ['desktop', 'phone'].some(k => { const a = seen[k + ' stopped'], b = seen[k + ' publishing']; return a.notes !== 1 || !a.dated || !a.visible || b.visible || a.misleading.length || a.offline || b.notes || !b.misleading.length; }), seen);
+  verdict('NU1', Object.values(seen).some(s => s.bad), seen);
 };
 (async () => {
   let server = null;

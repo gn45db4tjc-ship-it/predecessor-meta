@@ -53,7 +53,8 @@
       'item metadata unavailable': 'The reviewed build cannot be checked: its item details are unavailable.',
       'incompatible blessing tree': 'The reviewed build uses blessings from an incompatible tree.'})[s] || 'The reviewed build is not active (' + s + ').';
   }
-  function create(bundle) {
+  // keepCollectedGrades: the website passes it; see statzSampleFresh.
+  function create(bundle, {keepCollectedGrades=false} = {}) {
     const heroes = bundle?.heroes || {}, fitCache = new Map(), plannedKitCache=new Map(), heroIds=new Map(Object.entries(bundle?.heroes||{}).map(([slug,h])=>[h,slug]));
     const pairMap = Array.isArray(bundle?.pairs) ? Object.fromEntries(bundle.pairs.map(p=>[key(p.a,p.b),p])) : bundle?.pairs || {};
     const sequenceIndex=new Map((bundle?.guidance?.sequence_review?.abilities||[]).map(r=>[r.slug+'|'+r.key,r]));
@@ -633,15 +634,18 @@
       }
       calculatedCache.set(key,result);return result;
     }
+    const isoDateTime=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(v)?Date.parse(v):NaN;   // a zoned ISO date-time, or NaN
     // A Statz-backed grade needs a usable (all pages, or a reconciled partial whose failures are other heroes) and fresh
     // Statz collection, and this role's own observation must be fresh too; a saved or dateless sample never activates it.
     function statzSampleFresh(slug,role){
-      const pages=bundle.sources?.statz_hero_pages,obs=bundle.heroes?.[slug]?.roles?.[role],collected=Date.parse(bundle.generated_at),now=Date.now();
-      // Fresh when this publication was collected, not when it is read (owner's decision of 28 Dec 2026): on a site that is no
-      // longer updated, a grade stays with its date and the page says so. An old sample inside a newer publication still fails.
-      // A publication without a readable collection date cannot show that its sample was fresh then.
-      if(!Number.isFinite(collected))return false;
-      const asOf=Math.min(collected,now),fresh=s=>['current','aging'].includes(sourceCurrency(s,asOf).state);
+      const pages=bundle.sources?.statz_hero_pages,obs=bundle.heroes?.[slug]?.roles?.[role];
+      // On the website a sample must have been fresh when this publication was collected, not when it is read (owner's
+      // decision of 28 Dec 2026): when the site is no longer updated, a grade stays with its date and the page says so. The
+      // Windows app and exported snapshots, which can't say that, keep judging by the time of reading. An old sample inside
+      // a newer publication still fails, and so does a publication without a zoned collection date.
+      const collected=isoDateTime(bundle.generated_at),now=Date.now();
+      if(keepCollectedGrades&&!Number.isFinite(collected))return false;
+      const asOf=keepCollectedGrades?Math.min(collected,now):now,fresh=s=>['current','aging'].includes(sourceCurrency(s,asOf).state);
       return statzPagesUsable(pages)&&fresh(pages)&&obs?.status==='ok'&&fresh({status:'ok',fetched_at:obs.fetched_at||pages.fetched_at});
     }
     // A Statz-backed grade also needs the role row to name its own cohort (PR 281 verification): its own page date, its own
@@ -671,8 +675,7 @@
       // A Statz grade never activates on a role sample older than the one it was judged on (24 Dec 2026, Muse review of
       // PR 281): once a review is rechecked on a newer sample, an earlier collection, whichever label it carries, is outside it.
       // Only a zoned ISO timestamp counts: Date.parse also reads '5' or 'Dec 1', which let a grade activate (Codex VERIFY-7).
-      const isoTime=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(v)?Date.parse(v):NaN;
-      const judgedAt=isoTime(row.evidence?.fetched_at),seenAt=isoTime(bundle.heroes?.[slug]?.roles?.[role]?.fetched_at);
+      const judgedAt=isoDateTime(row.evidence?.fetched_at),seenAt=isoDateTime(bundle.heroes?.[slug]?.roles?.[role]?.fetched_at);
       const notOlder=!statz||(Number.isFinite(judgedAt)&&Number.isFinite(seenAt)&&seenAt>=judgedAt);
       const cohortOK=statz?review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.bracket?.label&&(review.patch===bundle.patch||(interim&&review.sample_patch===bundle.patch))&&notOlder:
         review.bracket===bundle.bracket?.segment&&review.bracket_label===bundle.scoped_statistics?.bracket_label&&review.patch===bundle.scoped_statistics?.patch&&bundle.scoped_statistics?.gameModes?.length===1&&bundle.scoped_statistics.gameModes[0]===review.mode;
