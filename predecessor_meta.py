@@ -5413,9 +5413,9 @@ def pred_failure_record(detail,seconds,heroes,roles,kept_list=True):
 def pred_read_nothing(bundle):
     """True only when the saved bundle shows that its Pred.gg game-data collection ran and read nothing, so a replay has no
     Pred.gg data to re-apply. The record must equal the collector's own failure record, and the rest of the bundle must agree
-    with it. Anything else, damage included, is False. The cases are listed on PR 288 (28 Dec 2026)."""
+    with it. Anything else, damage included, is False. The cases are listed in Issue 287 (28 Dec 2026)."""
     same=lambda x,y:json.dumps(x,sort_keys=True)==json.dumps(y,sort_keys=True)   # 0, 0.0, false and null all differ
-    clock=lambda v:type(v) in (int,float) and math.isfinite(v) and v>=0 and round(v,2)==v
+    clock=lambda v:type(v) is float and math.isfinite(v) and v>=0 and round(v,2)==v
     count=lambda v,least,most:type(v) is int and least<=v<=most
     try:
         pred=bundle['pred_game_data'];coverage=pred['coverage'];error=pred['errors'][0]
@@ -5431,7 +5431,7 @@ def pred_read_nothing(bundle):
         if written and kept_list!=(tuple(map(int,written.groups()))>=(2,52,1)):return False
         if not same(pred,pred_failure_record(error['detail'],pred['seconds'],coverage['expected_heroes'],coverage['expected_roles'],kept_list)):return False
         source=bundle['sources']['pred_game_data']
-        if not clock(source['secs']) or source['secs']!=pred['seconds']:return False
+        if not same(source['secs'],pred['seconds']):return False
         if not same(source,{'status':'failed','url':PRED_BASE,'secs':source['secs'],'fetched_at':None}):return False
         if not same([e for e in bundle['errors'] if e.get('source')==error['source']],[error]):return False
         return pred_statistics_unread(bundle) and not pred_overlay_present(bundle)
@@ -5444,6 +5444,7 @@ def pred_statistics_unread(bundle):
     these containers and this address, so a record without them is damaged."""
     scoped=bundle['scoped_statistics'];source=bundle['sources']['pred_scoped']
     if scoped['source']!='Pred.gg' or source['url']!=PRED_BASE+'/heroes':return False
+    if scoped.get('method')!=source.get('method') or type(scoped['seconds']) is not float or type(source['secs']) is not float or scoped['seconds']!=source['secs']:return False
     if any(type(scoped[k]) is not t for k,t in (('rows',list),('records',list),('errors',list),('hero_wide',dict))):return False
     if scoped['status']!='failed' or source['status']!='failed' or source.get('fetched_at') is not None:return False
     if any(scoped.get(k) for k in ('rows','records','hero_wide','cohort_confirmed','not_on_roster','version_id','versions','patch','ranks','shown_version','definition_version')):return False
@@ -5452,8 +5453,10 @@ def pred_statistics_unread(bundle):
 
 def pred_overlay_present(bundle):
     """Whether Pred.gg game data was kept from before or applied to a hero, ability, item, perk, correction or the loadout."""
-    kept=(bundle.get('retained_sources',{}),(bundle.get('collector') or {}).get('retained_from',{}))
-    if any(k is not None and (not isinstance(k,dict) or 'pred' in k) for k in kept):return True
+    # An absent marker says nothing was kept. A null one is damage: no writer leaves it, so it says nothing either way.
+    collector=bundle.get('collector',{});kept=(bundle.get('retained_sources',{}),collector.get('retained_from',{}))
+    if any(not isinstance(k,dict) or 'pred' in k for k in kept):return True
+    if any(bundle.get(k,()) is None for k in ('corrections','mechanics_resolutions','loadout_catalog')):return True
     heroes=list(bundle['heroes'].values());definitions=[*bundle.get('items',{}).values(),*bundle.get('perks',{}).values()]
     records=heroes+[a for h in heroes for a in h.get('abilities') or []]+definitions
     if any(k.startswith('pred_') or k in ('previous_abilities','previous_classes','previous_source','available_current_patch') for r in records for k in r):return True

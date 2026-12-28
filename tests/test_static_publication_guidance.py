@@ -31,8 +31,8 @@ def unread(**extra):
     """A saved bundle whose Pred.gg game-data collection failed outright, with the record the collector itself writes."""
     b = collected(guidance_fingerprint='an-older-packet', collector={'host': 'windows', 'tool_version': '2.59.0'})
     del b['pred_game_data'], b['sources']['pred_game_data']
-    b['scoped_statistics'] = {'source': 'Pred.gg', 'status': 'failed', 'roles': {}, 'hero_wide': {}, 'rows': [], 'records': [], 'errors': []}
-    b['sources']['pred_scoped'] = {'url': 'https://pred.gg/heroes', 'status': 'failed', 'fetched_at': None}
+    b['scoped_statistics'] = {'source': 'Pred.gg', 'status': 'failed', 'roles': {}, 'hero_wide': {}, 'rows': [], 'records': [], 'errors': [], 'seconds': 0.5}
+    b['sources']['pred_scoped'] = {'url': 'https://pred.gg/heroes', 'status': 'failed', 'fetched_at': None, 'secs': 0.5}
     b['heroes']['unit-test-fixture'].update(roles_order=['jungle'], role_evidence={'jungle': 'statz.gg role sample'})
     p.base.attach_pred_game_data(b, pages=Unreadable())
     b.update(extra)
@@ -114,8 +114,9 @@ class PublicationGuidance(unittest.TestCase):
         grown['heroes']['unit-test-fixture']['role_evidence']['carry'] = 'Reviewed planning role (1.19); active'
         warned = copy.deepcopy(b)
         warned['errors'].append({'source': 'Pred.gg API', 'severity': 'warning', 'detail': 'token expires soon'})
-        tables = changed(b, ('scoped_statistics',), {'source': 'Pred.gg', 'errors': [], 'status': 'failed', 'method': 'page_table', 'cohort_confirmed': False, 'rows': [], 'records': [],
+        tables = changed(b, ('scoped_statistics',), {'source': 'Pred.gg', 'errors': [], 'seconds': 0.5, 'status': 'failed', 'method': 'page_table', 'cohort_confirmed': False, 'rows': [], 'records': [],
                                                     'hero_wide': {}, 'roles': {'carry': {'status': 'failed', 'url': 'x', 'error': 'x'}}})
+        tables['sources']['pred_scoped']['method'] = 'page_table'
         for name, good in (('slow', slow), ('no detail', quiet), ('nine keys, no collector', changed(older, ('collector',), GONE)),
                            ('ten keys, no collector', changed(b, ('collector',), GONE)),
                            ('nine keys, 2.52.0', changed(older, ('collector', 'tool_version'), '2.52.0')),
@@ -133,7 +134,7 @@ class PublicationGuidance(unittest.TestCase):
         cases = [('record ' + repr(v), changed(b, ('pred_game_data',), v)) for v in wrong]
         for key, value in record.items():
             for v in wrong:
-                if not same(v, value) and not (key == 'seconds' and v == 0 and type(v) is int):
+                if not same(v, value):
                     cases.append((key + ' ' + repr(v), changed(b, ('pred_game_data', key), v)))
         for key in record['coverage']:
             for v in wrong + (0.0, 10**6):
@@ -154,7 +155,7 @@ class PublicationGuidance(unittest.TestCase):
                 c['errors'][-1] = copy.deepcopy(c['pred_game_data']['errors'][0])
                 cases.append(('error ' + key + ' ' + repr(v), c))
         cases.append(('two errors', changed(b, ('pred_game_data', 'errors'), record['errors'] * 2)))
-        for v in (-1, 0.001, True, None, '0', float('nan'), float('inf')):
+        for v in (-1, 0, 5, 0.001, True, None, '0', float('nan'), float('inf')):
             cases.append(('both clocks ' + repr(v), changed(changed(b, ('pred_game_data', 'seconds'), v), ('sources', 'pred_game_data', 'secs'), v)))
         cases += [('nine keys, 2.59.0', changed(b, ('pred_game_data', 'coverage', 'kept_from_previous'), GONE)),
                   ('ten keys, 2.52.0', changed(b, ('collector', 'tool_version'), '2.52.0'))]
@@ -174,7 +175,13 @@ class PublicationGuidance(unittest.TestCase):
         cases += [('errors ' + repr(v)[:40], dict(b, errors=v)) for v in (None, {}, [], others, others + [mine, mine], others + [dict(mine, detail='x')],
                   others + [mine, dict(mine, detail='x')], others + [dict(mine, severity='warning')], others + [dict(mine, more=1)], b['errors'] + [None], b['errors'] + ['x'])]
         cases += [('retained ' + repr(v), dict(b, retained_sources={'pred': v})) for v in (None, {}, {'mechanics_fetched_at': 'x'})]
-        cases += [('retained is ' + repr(v), dict(b, retained_sources=v)) for v in (False, [], 'x')]
+        cases += [('retained is ' + repr(v), dict(b, retained_sources=v)) for v in (None, False, [], 'x')]
+        cases += [('retained from ' + repr(v), changed(b, ('collector', 'retained_from'), v)) for v in (None, False, [], 'x')]
+        cases += [(key + ' null', dict(b, **{key: None})) for key in ('collector', 'corrections', 'mechanics_resolutions', 'loadout_catalog')]
+        cases += [('scoped clock ' + repr(v), changed(b, ('scoped_statistics', 'seconds'), v)) for v in (GONE, None, 0, 0.6, '0.5')]
+        cases += [('scoped source clock ' + repr(v), changed(b, ('sources', 'pred_scoped', 'secs'), v)) for v in (GONE, None, 0, 0.6)]
+        cases += [('scoped clocks %r %r' % (x, y), changed(changed(b, ('scoped_statistics', 'seconds'), x), ('sources', 'pred_scoped', 'secs'), y)) for x, y in ((5, 5), (5.0, 5), (5, 5.0))]
+        cases += [('scoped method', changed(b, ('scoped_statistics', 'method'), 'page_table')), ('source method', changed(b, ('sources', 'pred_scoped', 'method'), 'page_table'))]
         cases += [('retained from', changed(b, ('collector', 'retained_from'), {'pred': 'windows'}))]
         hero = next(iter(b['heroes']))
         for key in ('pred_source', 'pred_image_url', 'pred_attributes', 'pred_main_attributes', 'previous_abilities', 'previous_classes'):
