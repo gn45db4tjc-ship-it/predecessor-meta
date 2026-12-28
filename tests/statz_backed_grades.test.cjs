@@ -177,3 +177,29 @@ test('the grade dialog labels the judged sample and names a different loaded lab
   assert.match(line, /shown on a sample labelled \$\{esc\(r\.current\.patch\)\}/);
   assert.doesNotMatch(line, /sample\$\{r\.current\?\.patch\?` labelled/);
 });
+
+test('on the website a grade stays when the whole publication gets old, because its sample was fresh when collected', () => {
+  const at = days => new Date(Date.now() - days * 24 * 3600000).toISOString(), site = {keepCollectedGrades: true};
+  const aged = (collected, sample, options) => {
+    const b = bundle(); b.generated_at = typeof collected === 'string' ? collected : at(collected);
+    b.sources.statz_hero_pages.fetched_at = at(sample); b.heroes.strong.roles.jungle.fetched_at = at(sample);
+    b.guidance.meta_review.entries[0].evidence.fetched_at = at(sample + 1);
+    return M.create(b, options).metaReview('strong', 'jungle');
+  };
+  assert.equal(aged(90, 90.5, site).active, true); assert.equal(aged(90, 90.5, site).tier, 'A');
+  assert.equal(aged(90, 93, site).active, false, 'a sample already old at collection stays out');
+  assert.equal(aged(0, 3, site).active, false, 'an old sample in a fresh publication stays out');
+  assert.equal(aged(-1, 3, site).active, false, 'a publication dated in the future does not make an old sample fresh');
+  assert.equal(aged(0, 0.1, site).active, true);
+  for (const date of ['', 'Dec 27, 2026', at(0).slice(0, 10), at(0).slice(0, 19)]) assert.equal(aged(date, 0.1, site).active, false, 'not a zoned collection date: ' + date);
+  assert.equal(aged(90, 90.5).active, false, 'the Windows app and exported snapshots judge by the time of reading');
+  assert.equal(aged(0, 0.1).active, true);
+});
+
+test('only the website asks to keep collected grades, and it does so for every engine it builds from data', () => {
+  const read = file => require('fs').readFileSync(require('path').join(__dirname, '..', file), 'utf8'), site = read('static_client.js');
+  assert.match(site, /const GRADES = \{keepCollectedGrades: true\};/);
+  const calls = [...site.matchAll(/MetaEngine\.create\(([^)]*)\)/g)].map(m => m[1]);
+  assert.ok(calls.includes('B, GRADES') && calls.every(c => c === 'null' || /, GRADES$/.test(c)), calls.join(' | '));
+  assert.doesNotMatch(read('ui.js') + read('mobile.js') + read('companion_simple.js'), /keepCollectedGrades/);
+});
