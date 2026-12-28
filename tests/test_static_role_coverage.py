@@ -128,6 +128,20 @@ class NewlyOfferedPlanTests(unittest.TestCase):
                     if name in src['perks']:self.assertEqual(text,src['perks'][name],(key,name));checked+=1
         self.assertGreater(checked,400)
 
+    def test_faith_carry_matches_every_rank_that_lists_faith(self):
+        # Muse review of PR 288: the plan must activate on Bronze+ to Master+, so its exact text is compared with each of those
+        # ranks' own collection.
+        src=json.loads((Path(__file__).parent/'fixtures'/'faith-carry-source-text-2026-12-27.json').read_text(encoding='utf8'))
+        self.assertEqual(sorted(src['ranks']),['bronze','diamond','gold','master','platinum','silver'])
+        plan=self.plans['faith','carry'];pre=plan['source_preconditions']
+        self.assertEqual(plan['patch'],src['patch'])
+        for rank,row in src['ranks'].items():
+            text=src['texts'][row['text']]
+            with self.subTest(rank=rank):
+                self.assertEqual(text['abilities'],pre['abilities']);self.assertEqual(text['items'],pre['items'])
+                self.assertEqual(text['perks'],pre['perks'])
+                self.assertTrue(all(i['completed_item'] for n,i in text['items'].items() if n in plan['core']+plan['finish']))
+
     def test_capability_reviews_on_1_19_match_the_23_dec_gold_text(self):
         # Codex VERIFY-6 on afbc7ff: Kaelen's and Faith's capability reviews pinned older text, so they never activated.
         # Every review on 1.19 must pin the 23 Dec Gold+ ability and augment text (an augment Gold+ lacks is skipped there).

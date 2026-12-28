@@ -52,11 +52,23 @@ class PublicationGuidance(unittest.TestCase):
             self.assertEqual(r[key], b[key], key)
         self.assertIs(p.base.review_saved_sources(r), r)
 
-    def test_a_partly_read_pred_gg_collection_without_kits_is_not_replayed_in_full(self):
-        for pred in ({'status': 'failed', 'heroes': {}, 'records': [{'url': 'https://pred.gg/items'}]}, {'status': 'partial', 'heroes': {}}, None):
+    def test_a_partly_read_or_malformed_pred_gg_collection_is_not_replayed_in_full(self):
+        # Codex verify of fa51055: null audit fields and a populated raw item catalog were taken for "nothing was read". Each
+        # case changes one thing in an audit trail that is otherwise the outright failure above.
+        failed = {'status': 'failed', 'heroes': {}, 'items': {}, 'perks': {}, 'records': [], 'role_data': {}}
+        self.assertTrue(p.base.pred_game_data_failed(failed))
+        self.assertTrue(p.base.pred_game_data_failed(dict(failed, errors=[{'source': 'Pred.gg game data'}], seconds=1.5, coverage={'hero_kits': 0})))
+        cases = [None, [], dict(failed, status='partial'), dict(failed, status='ok')]
+        for key, read in (('items', {'x': {}}), ('perks', {'x': {}}), ('records', [{'url': 'https://pred.gg/items'}]), ('role_data', {'x': {}})):
+            cases += [dict(failed, **{key: read}), dict(failed, **{key: None}), {k: v for k, v in failed.items() if k != key}]
+        cases += [dict(failed, heroes=None), dict(failed, records={}), dict(failed, items=[])]
+        cases += [dict(failed, items_catalog={'rows': [{'slug': 'x'}]}), dict(failed, eternals_catalog={'rows': [{'slug': 'x'}]}),
+                  dict(failed, cohort={'patch': '1.19'}), dict(failed, assets=['https://pred.gg/x.png'])]
+        for pred in cases:
             b = collected(guidance_fingerprint='an-older-packet')
             b['pred_game_data'] = pred
             with self.subTest(pred=pred), patch.object(p.base, 'enrich_bundle') as e:
+                self.assertFalse(p.base.pred_game_data_failed(pred))
                 p.base.review_saved_sources(b)
                 e.assert_not_called()
 

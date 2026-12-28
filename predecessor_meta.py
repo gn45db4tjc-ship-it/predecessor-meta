@@ -5393,9 +5393,12 @@ ENRICHMENT_NOTICE_SOURCES={'Official correction review','Official definition rev
 
 def pred_game_data_failed(pred):
     """A Pred.gg game-data collection that ran and failed outright: its audit trail is there and holds no kit, item, perk or
-    page record. A bundle without that audit trail doesn't count."""
-    kinds=('heroes','items','perks','records','role_data')
-    return pred.get('status')=='failed' and all(k in pred and not pred[k] for k in kinds)
+    page record, and nothing else read from Pred.gg (a raw catalog, a cohort, an asset list). A bundle whose audit trail is
+    missing or malformed (null, or another type) doesn't count."""
+    if not isinstance(pred,dict) or pred.get('status')!='failed':return False
+    kinds={'heroes':dict,'items':dict,'perks':dict,'role_data':dict,'records':list}
+    if any(type(pred.get(k)) is not t or pred[k] for k,t in kinds.items()):return False
+    return not any(pred.get(k) for k in ('items_catalog','eternals_catalog','cohort','assets','not_on_roster'))
 
 
 def full_review_replay(bundle):
