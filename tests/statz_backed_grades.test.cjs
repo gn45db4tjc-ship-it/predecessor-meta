@@ -177,3 +177,19 @@ test('the grade dialog labels the judged sample and names a different loaded lab
   assert.match(line, /shown on a sample labelled \$\{esc\(r\.current\.patch\)\}/);
   assert.doesNotMatch(line, /sample\$\{r\.current\?\.patch\?` labelled/);
 });
+
+test('a grade stays when the whole publication gets old, because its sample was fresh when collected', () => {
+  const at = days => new Date(Date.now() - days * 24 * 3600000).toISOString();
+  const aged = (collected, sample) => {
+    const b = bundle(); b.generated_at = at(collected);
+    b.sources.statz_hero_pages.fetched_at = at(sample); b.heroes.strong.roles.jungle.fetched_at = at(sample);
+    b.guidance.meta_review.entries[0].evidence.fetched_at = at(sample + 1);
+    return M.create(b).metaReview('strong', 'jungle');
+  };
+  assert.equal(aged(90, 90.5).active, true); assert.equal(aged(90, 90.5).tier, 'A');
+  assert.equal(aged(90, 93).active, false, 'a sample already old at collection stays out');
+  assert.equal(aged(0, 3).active, false, 'an old sample in a fresh publication stays out');
+  assert.equal(aged(-1, 3).active, false, 'a publication dated in the future does not make an old sample fresh');
+  const undated = bundle(); delete undated.generated_at; undated.sources.statz_hero_pages.fetched_at = at(3);
+  assert.equal(M.create(undated).metaReview('strong', 'jungle').active, false);
+});

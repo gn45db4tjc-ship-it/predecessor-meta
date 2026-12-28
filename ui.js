@@ -746,6 +746,7 @@ function buildRulesHTML(){return `<details><summary>How build recommendations wo
 // 2.46.0 (freshness Phase 5): why shown data is old and when the next attempt is, for stale-type labels. The website
 // fills it from its published manifest (static_client.js); elsewhere it is null and labels keep their dates.
 function staleWhyNext(){return null;}
+function siteStoppedLine(){return '';}   // the website replaces it (static_client.js)
 const TIER_ORDER={S:0,A:1,B:2,C:3,D:4},CALCULATED_METHOD_URL='https://github.com/gn45db4tjc-ship-it/predecessor-meta/blob/main/docs/CALCULATED-TIERS.md';
 function calculatedTier(slug,role){try{return E.calculatedTier?.(slug,role)||null;}catch{return null;}}
 function reviewCoversRank(){return !!B?.guidance?.meta_review&&B.guidance.meta_review.bracket===B.bracket?.segment;}

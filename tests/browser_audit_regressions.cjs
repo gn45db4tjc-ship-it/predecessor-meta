@@ -4903,6 +4903,29 @@ probes.PW4 = async browser => {
   }
   verdict('PW4', ['phone', 'desktop'].some(k => { const s = seen[k]; return !s.expected || !s.summary || !s.summary.includes(s.patch) || s.open || s.rows !== s.expected || s.judged; }), seen);
 };
+probes.NU1 = async browser => {
+  // A site that stopped updating (no publication and no patch check for over 30 hours) says so once, with the data's date
+  // and patch, and names no next attempt, collector or schedule. Old data on a site that still publishes, and a page that
+  // is offline, keep the earlier wording.
+  const misleading = /Next attempt|has not finished yet|has not checked in|more than 30 hours old|update target|Patch checks every|patch checks run every|update daily/i, seen = {};
+  for (const [k, options] of Object.entries({desktop: {viewport: {width: 1440, height: 900}}, phone: {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}}))
+    for (const [name, alive] of [['stopped', false], ['publishing', true]]) {
+      const context = await browser.newContext({serviceWorkers: 'block', ...options}), page = await context.newPage();
+      const at = Date.parse((await (await context.request.get(url + 'manifest.json')).json()).cohorts.gold.generated_at), now = at + 40 * 86400000;
+      await page.addInitScript(() => { const key = 'predecessor-companion-v1'; localStorage.setItem(key, JSON.stringify({...JSON.parse(localStorage.getItem(key) || '{}'), fullDetails: false})); });   // the phone as it opens by default
+      await page.clock.install({time: new Date(now)});
+      await page.route('**/manifest.json', async route => { const response = await route.fetch(), m = await response.json(), last = new Date(alive ? now - 3600000 : at).toISOString();
+        m.published_at = last; m.patch_check = {...m.patch_check, checked_at: last}; await route.fulfill({response, json: m}); });
+      await page.goto(url); await page.waitForFunction(() => !!B && !latestStatus.busy, null, {timeout: 120000});
+      const read = () => page.evaluate(() => { const out = {}; for (const r of ['meta', 'data']) { changeRoute(r); chrome(); const copy = document.body.cloneNode(true); copy.querySelectorAll('script,style').forEach(n => n.remove()); out[r] = copy.textContent.replace(/\s+/g, ' '); }
+        return {...out, material: document.querySelector('#material-notices')?.textContent || '', first: (changeRoute('meta'), chrome(), document.body.innerText), day: dayDate(B.generated_at), version: B.official.live.version, date: date(B.generated_at)}; });
+      const r = await read(), s = seen[k + ' ' + name] = {notes: r.material.match(/isn’t being updated right now/g)?.length || 0, dated: r.material.includes(r.date) && r.material.includes('v' + r.version),
+        visible: r.first.includes(k === 'phone' ? 'Not being updated · data from ' + r.day : 'The data shown is from ' + r.date), misleading: [r.meta, r.data].map(t => t.match(misleading)?.[0]).filter(Boolean)};
+      if (!alive) { await context.setOffline(true); s.offline = await page.evaluate(() => { chrome(); return /isn’t being updated/.test(document.querySelector('#material-notices')?.textContent || ''); }); }
+      await context.close();
+    }
+  verdict('NU1', ['desktop', 'phone'].some(k => { const a = seen[k + ' stopped'], b = seen[k + ' publishing']; return a.notes !== 1 || !a.dated || !a.visible || b.visible || a.misleading.length || a.offline || b.notes || !b.misleading.length; }), seen);
+};
 (async () => {
   let server = null;
   if (process.env.START_PREVIEW === '1') {

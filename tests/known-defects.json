@@ -277,7 +277,8 @@
     "PW1": "4 Nov 2026 PHONE: with no hero at 100 games, the compact Meta hides the eligibility line",
     "PW2": "4 Nov 2026: rank numerals are drawn on a name-ordered list where no row is eligible",
     "PW3": "4 Nov 2026: the hero page leads with a small-sample win rate with no small-sample label",
-    "PW4": "4 Nov 2026: hero pages omit the official live-patch change notes for that hero"
+    "PW4": "4 Nov 2026: hero pages omit the official live-patch change notes for that hero",
+    "NU1": "28 Dec 2026: a site that has stopped updating names a next attempt that never comes and blames the collector, instead of saying once that it is not being updated"
   },
   "retired": {
     "A1": "2.36.0: Compose composition search, generation, cancellation and its worker were removed with the Compose screen.",
