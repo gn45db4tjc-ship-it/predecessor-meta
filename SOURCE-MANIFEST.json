@@ -177,7 +177,7 @@
     "patch_support.py": "e14a9a6ec48a598d0baaa2886f566641be88324a4510777359ca18e6a4cf2fc0",
     "pred_api.py": "1658c9e2f42a9fd2fb111a5bb08822e30b47975e1692aa0ed6b07315a12b3660",
     "pred_api_queries.json": "d51514f3167e1be2faf57d3e7412a4df5f21df0eb03a7f2f4794aebce788f43a",
-    "predecessor_meta.py": "99a3600288339ac06c4f0f6e47268fb5103d08daef686df2d66b4e8b9fe12173",
+    "predecessor_meta.py": "79855c55f83177d66fe20d0860cf8c10465dd1f02050be9e389e8ec8413491b4",
     "projection.py": "c0886d1adb00cfdf6c7445b31b21390c16a70a3ee2f1334e46c5b0d7b25f460d",
     "projection_client.js": "b6954734ae53ddf5d242d8f5155dd5f2c8a292b291ccf5b208bc9b22ebad2426",
     "public-seed-gold.json.gz": "281f22d572cb6b7f4071b368b1b64e5c605cd577907a0ea65d76442add6840b8",
@@ -308,7 +308,7 @@
     "tests/test_static_pred_source_supplement.py": "73f6656219f701627747530d1a0586c6ce61a8ee6e2216430b513192436ad6e3",
     "tests/test_static_preview_retention.py": "2c4ba0a529f5de38c83fd7867423940fc7842aa3339e990c8bf7d9e55a7c8f15",
     "tests/test_static_projection.py": "fb1e652427eb597754e17a670ad2c287132ab450fe8f08c97b1974c321d09679",
-    "tests/test_static_publication_guidance.py": "0ab9b898c73f1deaba5e40c23316cc4289a1c224a1398315164980fde757eabe",
+    "tests/test_static_publication_guidance.py": "04d2168cea9e37dd1a547e8f22d830571bfcfe8786eeefa585b232f581a4f6b0",
     "tests/test_static_publish.py": "3d045b66d6e23e42b2b71e683d59fcae81e38a0b9626f0cbf367065e3919f64d",
     "tests/test_static_publisher_scope.py": "f8594ade5acba991d66131ceb7dcdaa1f8ad8b1b67665b63aaf14a2346557cbc",
     "tests/test_static_recheck_log.py": "f93ff87d7a17bf128f49f80f7c34cdb54096d66d3b9a69e0031f433ef9352653",
@@ -432,8 +432,9 @@
     "tests/test_static_state_recovery.py": "db1936afad1bd44cc5ebddeb6efe8fa03214959fa2637ac89c96f8331f8dab25",
     "tests/test_static_watchdog_audit.py": "e3ba82d4b430ef027d7b31e8ef2d003c3e5338a5327f52324d320241b00823c2",
     "tests/test_static_wrong_shaped_inputs.py": "b5f3818ec07c0758897960b7437f65ad6d8e2bd347081e19bd7e0e0bf9488632",
-    "tests/fixtures/faith-carry-source-text-2026-12-27.json": "c13c2a3c19f0641a40fc6ba713002731a76f0f900fc192276b27f6877da8650e",
+    "tests/fixtures/faith-carry-source-text-2026-12-27.json": "41d531c730d2928f73000fc2903d1c2656043b91ad65930a40c6cf4d4ce44f1c",
     "tests/fixtures/offered-roles-2026-12-26.json": "f89658c346247ade783a3aaa2483b8ea624a4ae4e3217f36d167a2e66806efce",
-    "docs/rechecks/2026-12-27-0915.md": "c345082c1333fb5bf685e9d49c3e07a5d5c518a5d192d33436cedca17617b7ed"
+    "docs/rechecks/2026-12-27-0915.md": "c345082c1333fb5bf685e9d49c3e07a5d5c518a5d192d33436cedca17617b7ed",
+    "tests/faith_carry_activation.test.cjs": "1fa1c459ec1e21cfd6e5a81eb8f3ed56eb8057f39f2b5fd42ee51796fd233fcb"
   }
 }

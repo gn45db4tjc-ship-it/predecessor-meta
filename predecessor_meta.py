@@ -5416,12 +5416,16 @@ def pred_read_nothing(bundle):
     with it. Anything else, damage included, is False. The cases are listed on PR 288 (28 Dec 2026)."""
     same=lambda x,y:json.dumps(x,sort_keys=True)==json.dumps(y,sort_keys=True)   # 0, 0.0, false and null all differ
     clock=lambda v:type(v) in (int,float) and math.isfinite(v) and v>=0 and round(v,2)==v
-    count=lambda v,most:type(v) is int and 0<=v<=most
+    count=lambda v,least,most:type(v) is int and least<=v<=most
     try:
         pred=bundle['pred_game_data'];coverage=pred['coverage'];error=pred['errors'][0]
-        roles=sum(len(h.get('roles_order',[])) for h in bundle['heroes'].values())
+        heroes=list(bundle['heroes'].values());roles=sum(len(h.get('roles_order',[])) for h in heroes)
+        # The collector counted its own roster. Only a later replay can have added to it: a hero from the official notes
+        # (add_official_additions, patch_support.prepare) with his roles, or a reviewed plan's role (add_planning_roles).
+        noted=[h for h in heroes if 'official_kit' in h]
+        added=sum(len(h.get('roles_order',[])) if 'official_kit' in h else sum('planning role' in str(v) for v in (h.get('role_evidence') or {}).values()) for h in heroes)
         if not isinstance(error['detail'],str) or not clock(pred['seconds']):return False
-        if not count(coverage['expected_heroes'],len(bundle['heroes'])) or not count(coverage['expected_roles'],roles):return False
+        if not count(coverage['expected_heroes'],len(heroes)-len(noted),len(heroes)) or not count(coverage['expected_roles'],roles-added,roles):return False
         kept_list='kept_from_previous' in coverage
         written=re.match(r'(\d+)\.(\d+)\.(\d+)',str((bundle.get('collector') or {}).get('tool_version')))
         if written and kept_list!=(tuple(map(int,written.groups()))>=(2,52,1)):return False
@@ -5436,11 +5440,14 @@ def pred_read_nothing(bundle):
 
 
 def pred_statistics_unread(bundle):
-    """The statistics read shares its pages with the game-data read, so it must have read nothing either."""
+    """The statistics read shares its pages with the game-data read, so it must have read nothing either. Both readers always leave
+    these containers and this address, so a record without them is damaged."""
     scoped=bundle['scoped_statistics'];source=bundle['sources']['pred_scoped']
+    if scoped['source']!='Pred.gg' or source['url']!=PRED_BASE+'/heroes':return False
+    if any(type(scoped[k]) is not t for k,t in (('rows',list),('records',list),('errors',list),('hero_wide',dict))):return False
     if scoped['status']!='failed' or source['status']!='failed' or source.get('fetched_at') is not None:return False
     if any(scoped.get(k) for k in ('rows','records','hero_wide','cohort_confirmed','not_on_roster','version_id','versions','patch','ranks','shown_version','definition_version')):return False
-    return all(r['status']=='failed' and not r.get('rows') and not r.get('fetched_at') and not r.get('kept_from_previous') for r in (scoped.get('roles') or {}).values())
+    return all(r['status']=='failed' and not r.get('rows') and not r.get('fetched_at') and not r.get('kept_from_previous') for r in scoped['roles'].values())
 
 
 def pred_overlay_present(bundle):
@@ -5449,9 +5456,9 @@ def pred_overlay_present(bundle):
     if any(k is not None and (not isinstance(k,dict) or 'pred' in k) for k in kept):return True
     heroes=list(bundle['heroes'].values());definitions=[*bundle.get('items',{}).values(),*bundle.get('perks',{}).values()]
     records=heroes+[a for h in heroes for a in h.get('abilities') or []]+definitions
-    if any(k.startswith('pred_') or k in ('previous_abilities','previous_classes','available_current_patch') for r in records for k in r):return True
+    if any(k.startswith('pred_') or k in ('previous_abilities','previous_classes','previous_source','available_current_patch') for r in records for k in r):return True
     if any(str(d.get('source')).startswith('Pred.gg ·') for d in definitions):return True
-    if any('pred_source_check' in r for r in [*(bundle.get('corrections') or []),*(bundle.get('mechanics_resolutions') or [])]):return True
+    if any('pred_source_check' in r or 'prior_source_check' in r for r in [*(bundle.get('corrections') or []),*(bundle.get('mechanics_resolutions') or [])]):return True
     catalog=str((bundle.get('loadout_catalog') or {}).get('source'))
     return PRED_BASE in catalog and 'version=' in catalog
 

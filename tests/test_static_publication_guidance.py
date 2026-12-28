@@ -31,6 +31,9 @@ def unread(**extra):
     """A saved bundle whose Pred.gg game-data collection failed outright, with the record the collector itself writes."""
     b = collected(guidance_fingerprint='an-older-packet', collector={'host': 'windows', 'tool_version': '2.59.0'})
     del b['pred_game_data'], b['sources']['pred_game_data']
+    b['scoped_statistics'] = {'source': 'Pred.gg', 'status': 'failed', 'roles': {}, 'hero_wide': {}, 'rows': [], 'records': [], 'errors': []}
+    b['sources']['pred_scoped'] = {'url': 'https://pred.gg/heroes', 'status': 'failed', 'fetched_at': None}
+    b['heroes']['unit-test-fixture'].update(roles_order=['jungle'], role_evidence={'jungle': 'statz.gg role sample'})
     p.base.attach_pred_game_data(b, pages=Unreadable())
     b.update(extra)
     return json.loads(json.dumps(b))   # as saved
@@ -106,10 +109,12 @@ class PublicationGuidance(unittest.TestCase):
         next(e for e in quiet['errors'] if e['source'] == 'Pred.gg game data')['detail'] = ''
         older = changed(b, ('pred_game_data', 'coverage', 'kept_from_previous'), GONE)
         grown = copy.deepcopy(b)
-        grown['heroes']['added-later'] = {'roles_order': ['carry', 'support'], 'abilities': []}
+        grown['heroes']['added-later'] = {'roles_order': ['carry', 'support'], 'abilities': [], 'official_kit': {}}   # from the official notes
+        grown['heroes']['unit-test-fixture']['roles_order'].append('carry')
+        grown['heroes']['unit-test-fixture']['role_evidence']['carry'] = 'Reviewed planning role (1.19); active'
         warned = copy.deepcopy(b)
         warned['errors'].append({'source': 'Pred.gg API', 'severity': 'warning', 'detail': 'token expires soon'})
-        tables = changed(b, ('scoped_statistics',), {'status': 'failed', 'method': 'page_table', 'cohort_confirmed': False, 'rows': [], 'records': [],
+        tables = changed(b, ('scoped_statistics',), {'source': 'Pred.gg', 'errors': [], 'status': 'failed', 'method': 'page_table', 'cohort_confirmed': False, 'rows': [], 'records': [],
                                                     'hero_wide': {}, 'roles': {'carry': {'status': 'failed', 'url': 'x', 'error': 'x'}}})
         for name, good in (('slow', slow), ('no detail', quiet), ('nine keys, no collector', changed(older, ('collector',), GONE)),
                            ('ten keys, no collector', changed(b, ('collector',), GONE)),
@@ -130,11 +135,10 @@ class PublicationGuidance(unittest.TestCase):
             for v in wrong:
                 if not same(v, value) and not (key == 'seconds' and v == 0 and type(v) is int):
                     cases.append((key + ' ' + repr(v), changed(b, ('pred_game_data', key), v)))
-        zero = [k for k in record['coverage'] if not k.startswith('expected_')]
         for key in record['coverage']:
             for v in wrong + (0.0, 10**6):
-                if same(v, record['coverage'][key]) or (key not in zero and type(v) is int and v in (0, 1)):
-                    continue   # an expected count may be lower than today's roster
+                if same(v, record['coverage'][key]):
+                    continue
                 cases.append(('coverage ' + key + ' ' + repr(v), changed(b, ('pred_game_data', 'coverage', key), v)))
         for status in ('partial', 'ok', 'retained', 'Failed', 'failed '):
             cases.append(('status ' + status, changed(b, ('pred_game_data', 'status'), status)))
@@ -175,14 +179,21 @@ class PublicationGuidance(unittest.TestCase):
         hero = next(iter(b['heroes']))
         for key in ('pred_source', 'pred_image_url', 'pred_attributes', 'pred_main_attributes', 'previous_abilities', 'previous_classes'):
             cases += [('hero ' + key + ' ' + repr(v), changed(b, ('heroes', hero, key), v)) for v in (None, ['x'])]
-        for key in ('pred_raw', 'pred_source'):
+        for key in ('pred_raw', 'pred_source', 'previous_source'):
             cases.append(('ability ' + key, changed(b, ('heroes', hero, 'abilities'), [{'key': 'Q', key: {}}])))
             cases += [(kind + ' ' + key, dict(b, **{kind: {'x': {'name': 'x', key: {}}}})) for kind in ('items', 'perks')]
         cases += [('item from Pred.gg', dict(b, items={'x': {'source': 'Pred.gg \u00b7 official fields take priority'}})),
                   ('perk from Pred.gg', dict(b, perks={'x': {'source': 'Pred.gg \u00b7 official review takes priority'}})),
                   ('fetched eternals', dict(b, loadout_catalog={'source': 'https://pred.gg/eternals?version=169'}))]
         cases += [('item available ' + repr(v), dict(b, items={'x': {'available_current_patch': v}})) for v in (True, False)]
-        cases += [(kind, dict(b, **{kind: [{'id': 'x', 'pred_source_check': {}}]})) for kind in ('corrections', 'mechanics_resolutions')]
+        cases += [(kind + ' ' + key, dict(b, **{kind: [{'id': 'x', key: {}}]})) for kind in ('corrections', 'mechanics_resolutions')
+                  for key in ('pred_source_check', 'prior_source_check')]
+        # A hero or role that no later replay could have added means the record isn't this bundle's.
+        cases += [('unexplained hero', changed(b, ('heroes', 'x'), {'roles_order': [], 'abilities': []})),
+                  ('unexplained role', changed(b, ('heroes', hero, 'roles_order'), ['jungle', 'carry']))]
+        for key in ('source', 'rows', 'records', 'errors', 'hero_wide', 'roles'):
+            cases += [('scoped ' + key + ' ' + repr(v), changed(b, ('scoped_statistics', key), v)) for v in (GONE, None, 0, 'x')]
+        cases += [('scoped address ' + repr(v), changed(b, ('sources', 'pred_scoped', 'url'), v)) for v in (GONE, None, 'https://pred.gg')]
         for status in ('ok', 'partial', 'retained', 'unconfirmed', None):
             cases += [('scoped ' + str(status), changed(b, ('scoped_statistics', 'status'), status)),
                       ('scoped source ' + str(status), changed(b, ('sources', 'pred_scoped', 'status'), status))]

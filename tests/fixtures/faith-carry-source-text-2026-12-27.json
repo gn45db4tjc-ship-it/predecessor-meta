@@ -193,5 +193,219 @@
     "Weald": "Damaging an Enemy Hero below 30% Health fires 4 (+1 per 30% Bonus Attack Speed) Projectiles, each dealing 7 (+1 per Level) True Damage and applying On-Hit effects at 20% Effectiveness (10s CD per Hero)."
    }
   }
- ]
+ ],
+ "paragon": {
+  "collected_at": "2026-12-27T12:28:35-06:00",
+  "note": "Paragon+ did not list Faith, and its Statz item text differed from the other ranks'.",
+  "abilities": {},
+  "items": {
+   "Prophecy": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "On Basic Attacks:",
+      "cooldown": null,
+      "name": "Magical Strikes",
+      "text": "• Deal 20 (+15% magical power) Damage On-Hit."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Damage Dealt: [DamageDealt]\nDamage Dealt to Heroes: [DamageDealtHeroes]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "15.0",
+     "Attack speed": "30.0%",
+     "Magical power": "75.0"
+    }
+   },
+   "Spectra": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "On Basic Attacks:",
+      "cooldown": null,
+      "name": "Radiant Strikes",
+      "text": "• Deal 20 Damage On-Hit.\n• Reduces the Cooldown of Prisma by 3s.\n• Applies a stack of Prism to Heroes & Monsters for 2.5s, stacking up to 3 times.\n• If the Target has 3 Prism stacks on them, trigger Prisma."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": "10s",
+      "name": "Prisma",
+      "text": "• Deals 30 (+4 per Level) Damage.\n• Increases from 1x-2.5x based on Target's Missing Health."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "On-Hit Damage Dealt: [DamageDealt]\nTrue Damage Dealt: [TrueDamageDealt]\nTrue Damage Dealt to Heroes: [TrueDamageDealtHeroes]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "10.0",
+     "Attack speed": "50.0%"
+    }
+   },
+   "Orion": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "Hasty",
+      "text": "• Gain Attack Speed equal to 80% of your Ability Haste from Items."
+     },
+     {
+      "active": false,
+      "condition": "Upon successful On-Hit Attack:",
+      "cooldown": null,
+      "name": "Interstellar",
+      "text": "• Deal 2% increased damage to the Target for 3.5s, up to a maximum of 16%."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Damage Dealt: [DamageDealt]\nDamage Dealt to Heroes: [DamageDealtHeroes]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "15.0",
+     "Magical power": "80.0",
+     "Mana": "300.0"
+    }
+   },
+   "Oathkeeper": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "On Ability Cast:",
+      "cooldown": "1.5s",
+      "name": "Celestial Spellblade",
+      "text": "• Empower your next Basic Attack within 4s.\n• Deal 60 (+35% magical power) Damage On-Hit."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Damage Dealt: [DamageDealt]\nDamage Dealt to Heroes: [DamageDealtHeroes]\nTimes Applied to Heroes: [TimesApplied]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "15.0",
+     "Health": "175.0",
+     "Magical power": "80.0",
+     "Mana": "275.0"
+    }
+   },
+   "Caustica": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "Magus",
+      "text": "• Ignore 35% of Magical Armor."
+     },
+     {
+      "active": false,
+      "condition": "On dealing Ability Damage to a Hero:",
+      "cooldown": null,
+      "name": "Arcane Might",
+      "text": "• While they are above 50% Health.\n• For every point of Bonus Magical Armor they possess.\n• Deal 0.2% more Damage."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Damage Dealt: [DamageDealt]"
+     }
+    ],
+    "stats": {
+     "Base mana regeneration": "100.0%",
+     "Magical power": "75.0"
+    }
+   },
+   "Spellbreaker": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": "60s",
+      "name": "Veil",
+      "text": "• Gain a Spell Shield that blocks the next Ability."
+     },
+     {
+      "active": false,
+      "condition": "While Veil is active:",
+      "cooldown": null,
+      "name": "Malefic",
+      "text": "• Increase your Magical Power by 15%."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Spells Blocked: [SpellBlocked]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "10.0",
+     "Magical armor": "40.0",
+     "Magical power": "75.0"
+    }
+   },
+   "Typhoon": {
+    "completed_item": false,
+    "effects": [
+     {
+      "active": false,
+      "condition": "On Successful Basic Attacks:",
+      "cooldown": null,
+      "name": "Cyclone",
+      "text": "• Gain a stack of Cyclone On-Hit for 3s.\n• Each stack increases your Attack Speed by 3 (+3% magical power)%.\n• Stacks up to 4 times."
+     },
+     {
+      "active": false,
+      "condition": "When at 4 stacks of Cyclone:",
+      "cooldown": "45s",
+      "name": "Mirage",
+      "text": "• Dash a short distance."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Mirages: [Mirages]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "8.0",
+     "Health": "100.0",
+     "Magical power": "30.0"
+    }
+   }
+  },
+  "perks": {
+   "Barkskin": "Deal 3 (+1 per Level) Physical Damage to Enemy Heroes that Basic Attack you. This Damage triggers On-Hit Effects at 50% effectiveness.",
+   "Dryad's Boon": "Basic Attacks decrease Basic Ability Cooldowns by 0.15s On-Hit.",
+   "Weald": "Damaging an Enemy Hero below 30% Health fires 4 (+1 per 30% Bonus Attack Speed) Projectiles, each dealing 8 (+1 per Level) True Damage and applying On-Hit effects at 30% Effectiveness (10s CD per Hero)."
+  }
+ }
 }
