@@ -186,7 +186,7 @@
     "recommendation_view.js": "e91043d234099c260802a1c35e76bc0e963a85cc030d7f73a5b5c0cdc7b7a559",
     "review_gate.py": "249514f03de92b9528886c74553113ee1ef389dcd47539e73d9b03aa512190cb",
     "review_queue.cjs": "4b791e5229ee4166fd9c9ebd64a4f602be3a65639cdd8a0a1b5b55784f960e0d",
-    "reviewed_guidance.json": "3307235c4bed229a330474940f770cbe7ca64c4bedaea0d14f100edd905f492c",
+    "reviewed_guidance.json": "78d4b79f08e3dad6f78854b5d73062bebe920d8ebb70d05155e27c0aab55c195",
     "shared_server.py": "1fff1e172f74d5764ed1ee9671fba59ec4c1eb7b4f87b0959eaf532602a339f7",
     "skill_guide.js": "d5b9d7c9d5cbb2d0bd5e41b2c9c9d73116caf9f0ef1e82cb58c211a4dc6c1312",
     "static_client.js": "2f8d0069aceadb603c718d18665da80fbf5b232a6e152a5f9c9a85d6d338ce5f",
@@ -431,6 +431,8 @@
     "tests/test_static_receipt_rejection.py": "67ccc3e4aec3c757301c4740bca578f6c04bb098f753b713eb3b2cfc3844af5e",
     "tests/test_static_state_recovery.py": "db1936afad1bd44cc5ebddeb6efe8fa03214959fa2637ac89c96f8331f8dab25",
     "tests/test_static_watchdog_audit.py": "e3ba82d4b430ef027d7b31e8ef2d003c3e5338a5327f52324d320241b00823c2",
-    "tests/test_static_wrong_shaped_inputs.py": "b5f3818ec07c0758897960b7437f65ad6d8e2bd347081e19bd7e0e0bf9488632"
+    "tests/test_static_wrong_shaped_inputs.py": "b5f3818ec07c0758897960b7437f65ad6d8e2bd347081e19bd7e0e0bf9488632",
+    "docs/rechecks/2026-12-28-2133-ledger.json": "a77cc67c41c37c84b86375367eafad46914f734a67c3dc7624a19ff5a5f449c6",
+    "docs/rechecks/2026-12-28-2133.md": "31294db954abf5b36409195134b6e4ceb65d24e044d485d42e871040524254e6"
   }
 }
