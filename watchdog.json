@@ -1,12 +1,15 @@
 {
  "schema": 1,
- "checked_at": "2026-12-28T15:35:46+00:00",
+ "checked_at": "2026-12-28T18:36:58+00:00",
  "open": {
   "pred-age": {
    "first_seen": "2026-11-04T18:10:16+00:00"
   },
   "attempt-pred-only": {
    "first_seen": "2026-12-25T08:52:20+00:00"
+  },
+  "publication-quiet": {
+   "first_seen": "2026-12-28T18:36:58+00:00"
   },
   "queue-overdue": {
    "first_seen": "2026-11-23T18:33:14+00:00"
@@ -1585,6 +1588,12 @@
    "at": "2026-12-25T08:52:20+00:00",
    "started_at": "2026-11-01T19:53:31+00:00",
    "hours": 1285.0
+  },
+  {
+   "id": "publication-quiet",
+   "event": "started",
+   "at": "2026-12-28T18:36:58+00:00",
+   "summary": "Last publication 3.0 hours ago."
   }
  ]
 }
