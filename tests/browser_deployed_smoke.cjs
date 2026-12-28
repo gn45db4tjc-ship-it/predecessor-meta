@@ -469,6 +469,14 @@ function buildSmokeReport({ siteUrl, checkedAt, checks, version, screenshot, hea
   return report;
 }
 
+function parseManifestText(text) {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 // Audit #239 F17: the wait step saw the intended Pages artifact, but the browser may load a different one (a later
 // publish, or a CDN edge still serving an older copy). The browser step checks the expected publication identity
 // itself, before and after the browser run, and reports a superseded deployment instead of attributing the result to
@@ -515,6 +523,18 @@ function evaluatePublicationIdentity({ expectedRunId = null, expectedPublishedAt
       wrong.map(([when, id]) => when + ' the browser check the site served run ' + (id.run_id || 'null') + ' (published ' + (id.published_at || 'null') + ')').join(', and ') +
       '. This result does not verify the triggering deployment.'
   };
+}
+
+// After a crash an unreadable manifest shows nothing: the same outage may have caused both. Only a reading that names
+// another publication makes the crash a superseded one.
+function evaluateCrashIdentity({ browser = [], ...options } = {}) {
+  const publication = evaluatePublicationIdentity({ ...options, browser: browser.length ? browser : null });
+  const { expected, served } = publication;
+  if (!publication.superseded || !expected.run_id || !expected.published_at) return publication;
+  const another = [served.before, served.after, ...(served.browser || [])].some(id =>
+    id.run_id && id.published_at && (id.run_id !== expected.run_id || id.published_at !== expected.published_at));
+  if (another) return publication;
+  return { ...publication, superseded: false, reason: 'The browser check stopped before every reading of the site was made; none showed another publication.' };
 }
 
 function applyPublicationIdentity(report, publication) {
@@ -891,6 +911,10 @@ async function runDeployedSmoke(options = {}) {
   let siteUrl = rawSiteUrl;
   let previewServer = null;
   let browser = null;
+  // Kept outside the try, so a crash still reports which publication the site served (F17).
+  const browserManifestBodies = [];
+  let manifestJson = null;
+  let readFinalManifest = async () => null;
   let versionInfo = {
     pageVersion: null,
     metaTagVersion: null,
@@ -925,8 +949,15 @@ async function runDeployedSmoke(options = {}) {
 
     const manifestUrl = new URL('manifest.json', siteUrl).toString();
     const swUrl = new URL('sw.js', siteUrl).toString();
+    readFinalManifest = async () => {
+      try {
+        const finalProbe = await fetchFn(manifestUrl + (manifestUrl.includes('?') ? '&' : '?') + 'smoke-final=' + Date.now());
+        return finalProbe.status === 200 && finalProbe.text ? JSON.parse(finalProbe.text) : null;
+      } catch (_) {
+        return null;
+      }
+    };
     const manifestProbe = await fetchFn(manifestUrl + (manifestUrl.includes('?') ? '&' : '?') + 'smoke=' + Date.now());
-    let manifestJson = null;
     if (manifestProbe.status === 200 && manifestProbe.text) {
       try {
         manifestJson = JSON.parse(manifestProbe.text);
@@ -954,7 +985,6 @@ async function runDeployedSmoke(options = {}) {
     const consoleErrors = [];
     const nonGetRequests = [];
     const trackedAssetsByUrl = new Map();
-    const browserManifestBodies = [];
     let pageStatus = null;
     let manifestObservedStatus = manifestProbe.status;
     let bootInfo = { booted: false, bootError: 'Did not run boot check' };
@@ -1225,13 +1255,7 @@ async function runDeployedSmoke(options = {}) {
     });
 
     await page.screenshot({ path: screenshotPath, fullPage: true });
-    const browserManifests = (await Promise.all(browserManifestBodies)).map(text => {
-      try {
-        return text ? JSON.parse(text) : null;
-      } catch (_) {
-        return null;
-      }
-    });
+    const browserManifests = (await Promise.all(browserManifestBodies)).map(parseManifestText);
     await context.close();
 
     const effectiveManifestStatus =
@@ -1267,11 +1291,7 @@ async function runDeployedSmoke(options = {}) {
       : (versionInfo.cacheKeys.find(k => k.startsWith('predecessor-meta-shell-v')) || versionInfo.swSourceCacheName || null);
 
     // Read the manifest again after the browser run, so a publication that changed during it is caught (F17).
-    let finalManifestJson = null;
-    try {
-      const finalProbe = await fetchFn(manifestUrl + (manifestUrl.includes('?') ? '&' : '?') + 'smoke-final=' + Date.now());
-      if (finalProbe.status === 200 && finalProbe.text) finalManifestJson = JSON.parse(finalProbe.text);
-    } catch (_) {}
+    const finalManifestJson = await readFinalManifest();
 
     const report = buildSmokeReport({
       siteUrl,
@@ -1320,7 +1340,20 @@ async function runDeployedSmoke(options = {}) {
       deployFinishedAt,
       error: reason
     });
+    // A body that the crashed browser never delivers must not hold up the report.
+    let giveUp;
+    const waited = new Promise(resolve => { giveUp = setTimeout(resolve, 5000, null); });
+    const bodies = await Promise.all(browserManifestBodies.map(body => Promise.race([body, waited])));
+    clearTimeout(giveUp);
+    applyPublicationIdentity(errorReport, evaluateCrashIdentity({
+      expectedRunId,
+      expectedPublishedAt,
+      before: manifestJson,
+      after: await readFinalManifest(),
+      browser: bodies.map(parseManifestText)
+    }));
     fs.writeFileSync(reportPath, JSON.stringify(errorReport, null, 2) + '\n', 'utf8');
+    if (errorReport.status === 'superseded') console.log('SUPERSEDED [publication_identity] ' + errorReport.reason);
     throw fatalError;
   } finally {
     if (browser) {
@@ -1445,6 +1478,7 @@ module.exports = {
   buildSmokeReport,
   manifestIdentity,
   evaluatePublicationIdentity,
+  evaluateCrashIdentity,
   applyPublicationIdentity,
   evaluateDeployGate,
   isManifestVersionReady,

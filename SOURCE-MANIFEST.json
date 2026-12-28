@@ -376,7 +376,7 @@
     "docs/PATCH-IMPORTER.md": "c2f7e826d4582f0be673edda8c5de4ebdb1c5ae74ff9ea3baeb82e0cc40b9738",
     ".gitattributes": "fbf35f967bef5990663c45a5bc7512dba5e6bae2d3c8ff879e884a8127e52845",
     ".github/workflows/deployed-smoke.yml": "2d8a958e55e08280c43dfc08a0b007ab80b977374c99cd08c93bc510e2a7d789",
-    "tests/browser_deployed_smoke.cjs": "99ae47673ca077e01551ca73e65b9962cfb47b93da1acbe365a4377c51b0028b",
+    "tests/browser_deployed_smoke.cjs": "fa8d7509253358fa81e5dee215efae8c0854be3fc0bbc07075f8c800d3aef7b4",
     "tests/deployed_smoke.test.cjs": "8501f18cacf4ce5543a77e8ff2d5c9f5ceb53b5adfda575b861ce6f055b6a00e",
     "tests/test_static_statz_parser.py": "85539d3218f188ffa560080fd82d41d439451f07e438e7cceeba68c200de7b68",
     "tests/fixtures/statz/hero-kaelen-jungle-gold.html": "b1432dbb9d8c7910fc738d8c8a3e36f0b5dea88f8432ad188a353ef0078ba8fc",
@@ -432,7 +432,7 @@
     "tests/test_static_state_recovery.py": "db1936afad1bd44cc5ebddeb6efe8fa03214959fa2637ac89c96f8331f8dab25",
     "tests/test_static_watchdog_audit.py": "e3ba82d4b430ef027d7b31e8ef2d003c3e5338a5327f52324d320241b00823c2",
     "tests/test_static_wrong_shaped_inputs.py": "b5f3818ec07c0758897960b7437f65ad6d8e2bd347081e19bd7e0e0bf9488632",
-    "tests/deployed_smoke_identity.test.cjs": "87a8e4759cdd98aeeab1827f9bfdb665a7b78d78ed03b38f50600c09a7db41f2",
+    "tests/deployed_smoke_identity.test.cjs": "35ce32a5a50907c4727892b1fa60f198b0acc18780e47c0f71498d7cd682d52f",
     "tests/test_static_review_gate_settle.py": "37d520a6ce617f8b88bd9bf818bd0dd0434b685ebdf56e7ffc5c3fcd6c2617ef"
   }
 }
