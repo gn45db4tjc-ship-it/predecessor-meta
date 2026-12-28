@@ -639,7 +639,9 @@
       const pages=bundle.sources?.statz_hero_pages,obs=bundle.heroes?.[slug]?.roles?.[role],collected=Date.parse(bundle.generated_at),now=Date.now();
       // Fresh when this publication was collected, not when it is read (owner's decision of 28 Dec 2026): on a site that is no
       // longer updated, a grade stays with its date and the page says so. An old sample inside a newer publication still fails.
-      const asOf=collected<now?collected:now,fresh=s=>['current','aging'].includes(sourceCurrency(s,asOf).state);
+      // A publication without a readable collection date cannot show that its sample was fresh then.
+      if(!Number.isFinite(collected))return false;
+      const asOf=Math.min(collected,now),fresh=s=>['current','aging'].includes(sourceCurrency(s,asOf).state);
       return statzPagesUsable(pages)&&fresh(pages)&&obs?.status==='ok'&&fresh({status:'ok',fetched_at:obs.fetched_at||pages.fetched_at});
     }
     // A Statz-backed grade also needs the role row to name its own cohort (PR 281 verification): its own page date, its own

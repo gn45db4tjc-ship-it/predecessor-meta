@@ -190,6 +190,8 @@ test('a grade stays when the whole publication gets old, because its sample was 
   assert.equal(aged(90, 93).active, false, 'a sample already old at collection stays out');
   assert.equal(aged(0, 3).active, false, 'an old sample in a fresh publication stays out');
   assert.equal(aged(-1, 3).active, false, 'a publication dated in the future does not make an old sample fresh');
+  const undatedFresh = bundle(); undatedFresh.generated_at = at(0); assert.equal(M.create(undatedFresh).metaReview('strong', 'jungle').active, true); delete undatedFresh.generated_at;
+  assert.equal(M.create(undatedFresh).metaReview('strong', 'jungle').active, false, 'without a collection date nothing shows that the sample was fresh then');
   const undated = bundle(); delete undated.generated_at; undated.sources.statz_hero_pages.fetched_at = at(3);
   assert.equal(M.create(undated).metaReview('strong', 'jungle').active, false);
 });

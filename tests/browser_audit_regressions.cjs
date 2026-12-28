@@ -4924,7 +4924,34 @@ probes.NU1 = async browser => {
       if (!alive) { await context.setOffline(true); s.offline = await page.evaluate(() => { chrome(); return /isn’t being updated/.test(document.querySelector('#material-notices')?.textContent || ''); }); }
       await context.close();
     }
-  verdict('NU1', ['desktop', 'phone'].some(k => { const a = seen[k + ' stopped'], b = seen[k + ' publishing']; return a.notes !== 1 || !a.dated || !a.visible || b.visible || a.misleading.length || a.offline || b.notes || !b.misleading.length; }), seen);
+  // An open phone page follows a change by itself, without a navigation (Codex and Muse, PR 293): both dates count, the
+  // note needs no other warning on the page, and it goes when the site publishes again, a check fails or the page is offline.
+  {
+    const HOUR = 3600000, context = await browser.newContext({serviceWorkers: 'block', viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}), page = await context.newPage();
+    const at = Date.parse((await (await context.request.get(url + 'manifest.json')).json()).cohorts.gold.generated_at), now = at + 29 * HOUR;
+    await page.addInitScript(() => { const key = 'predecessor-companion-v1'; localStorage.setItem(key, JSON.stringify({...JSON.parse(localStorage.getItem(key) || '{}'), fullDetails: false})); });
+    await page.clock.install({time: new Date(now)});
+    const serve = {published: at, checked: at, fail: false, saved: false};
+    await page.route('**/manifest.json', async route => { if (serve.fail) return route.fulfill({status: 503, body: 'unavailable'}); const response = await route.fetch(), m = await response.json();
+      m.published_at = new Date(serve.published).toISOString(); m.patch_check = {...m.patch_check, checked_at: new Date(serve.checked).toISOString()};
+      if (serve.saved) m.cohorts.gold.saved_copy = true; await route.fulfill({response, json: m}); });
+    await page.goto(url); await page.waitForFunction(() => !!B && !latestStatus.busy, null, {timeout: 120000});
+    const line = () => page.evaluate(() => /Not being updated · data from /.test(document.querySelector('#main').innerText));
+    const check = async change => { Object.assign(serve, change); const before = await page.evaluate(() => latestStatus.checkedAt || ''); await page.clock.runFor(1500);
+      await page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+      await page.waitForFunction(b => !latestStatus.busy && latestStatus.checkedAt !== b, before, {timeout: 60000}); await page.clock.runFor(1500); return line(); };
+    const open = seen.open = {before: await line()};
+    open.saved_statistics = await page.evaluate(() => !!E.displayPerformancePolicy().saved);
+    await page.clock.runFor(2 * HOUR); open.crossed = await line();   // no reload, no navigation: the page's own five-minute check
+    const late = at + 31 * HOUR;
+    open.patch_check_recent = await check({checked: late}); open.stopped_again = await check({checked: at}); open.publication_recent = await check({published: late});
+    open.stopped = await check({published: at}); open.check_failed = await check({fail: true}); open.recovered = await check({fail: false});
+    open.saved_copy = await check({saved: true}); open.fresh_copy = await check({saved: false});
+    open.connection_lost = await page.evaluate(() => { connectionLost = true; redrawForEvidence(); return /Not being updated/.test(document.querySelector('#main').innerText); });
+    await context.close();
+  }
+  const o = seen.open, wrong = [o.before, o.patch_check_recent, o.publication_recent, o.check_failed, o.saved_copy, o.connection_lost].some(Boolean) || ![o.crossed, o.stopped_again, o.stopped, o.recovered, o.fresh_copy].every(Boolean);
+  verdict('NU1', wrong || ['desktop', 'phone'].some(k => { const a = seen[k + ' stopped'], b = seen[k + ' publishing']; return a.notes !== 1 || !a.dated || !a.visible || b.visible || a.misleading.length || a.offline || b.notes || !b.misleading.length; }), seen);
 };
 (async () => {
   let server = null;
