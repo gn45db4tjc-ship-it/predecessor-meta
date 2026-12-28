@@ -3,7 +3,7 @@
 Before, publication re-applied the full reviewed packet (grades included) only when the bundle's tool version differed,
 and a build-only replay returned early, so a review PR that changed grades was invisible until the next collection
 (12-24 h, longer when the PC collector was off). Observations in fixtures are synthetic."""
-import copy, re, unittest
+import copy, json, unittest
 from unittest.mock import patch
 import static_publish as p
 from test_static_independent_sources import partial
@@ -16,6 +16,38 @@ def collected(**extra):
     b.update(tool_version=VERSION, guidance={'builds': [], 'meta_review': {'entries': ['as collected']}})
     b['pred_game_data']['heroes'] = {'unit-test-fixture': {}}
     b.update(extra)
+    return b
+
+
+class Unreadable:
+    """Pred.gg pages that can't be read: no page is recorded."""
+    records = []
+
+    def get(self, url, ttl=0):
+        raise ValueError('Pred.gg could not be read')
+
+
+def unread(**extra):
+    """A saved bundle whose Pred.gg game-data collection failed outright, with the record the collector itself writes."""
+    b = collected(guidance_fingerprint='an-older-packet', collector={'host': 'windows', 'tool_version': '2.59.0'})
+    del b['pred_game_data'], b['sources']['pred_game_data']
+    p.base.attach_pred_game_data(b, pages=Unreadable())
+    b.update(extra)
+    return json.loads(json.dumps(b))   # as saved
+
+
+GONE = object()
+
+
+def changed(b, path, value):
+    b = copy.deepcopy(b)
+    parent = b
+    for key in path[:-1]:
+        parent = parent[key]
+    if value is GONE:
+        del parent[path[-1]]
+    else:
+        parent[path[-1]] = value
     return b
 
 
@@ -39,8 +71,7 @@ class PublicationGuidance(unittest.TestCase):
     def test_grades_are_applied_when_pred_gg_could_not_be_read_at_all(self):
         # 27 Dec 2026: Pred.gg was unreadable and the Windows collector still carried the previous packet, so each publication
         # applied PR 281's build plans but not its 1.19 grades, on every rank.
-        b = collected(guidance_fingerprint='an-older-packet')
-        b['pred_game_data'] = {'status': 'failed', 'heroes': {}, 'items': {}, 'perks': {}, 'records': [], 'role_data': {}}
+        b = unread()
         original = copy.deepcopy(b)
         with patch.object(p.base, 'enrich_bundle', side_effect=enrich), patch.object(p.base, 'apply_pred_game_data') as pred:
             r = p.base.review_saved_sources(b)
@@ -52,51 +83,126 @@ class PublicationGuidance(unittest.TestCase):
             self.assertEqual(r[key], b[key], key)
         self.assertIs(p.base.review_saved_sources(r), r)
 
-    def test_a_partly_read_or_malformed_pred_gg_collection_is_not_replayed_in_full(self):
-        # Codex verify of fa51055: null audit fields and a populated raw item catalog were taken for "nothing was read". Each
-        # case changes one thing in an audit trail that is otherwise the outright failure above.
-        failed = {'status': 'failed', 'heroes': {}, 'items': {}, 'perks': {}, 'records': [], 'role_data': {}}
-        self.assertTrue(p.base.pred_game_data_failed(failed))
-        said = dict(failed, source='Pred.gg', cache_policy='', errors=[{'source': 'Pred.gg game data'}], seconds=1.5,
-                    coverage={'hero_kits': 0, 'expected_heroes': 57, 'expected_roles': 100, 'kept_from_previous': []})
-        self.assertTrue(p.base.pred_game_data_failed(said))
-        cases = [None, [], dict(failed, status='partial'), dict(failed, status='ok')]
-        for key, read in (('items', {'x': {}}), ('perks', {'x': {}}), ('records', [{'url': 'https://pred.gg/items'}]), ('role_data', {'x': {}})):
-            cases += [dict(failed, **{key: read}), dict(failed, **{key: None}), {k: v for k, v in failed.items() if k != key}]
-        cases += [dict(failed, heroes=None), dict(failed, records={}), dict(failed, items=[])]
-        cases += [dict(failed, items_catalog={'rows': [{'slug': 'x'}]}), dict(failed, eternals_catalog={'rows': [{'slug': 'x'}]}),
-                  dict(failed, cohort={'patch': '1.19'}), dict(failed, assets=['https://pred.gg/x.png']),
-                  dict(failed, not_on_roster={'x': 'X'})]
-        # Codex verify of 62fd853: two more fields only a read Pred.gg page can fill, then any field the record doesn't have.
-        cases += [dict(failed, field_protections=[{'path': ['items', 'x', 'total_price'], 'pred_value': 1}]),
-                  dict(failed, inactive_item_slugs=['x']), dict(failed, a_field_added_later=['x']), dict(failed, inactive_item_slugs=[])]
-        cases += [dict(failed, coverage={'hero_kits': 1}), dict(failed, coverage={'kept_from_previous': ['x']}), dict(failed, coverage=None)]
-        cases += [{k: v for k, v in failed.items() if k != 'heroes'}]
-        for pred in cases:
-            b = collected(guidance_fingerprint='an-older-packet')
-            b['pred_game_data'] = pred
-            with self.subTest(pred=pred), patch.object(p.base, 'enrich_bundle') as e:
-                self.assertFalse(p.base.pred_game_data_failed(pred))
-                p.base.review_saved_sources(b)
-                e.assert_not_called()
+    # The cases below are the list settled on PR 288 (28 Dec 2026) after three rules each missed one. The letters are the rows of
+    # Codex's diagnosis. Every case changes one thing in a bundle the collector itself wrote.
+    def refused(self, cases):
+        for name, b in cases:
+            with self.subTest(name), patch.object(p.base, 'enrich_bundle') as e:
+                self.assertIs(p.base.pred_read_nothing(b), False)
+                # Kits in the record keep main's route; damaged errors or sources stop at other gates.
+                kits = isinstance(b.get('pred_game_data'), dict) and b['pred_game_data'].get('heroes')
+                if not kits and isinstance(b.get('errors'), list) and all(isinstance(x, dict) for x in b['errors']) and b.get('sources'):
+                    p.base.review_saved_sources(b)
+                    e.assert_not_called()
 
-    def test_the_collectors_own_failure_record_counts_and_every_field_it_can_fill_does_not(self):
-        # The rule names the fields of an outright failure, so it is checked against the record the collector really writes.
-        class Unreadable:
-            records = []
-            def get(self, url, ttl=0): raise ValueError('Pred.gg could not be read')
-        b = collected()
-        out = p.base.attach_pred_game_data(b, pages=Unreadable())
-        self.assertEqual((out['status'], out['records'], len(out['errors'])), ('failed', [], 1))
-        self.assertTrue(p.base.pred_game_data_failed(out))
-        self.assertEqual(set(out), set(p.base.PRED_READ_NOTHING) | p.base.PRED_FAILURE_FIELDS)
-        source = (p.base.TOOL_DIR / 'predecessor_meta.py').read_text(encoding='utf8')
-        body = source[source.index('def attach_pred_game_data('):source.index('# 12. COLLECTION')]
-        filled = set(re.findall(r"\bout\['(\w+)'\]\s*=", body)) | {'items_catalog', 'eternals_catalog'}
-        self.assertLessEqual({'cohort', 'assets', 'field_protections', 'inactive_item_slugs', 'not_on_roster'}, filled)
-        for key in sorted(filled - set(out)):
-            with self.subTest(field=key):
-                self.assertFalse(p.base.pred_game_data_failed(dict(out, **{key: ['x']})))
+    def test_genuine_failures_are_accepted(self):
+        b = unread()
+        self.assertIs(p.base.pred_read_nothing(b), True)
+        self.assertEqual(set(b['pred_game_data']['coverage']) - {'expected_heroes', 'expected_roles'},
+                         {'hero_kits', 'item_definitions', 'perks', 'overview', 'items', 'counters', 'catalog_items', 'kept_from_previous'})
+        slow = changed(changed(b, ('pred_game_data', 'seconds'), 123.45), ('sources', 'pred_game_data', 'secs'), 123.45)
+        quiet = copy.deepcopy(b)
+        quiet['pred_game_data']['errors'][0]['detail'] = ''
+        next(e for e in quiet['errors'] if e['source'] == 'Pred.gg game data')['detail'] = ''
+        older = changed(b, ('pred_game_data', 'coverage', 'kept_from_previous'), GONE)
+        grown = copy.deepcopy(b)
+        grown['heroes']['added-later'] = {'roles_order': ['carry', 'support'], 'abilities': []}
+        warned = copy.deepcopy(b)
+        warned['errors'].append({'source': 'Pred.gg API', 'severity': 'warning', 'detail': 'token expires soon'})
+        tables = changed(b, ('scoped_statistics',), {'status': 'failed', 'method': 'page_table', 'cohort_confirmed': False, 'rows': [], 'records': [],
+                                                    'hero_wide': {}, 'roles': {'carry': {'status': 'failed', 'url': 'x', 'error': 'x'}}})
+        for name, good in (('slow', slow), ('no detail', quiet), ('nine keys, no collector', changed(older, ('collector',), GONE)),
+                           ('ten keys, no collector', changed(b, ('collector',), GONE)),
+                           ('nine keys, 2.52.0', changed(older, ('collector', 'tool_version'), '2.52.0')),
+                           ('ten keys, 2.52.1', changed(b, ('collector', 'tool_version'), '2.52.1')),
+                           ('heroes added by a replay', grown), ('another warning', warned), ('tables unreadable too', tables),
+                           ('other data retained', dict(b, retained_sources={'statz': {}}, collector=dict(b['collector'], retained_from={'statz': 'windows'}))),
+                           ('packet citation', dict(b, loadout_catalog={'source': 'https://pred.gg/eternals'}))):
+            with self.subTest(name):
+                self.assertIs(p.base.pred_read_nothing(good), True)
+
+    def test_a_record_that_differs_from_the_collectors_is_refused(self):   # A, B, C
+        b = unread()
+        record, wrong = b['pred_game_data'], (GONE, None, False, True, 0, 1, 0.5, -1, '', 'x', [], ['x'], {}, {'x': 1})
+        same = lambda x, y: x is not GONE and json.dumps(x) == json.dumps(y)
+        cases = [('record ' + repr(v), changed(b, ('pred_game_data',), v)) for v in wrong]
+        for key, value in record.items():
+            for v in wrong:
+                if not same(v, value) and not (key == 'seconds' and v == 0 and type(v) is int):
+                    cases.append((key + ' ' + repr(v), changed(b, ('pred_game_data', key), v)))
+        zero = [k for k in record['coverage'] if not k.startswith('expected_')]
+        for key in record['coverage']:
+            for v in wrong + (0.0, 10**6):
+                if same(v, record['coverage'][key]) or (key not in zero and type(v) is int and v in (0, 1)):
+                    continue   # an expected count may be lower than today's roster
+                cases.append(('coverage ' + key + ' ' + repr(v), changed(b, ('pred_game_data', 'coverage', key), v)))
+        for status in ('partial', 'ok', 'retained', 'Failed', 'failed '):
+            cases.append(('status ' + status, changed(b, ('pred_game_data', 'status'), status)))
+        for key in ('cohort', 'not_on_roster', 'items_catalog', 'eternals_catalog', 'assets', 'field_protections', 'inactive_item_slugs',
+                    'counts_note', 'attempted_at', 'a_field_added_later'):
+            cases += [('extra ' + key + ' ' + repr(v), changed(b, ('pred_game_data', key), v)) for v in (None, [], {}, ['x'])]
+        cases += [('extra coverage ' + repr(k), changed(b, ('pred_game_data', 'coverage', k), 0)) for k in ('later', 'expected_later', 5)]
+        for key in ('source', 'severity', 'detail', 'extra'):   # the bundle's copy changes with it, so only the record is wrong
+            for v in (GONE, None, 0, ['x'], {'x': 1}) + (('warning',) if key != 'detail' else ()):
+                if key == 'extra' and v is GONE:
+                    continue
+                c = changed(b, ('pred_game_data', 'errors', 0, key), v)
+                c['errors'][-1] = copy.deepcopy(c['pred_game_data']['errors'][0])
+                cases.append(('error ' + key + ' ' + repr(v), c))
+        cases.append(('two errors', changed(b, ('pred_game_data', 'errors'), record['errors'] * 2)))
+        for v in (-1, 0.001, True, None, '0', float('nan'), float('inf')):
+            cases.append(('both clocks ' + repr(v), changed(changed(b, ('pred_game_data', 'seconds'), v), ('sources', 'pred_game_data', 'secs'), v)))
+        cases += [('nine keys, 2.59.0', changed(b, ('pred_game_data', 'coverage', 'kept_from_previous'), GONE)),
+                  ('ten keys, 2.52.0', changed(b, ('collector', 'tool_version'), '2.52.0'))]
+        self.refused(cases)
+
+    def test_a_bundle_that_disagrees_with_the_record_is_refused(self):   # S, E, R, T
+        b = unread()
+        game, wrong = ('sources', 'pred_game_data'), (GONE, None, False, [], {}, '', 'x', 5)
+        cases = [('source ' + repr(v), changed(b, game, v)) for v in wrong]
+        for key in ('status', 'url', 'secs', 'fetched_at'):
+            cases += [('source ' + key + ' ' + repr(v), changed(b, game + (key,), v)) for v in wrong if not (key == 'fetched_at' and v is None)]
+        cases += [('source ok', changed(b, game + ('status',), 'ok')), ('source dated', changed(b, game + ('fetched_at',), '2026-12-27T00:00:00Z')),
+                  ('source retained', changed(b, game + ('attempted_at',), None)), ('no sources', dict(b, sources={}))]
+        mine, others = b['errors'][-1], b['errors'][:-1]
+        self.assertEqual(mine, b['pred_game_data']['errors'][0])
+        self.assertTrue(others)                                                # an unrelated error stays, so only this one is missing
+        cases += [('errors ' + repr(v)[:40], dict(b, errors=v)) for v in (None, {}, [], others, others + [mine, mine], others + [dict(mine, detail='x')],
+                  others + [mine, dict(mine, detail='x')], others + [dict(mine, severity='warning')], others + [dict(mine, more=1)], b['errors'] + [None], b['errors'] + ['x'])]
+        cases += [('retained ' + repr(v), dict(b, retained_sources={'pred': v})) for v in (None, {}, {'mechanics_fetched_at': 'x'})]
+        cases += [('retained is ' + repr(v), dict(b, retained_sources=v)) for v in (False, [], 'x')]
+        cases += [('retained from', changed(b, ('collector', 'retained_from'), {'pred': 'windows'}))]
+        hero = next(iter(b['heroes']))
+        for key in ('pred_source', 'pred_image_url', 'pred_attributes', 'pred_main_attributes', 'previous_abilities', 'previous_classes'):
+            cases += [('hero ' + key + ' ' + repr(v), changed(b, ('heroes', hero, key), v)) for v in (None, ['x'])]
+        for key in ('pred_raw', 'pred_source'):
+            cases.append(('ability ' + key, changed(b, ('heroes', hero, 'abilities'), [{'key': 'Q', key: {}}])))
+            cases += [(kind + ' ' + key, dict(b, **{kind: {'x': {'name': 'x', key: {}}}})) for kind in ('items', 'perks')]
+        cases += [('item from Pred.gg', dict(b, items={'x': {'source': 'Pred.gg \u00b7 official fields take priority'}})),
+                  ('perk from Pred.gg', dict(b, perks={'x': {'source': 'Pred.gg \u00b7 official review takes priority'}})),
+                  ('fetched eternals', dict(b, loadout_catalog={'source': 'https://pred.gg/eternals?version=169'}))]
+        cases += [('item available ' + repr(v), dict(b, items={'x': {'available_current_patch': v}})) for v in (True, False)]
+        cases += [(kind, dict(b, **{kind: [{'id': 'x', 'pred_source_check': {}}]})) for kind in ('corrections', 'mechanics_resolutions')]
+        for status in ('ok', 'partial', 'retained', 'unconfirmed', None):
+            cases += [('scoped ' + str(status), changed(b, ('scoped_statistics', 'status'), status)),
+                      ('scoped source ' + str(status), changed(b, ('sources', 'pred_scoped', 'status'), status))]
+        cases += [('scoped source dated', changed(b, ('sources', 'pred_scoped', 'fetched_at'), '2026-12-27T00:00:00Z'))]
+        cases += [('scoped ' + k, changed(b, ('scoped_statistics', k), v)) for k, v in (('rows', [{}]), ('records', [{}]), ('hero_wide', {'x': {}}),
+                  ('not_on_roster', {'x': 'X'}), ('version_id', '169'), ('versions', ['169']), ('patch', '1.19'), ('cohort_confirmed', True),
+                  ('roles', {'carry': {'status': 'ok'}}), ('roles', {'carry': {'status': 'failed', 'rows': [{}]}}), ('roles', {'carry': None}))]
+        cases += [('no scoped statistics', changed(b, ('scoped_statistics',), GONE)), ('no scoped source', changed(b, ('sources', 'pred_scoped'), GONE))]
+        self.refused(cases)
+
+    def test_the_overlay_is_skipped_by_the_saved_bundle_not_the_enriched_one(self):
+        def adds_a_hero(out, official):
+            enrich(out, official)
+            out['heroes']['added-now'] = {'roles_order': ['carry']}
+            out['perks'] = {'x': {'source': 'Pred.gg \u00b7 cited by the packet'}}
+        with patch.object(p.base, 'enrich_bundle', side_effect=adds_a_hero), patch.object(p.base, 'apply_pred_game_data') as pred:
+            p.base.full_review_replay(unread())
+            pred.assert_not_called()
+            p.base.full_review_replay(collected(guidance_fingerprint='an-older-packet'))   # a bundle with kits keeps its Pred.gg pass
+            pred.assert_called_once()
 
     def test_an_unchanged_packet_on_the_same_version_is_left_alone(self):
         b = collected(guidance_fingerprint=p.base.guidance_fingerprint())

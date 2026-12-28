@@ -4231,11 +4231,14 @@ def pred_role_data(record,hero,cohort,role,kind,heroes):
     return out
 
 
+PRED_CACHE_POLICY='Definitions: selected patch, rechecked after 24 hours. Role observations: 30 minutes. Refresh Data bypasses both. Original fetch times are retained.'
+
+
 def attach_pred_game_data(bundle,progress=lambda s:None,pages=None,force=False,previous=None):
     """Complete game catalog + each planning role; definitions patch-cached, observations 30 minutes."""
     pages=pages or PredPages(force=force);t=time.perf_counter()
     out={'source':'Pred.gg','status':'failed','heroes':{},'items':{},'perks':{},'role_data':{},'errors':[],'records':[],
-         'cache_policy':'Definitions: selected patch, rechecked after 24 hours. Role observations: 30 minutes. Refresh Data bypasses both. Original fetch times are retained.'}
+         'cache_policy':PRED_CACHE_POLICY}
     bundle['pred_game_data']=out
     def error(label,e):out['errors'].append({'source':'Pred.gg '+label,'severity':'error','detail':str(e)})
     new_heroes={}
@@ -5357,7 +5360,7 @@ def review_saved_sources(bundle):
     pred = bundle.get('pred_game_data')
     # 27 Dec 2026: a collection that could not read Pred.gg at all has nothing of Pred.gg to re-apply, so its grades and
     # notes are replayed too; before, only its build plans were, and new grades waited for a newer Windows collector.
-    full_possible = isinstance(pred,dict) and (bool(pred.get('heroes')) or pred_game_data_failed(pred)) and bundle_is_publishable(bundle)
+    full_possible = isinstance(pred,dict) and (bool(pred.get('heroes')) or pred_read_nothing(bundle)) and bundle_is_publishable(bundle)
     if full_possible and (bundle.get('tool_version')!=VERSION or bundle.get('guidance_fingerprint')!=guidance_fingerprint()):
         try:
             return full_review_replay(bundle)
@@ -5391,25 +5394,67 @@ def review_saved_sources(bundle):
 ENRICHMENT_NOTICE_SOURCES={'Official correction review','Official definition review','Statz build definitions'}
 
 
-PRED_READ_NOTHING={'heroes':dict,'items':dict,'perks':dict,'role_data':dict,'records':list}   # what a collection reads, by type
-PRED_FAILURE_FIELDS={'source','status','errors','cache_policy','seconds','coverage'}              # what it says about itself
+def pred_failure_record(detail,seconds,heroes,roles,kept_list=True):
+    """What attach_pred_game_data leaves when it read no page at all. kept_from_previous exists since 2.52.1."""
+    coverage={k:0 for k in ('hero_kits','item_definitions','perks','overview','items','counters','catalog_items')}
+    coverage.update(expected_heroes=heroes,expected_roles=roles,**({'kept_from_previous':[]} if kept_list else {}))
+    return {'source':'Pred.gg','status':'failed','heroes':{},'items':{},'perks':{},'role_data':{},'records':[],
+            'errors':[{'source':'Pred.gg game data','severity':'error','detail':detail}],
+            'cache_policy':PRED_CACHE_POLICY,'seconds':seconds,'coverage':coverage}
 
 
-def pred_game_data_failed(pred):
-    """A Pred.gg game-data collection that ran and failed outright: exactly the record attach_pred_game_data leaves when it
-    read nothing. Any other field, even an empty one, a missing or wrong-typed field, or a coverage count above zero means
-    something was read or the record is damaged, so it doesn't count. A field added later is refused until it is listed here."""
-    if not isinstance(pred,dict) or pred.get('status')!='failed' or set(pred)-set(PRED_READ_NOTHING)-PRED_FAILURE_FIELDS:return False
-    if any(type(pred.get(k)) is not t or pred[k] for k,t in PRED_READ_NOTHING.items()):return False
-    coverage=pred.get('coverage',{})
-    return isinstance(coverage,dict) and not any(v for k,v in coverage.items() if not k.startswith('expected_'))
+def pred_read_nothing(bundle):
+    """True only when the saved bundle shows that its Pred.gg game-data collection ran and read nothing, so a replay has no
+    Pred.gg data to re-apply. The record must equal the collector's own failure record, and the rest of the bundle must agree
+    with it. Anything else, damage included, is False. The cases are listed on PR 288 (28 Dec 2026)."""
+    same=lambda x,y:json.dumps(x,sort_keys=True)==json.dumps(y,sort_keys=True)   # 0, 0.0, false and null all differ
+    clock=lambda v:type(v) in (int,float) and math.isfinite(v) and v>=0 and round(v,2)==v
+    count=lambda v,most:type(v) is int and 0<=v<=most
+    try:
+        pred=bundle['pred_game_data'];coverage=pred['coverage'];error=pred['errors'][0]
+        roles=sum(len(h.get('roles_order',[])) for h in bundle['heroes'].values())
+        if not isinstance(error['detail'],str) or not clock(pred['seconds']):return False
+        if not count(coverage['expected_heroes'],len(bundle['heroes'])) or not count(coverage['expected_roles'],roles):return False
+        kept_list='kept_from_previous' in coverage
+        written=re.match(r'(\d+)\.(\d+)\.(\d+)',str((bundle.get('collector') or {}).get('tool_version')))
+        if written and kept_list!=(tuple(map(int,written.groups()))>=(2,52,1)):return False
+        if not same(pred,pred_failure_record(error['detail'],pred['seconds'],coverage['expected_heroes'],coverage['expected_roles'],kept_list)):return False
+        source=bundle['sources']['pred_game_data']
+        if not clock(source['secs']) or source['secs']!=pred['seconds']:return False
+        if not same(source,{'status':'failed','url':PRED_BASE,'secs':source['secs'],'fetched_at':None}):return False
+        if not same([e for e in bundle['errors'] if e.get('source')==error['source']],[error]):return False
+        return pred_statistics_unread(bundle) and not pred_overlay_present(bundle)
+    except (KeyError,IndexError,TypeError,ValueError,AttributeError,OverflowError,RecursionError):
+        return False
+
+
+def pred_statistics_unread(bundle):
+    """The statistics read shares its pages with the game-data read, so it must have read nothing either."""
+    scoped=bundle['scoped_statistics'];source=bundle['sources']['pred_scoped']
+    if scoped['status']!='failed' or source['status']!='failed' or source.get('fetched_at') is not None:return False
+    if any(scoped.get(k) for k in ('rows','records','hero_wide','cohort_confirmed','not_on_roster','version_id','versions','patch','ranks','shown_version','definition_version')):return False
+    return all(r['status']=='failed' and not r.get('rows') and not r.get('fetched_at') and not r.get('kept_from_previous') for r in (scoped.get('roles') or {}).values())
+
+
+def pred_overlay_present(bundle):
+    """Whether Pred.gg game data was kept from before or applied to a hero, ability, item, perk, correction or the loadout."""
+    kept=(bundle.get('retained_sources',{}),(bundle.get('collector') or {}).get('retained_from',{}))
+    if any(k is not None and (not isinstance(k,dict) or 'pred' in k) for k in kept):return True
+    heroes=list(bundle['heroes'].values());definitions=[*bundle.get('items',{}).values(),*bundle.get('perks',{}).values()]
+    records=heroes+[a for h in heroes for a in h.get('abilities') or []]+definitions
+    if any(k.startswith('pred_') or k in ('previous_abilities','previous_classes','available_current_patch') for r in records for k in r):return True
+    if any(str(d.get('source')).startswith('Pred.gg ·') for d in definitions):return True
+    if any('pred_source_check' in r for r in [*(bundle.get('corrections') or []),*(bundle.get('mechanics_resolutions') or [])]):return True
+    catalog=str((bundle.get('loadout_catalog') or {}).get('source'))
+    return PRED_BASE in catalog and 'version=' in catalog
 
 
 def full_review_replay(bundle):
+    read_nothing=pred_read_nothing(bundle)   # decided on the saved bundle: enrichment adds heroes, and the unwind removes evidence
     b=source_records_before_review(bundle)
     b['errors']=[e for e in b.get('errors',[]) if e.get('source') not in ENRICHMENT_NOTICE_SOURCES]
     enrich_bundle(b,b['official'])
-    if not pred_game_data_failed(b['pred_game_data']):apply_pred_game_data(b)
+    if not read_nothing:apply_pred_game_data(b)
     # As in a fresh collection, the same-patch supplement runs again after the Pred.gg pass, so its corrections see the
     # loadout rows only Pred.gg supplies (3 Oct 2026: Peal and Hellfire Strikes read "source field missing" otherwise).
     patch_support.apply(b, json.loads(guidance_packet_path().read_text(encoding='utf8')), validate_guidance_packet, clean_text, derive_capabilities)
