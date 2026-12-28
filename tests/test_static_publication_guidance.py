@@ -3,7 +3,7 @@
 Before, publication re-applied the full reviewed packet (grades included) only when the bundle's tool version differed,
 and a build-only replay returned early, so a review PR that changed grades was invisible until the next collection
 (12-24 h, longer when the PC collector was off). Observations in fixtures are synthetic."""
-import copy, unittest
+import copy, re, unittest
 from unittest.mock import patch
 import static_publish as p
 from test_static_independent_sources import partial
@@ -57,13 +57,21 @@ class PublicationGuidance(unittest.TestCase):
         # case changes one thing in an audit trail that is otherwise the outright failure above.
         failed = {'status': 'failed', 'heroes': {}, 'items': {}, 'perks': {}, 'records': [], 'role_data': {}}
         self.assertTrue(p.base.pred_game_data_failed(failed))
-        self.assertTrue(p.base.pred_game_data_failed(dict(failed, errors=[{'source': 'Pred.gg game data'}], seconds=1.5, coverage={'hero_kits': 0})))
+        said = dict(failed, source='Pred.gg', cache_policy='', errors=[{'source': 'Pred.gg game data'}], seconds=1.5,
+                    coverage={'hero_kits': 0, 'expected_heroes': 57, 'expected_roles': 100, 'kept_from_previous': []})
+        self.assertTrue(p.base.pred_game_data_failed(said))
         cases = [None, [], dict(failed, status='partial'), dict(failed, status='ok')]
         for key, read in (('items', {'x': {}}), ('perks', {'x': {}}), ('records', [{'url': 'https://pred.gg/items'}]), ('role_data', {'x': {}})):
             cases += [dict(failed, **{key: read}), dict(failed, **{key: None}), {k: v for k, v in failed.items() if k != key}]
         cases += [dict(failed, heroes=None), dict(failed, records={}), dict(failed, items=[])]
         cases += [dict(failed, items_catalog={'rows': [{'slug': 'x'}]}), dict(failed, eternals_catalog={'rows': [{'slug': 'x'}]}),
-                  dict(failed, cohort={'patch': '1.19'}), dict(failed, assets=['https://pred.gg/x.png'])]
+                  dict(failed, cohort={'patch': '1.19'}), dict(failed, assets=['https://pred.gg/x.png']),
+                  dict(failed, not_on_roster={'x': 'X'})]
+        # Codex verify of 62fd853: two more fields only a read Pred.gg page can fill, then any field the record doesn't have.
+        cases += [dict(failed, field_protections=[{'path': ['items', 'x', 'total_price'], 'pred_value': 1}]),
+                  dict(failed, inactive_item_slugs=['x']), dict(failed, a_field_added_later=['x']), dict(failed, inactive_item_slugs=[])]
+        cases += [dict(failed, coverage={'hero_kits': 1}), dict(failed, coverage={'kept_from_previous': ['x']}), dict(failed, coverage=None)]
+        cases += [{k: v for k, v in failed.items() if k != 'heroes'}]
         for pred in cases:
             b = collected(guidance_fingerprint='an-older-packet')
             b['pred_game_data'] = pred
@@ -71,6 +79,24 @@ class PublicationGuidance(unittest.TestCase):
                 self.assertFalse(p.base.pred_game_data_failed(pred))
                 p.base.review_saved_sources(b)
                 e.assert_not_called()
+
+    def test_the_collectors_own_failure_record_counts_and_every_field_it_can_fill_does_not(self):
+        # The rule names the fields of an outright failure, so it is checked against the record the collector really writes.
+        class Unreadable:
+            records = []
+            def get(self, url, ttl=0): raise ValueError('Pred.gg could not be read')
+        b = collected()
+        out = p.base.attach_pred_game_data(b, pages=Unreadable())
+        self.assertEqual((out['status'], out['records'], len(out['errors'])), ('failed', [], 1))
+        self.assertTrue(p.base.pred_game_data_failed(out))
+        self.assertEqual(set(out), set(p.base.PRED_READ_NOTHING) | p.base.PRED_FAILURE_FIELDS)
+        source = (p.base.TOOL_DIR / 'predecessor_meta.py').read_text(encoding='utf8')
+        body = source[source.index('def attach_pred_game_data('):source.index('# 12. COLLECTION')]
+        filled = set(re.findall(r"\bout\['(\w+)'\]\s*=", body)) | {'items_catalog', 'eternals_catalog'}
+        self.assertLessEqual({'cohort', 'assets', 'field_protections', 'inactive_item_slugs', 'not_on_roster'}, filled)
+        for key in sorted(filled - set(out)):
+            with self.subTest(field=key):
+                self.assertFalse(p.base.pred_game_data_failed(dict(out, **{key: ['x']})))
 
     def test_an_unchanged_packet_on_the_same_version_is_left_alone(self):
         b = collected(guidance_fingerprint=p.base.guidance_fingerprint())

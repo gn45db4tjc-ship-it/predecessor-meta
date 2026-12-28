@@ -5391,14 +5391,18 @@ def review_saved_sources(bundle):
 ENRICHMENT_NOTICE_SOURCES={'Official correction review','Official definition review','Statz build definitions'}
 
 
+PRED_READ_NOTHING={'heroes':dict,'items':dict,'perks':dict,'role_data':dict,'records':list}   # what a collection reads, by type
+PRED_FAILURE_FIELDS={'source','status','errors','cache_policy','seconds','coverage'}              # what it says about itself
+
+
 def pred_game_data_failed(pred):
-    """A Pred.gg game-data collection that ran and failed outright: its audit trail is there and holds no kit, item, perk or
-    page record, and nothing else read from Pred.gg (a raw catalog, a cohort, an asset list). A bundle whose audit trail is
-    missing or malformed (null, or another type) doesn't count."""
-    if not isinstance(pred,dict) or pred.get('status')!='failed':return False
-    kinds={'heroes':dict,'items':dict,'perks':dict,'role_data':dict,'records':list}
-    if any(type(pred.get(k)) is not t or pred[k] for k,t in kinds.items()):return False
-    return not any(pred.get(k) for k in ('items_catalog','eternals_catalog','cohort','assets','not_on_roster'))
+    """A Pred.gg game-data collection that ran and failed outright: exactly the record attach_pred_game_data leaves when it
+    read nothing. Any other field, even an empty one, a missing or wrong-typed field, or a coverage count above zero means
+    something was read or the record is damaged, so it doesn't count. A field added later is refused until it is listed here."""
+    if not isinstance(pred,dict) or pred.get('status')!='failed' or set(pred)-set(PRED_READ_NOTHING)-PRED_FAILURE_FIELDS:return False
+    if any(type(pred.get(k)) is not t or pred[k] for k,t in PRED_READ_NOTHING.items()):return False
+    coverage=pred.get('coverage',{})
+    return isinstance(coverage,dict) and not any(v for k,v in coverage.items() if not k.startswith('expected_'))
 
 
 def full_review_replay(bundle):
