@@ -1137,7 +1137,7 @@ def join_split_condition(effect):
     text. Hero pages give the whole phrase, "On Immobilizing Heroes:". Move that opening line back, and only when the
     condition has no colon and the text opens with a line that does (29 Dec 2026)."""
     condition, text = effect.get("condition"), effect.get("text")
-    if not isinstance(condition, str) or not isinstance(text, str) or not condition or condition.endswith(":"):
+    if not isinstance(condition, str) or not isinstance(text, str) or not condition or ":" in condition:
         return False
     head, newline, rest = text.partition("\n")
     head = head.strip()
@@ -5433,6 +5433,7 @@ ENRICHMENT_NOTICE_SOURCES={'Official correction review','Official definition rev
 
 def full_review_replay(bundle):
     b=source_records_before_review(bundle)
+    repair_statz_item_conditions(b)   # unwinding can bring back an item's earlier source text, split as it was read
     b['errors']=[e for e in b.get('errors',[]) if e.get('source') not in ENRICHMENT_NOTICE_SOURCES]
     enrich_bundle(b,b['official'])
     apply_pred_game_data(b)

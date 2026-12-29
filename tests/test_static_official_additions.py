@@ -9,6 +9,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -117,6 +118,7 @@ class StatzItemsTests(unittest.TestCase):
 
     def test_only_a_split_condition_is_joined(self):
         for condition, text in (('On Ability Cast:', '• Deal 70 Damage.'),                       # already whole
+                                ('Ready: On', 'Immobilizing Heroes:\n• Gain 1.'),                # a colon anywhere counts as whole
                                 ('For every 10% Missing Health', '• Gain 2.5 Magical Power.'),   # no colon on the source
                                 ('', 'Restriction:\n• Subsequent applications are weaker.'),     # no condition at all
                                 ('On', '• Restriction:\n• Limited to 1.'),                       # a bullet, not a phrase
@@ -142,6 +144,21 @@ class StatzItemsTests(unittest.TestCase):
         before = copy.deepcopy(b)
         self.assertEqual([self.JOINED], pm.review_saved_sources(b)['items']['dawnstar']['effects'])
         self.assertEqual(before, b)
+
+    def test_the_full_review_replay_repairs_before_it_reviews(self):
+        split = {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [copy.deepcopy(self.SPLIT)]}
+        for item in (split, {'name': 'Dawnstar', 'source': 'pred.gg', 'effects': [], 'previous_source': split}):
+            b = bundle()
+            b.update(items={'dawnstar': copy.deepcopy(item)}, pred_game_data={'heroes': {'narbash': {}}},
+                     generated_at='2026-12-28T18:28:00+00:00', tool_version='older')
+            before, seen = copy.deepcopy(b), []
+            with mock.patch.object(pm, 'bundle_is_publishable', return_value=True), \
+                    mock.patch.object(pm, 'enrich_bundle', side_effect=lambda x, official: seen.append(copy.deepcopy(x['items']))), \
+                    mock.patch.object(pm, 'apply_pred_game_data'), mock.patch.object(patch_support, 'apply'):
+                out = pm.review_saved_sources(b)
+            self.assertIn('saved_source_review', out)   # the full replay ran, not the build-only one
+            self.assertEqual([self.JOINED], seen[0]['dawnstar']['effects'])
+            self.assertEqual(before, b)
 
     def test_a_name_listed_twice_with_different_contents_is_left_out(self):
         card = next(line for line in SAMPLE.splitlines() if 'alt="Kingsbane"' in line)
