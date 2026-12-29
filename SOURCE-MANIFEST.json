@@ -177,7 +177,7 @@
     "patch_support.py": "e14a9a6ec48a598d0baaa2886f566641be88324a4510777359ca18e6a4cf2fc0",
     "pred_api.py": "1658c9e2f42a9fd2fb111a5bb08822e30b47975e1692aa0ed6b07315a12b3660",
     "pred_api_queries.json": "d51514f3167e1be2faf57d3e7412a4df5f21df0eb03a7f2f4794aebce788f43a",
-    "predecessor_meta.py": "ef52f420a5d79317a105795d88882e21c5bcfc099631b80f129e3ea3c6b1a34d",
+    "predecessor_meta.py": "9e0e2d8c8e8d1e3fc8383ac05b737d2ba4142270ca8eb8485ca548300281c99d",
     "projection.py": "c0886d1adb00cfdf6c7445b31b21390c16a70a3ee2f1334e46c5b0d7b25f460d",
     "projection_client.js": "b6954734ae53ddf5d242d8f5155dd5f2c8a292b291ccf5b208bc9b22ebad2426",
     "public-seed-gold.json.gz": "281f22d572cb6b7f4071b368b1b64e5c605cd577907a0ea65d76442add6840b8",
@@ -422,7 +422,7 @@
     "tests/held_rechecks.test.cjs": "26f307fe8b741569cca755e3ddc1eddc9f2335f42ca0d921eeb891509e3eb739",
     "official-additions.json": "030fb7f0a0232d6e354b3108d3fc847b22c5182984323164819e7e9fcc569c0e",
     "tests/fixtures/statz/items-sample.html": "6be25fd31c97800ef3b632ef0b870554d1dcce0436dfd68114ddc399e79fb091",
-    "tests/test_static_official_additions.py": "1b48d0dfd31041fce8c77d3eee19a37edc24b8d09e0e91c6c9e21badf1a82a98",
+    "tests/test_static_official_additions.py": "1261f7a8d479a8399cf3aced4e7d8b2b9223c28b823c62c17d25533e68e9caea",
     "tests/test_static_review_prose.py": "8643a6edd37dce1b44136bc582b06f7b7bfd39e04856030d31fe197d04209180",
     "tests/offline_commit_order.test.cjs": "229370582d2d1de09bfef99af49732d2dec746933580501961638facdaf76cde",
     "tests/test_static_official_year.py": "55d29c30e58379440a0d9df62af95f60ccb9e107e8c9e248d9f2bd6d74786af3",
@@ -437,6 +437,6 @@
     "docs/rechecks/2026-12-27-0915.md": "a25bc7d5dbca67e45eeb4d217ec99b330c590735512023ea1798f53b7eaff2d8",
     "tests/faith_carry_activation.test.cjs": "1fa1c459ec1e21cfd6e5a81eb8f3ed56eb8057f39f2b5fd42ee51796fd233fcb",
     "docs/rechecks/2026-12-28-2133-ledger.json": "a77cc67c41c37c84b86375367eafad46914f734a67c3dc7624a19ff5a5f449c6",
-    "docs/rechecks/2026-12-28-2133.md": "31294db954abf5b36409195134b6e4ceb65d24e044d485d42e871040524254e6"
+    "docs/rechecks/2026-12-28-2133.md": "e3f09d5f7e657cb5d2893153b817b6f410956b043a501bb0d635b7c0468b7e8d"
   }
 }

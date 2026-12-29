@@ -102,6 +102,47 @@ class StatzItemsTests(unittest.TestCase):
         self.assertTrue(self.items['tempest']['effects'][0]['active'])
         self.assertEqual('Infused-Bracers.webp', self.items['infusedbracers']['image'])
 
+    # Dawnstar on the Gold+ bundle of 28 Dec 2026, whose card came from the items page.
+    SPLIT = {'name': 'Crusader-', 'active': False, 'cooldown': None, 'condition': 'On',
+             'text': 'Immobilizing Heroes:\n• Gain 30% Attack Speed for 3s.\n• Apply 1 stack of Debilitating Strikes to the Target.'}
+    JOINED = {'name': 'Crusader-', 'active': False, 'cooldown': None, 'condition': 'On Immobilizing Heroes:',
+              'text': '• Gain 30% Attack Speed for 3s.\n• Apply 1 stack of Debilitating Strikes to the Target.'}
+
+    def test_a_condition_split_by_the_card_is_read_whole(self):
+        card = next(line for line in SAMPLE.splitlines() if 'alt="Kingsbane"' in line)
+        whole = '<Condition>On Successful Basic Attack:</Condition>'
+        self.assertIn(whole, card)
+        items, _ = pm.statz_parse_items(card.replace(whole, '<Condition>On</Condition> Successful Basic Attack:'), minimum=1)
+        self.assertEqual(self.items['kingsbane']['effects'], items['kingsbane']['effects'])
+
+    def test_only_a_split_condition_is_joined(self):
+        for condition, text in (('On Ability Cast:', '• Deal 70 Damage.'),                       # already whole
+                                ('For every 10% Missing Health', '• Gain 2.5 Magical Power.'),   # no colon on the source
+                                ('', 'Restriction:\n• Subsequent applications are weaker.'),     # no condition at all
+                                ('On', '• Restriction:\n• Limited to 1.'),                       # a bullet, not a phrase
+                                ('On', 'Immobilizing Heroes:'),                                  # nothing would be left
+                                ('On', 'Gain Solstone.\n• Increase Ward Cap from 2 to 3.')):
+            effect = {'condition': condition, 'text': text}
+            self.assertFalse(pm.join_split_condition(effect), (condition, text))
+            self.assertEqual({'condition': condition, 'text': text}, effect)
+
+    def test_a_saved_items_page_item_is_repaired_once_and_no_other_item_is(self):
+        b = bundle()
+        b['items'] = {'dawnstar': {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [copy.deepcopy(self.SPLIT)]},
+                      'other': {'name': 'Other', 'effects': [copy.deepcopy(self.SPLIT)]}}
+        self.assertEqual(1, len(pm.repair_statz_item_conditions(b)))
+        self.assertEqual([self.JOINED], b['items']['dawnstar']['effects'])
+        self.assertEqual([self.SPLIT], b['items']['other']['effects'])
+        self.assertEqual([], pm.repair_statz_item_conditions(b))
+        self.assertEqual(1, len(b['text_normalization_repairs']))
+
+    def test_publication_repairs_a_saved_bundle_without_changing_the_saved_copy(self):
+        b = bundle()
+        b['items'] = {'dawnstar': {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [copy.deepcopy(self.SPLIT)]}}
+        before = copy.deepcopy(b)
+        self.assertEqual([self.JOINED], pm.review_saved_sources(b)['items']['dawnstar']['effects'])
+        self.assertEqual(before, b)
+
     def test_a_name_listed_twice_with_different_contents_is_left_out(self):
         card = next(line for line in SAMPLE.splitlines() if 'alt="Kingsbane"' in line)
         doubled = SAMPLE + card.replace('<span>3000</span>', '<span>3100</span>')

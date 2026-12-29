@@ -1132,6 +1132,39 @@ STATZ_ITEMS_URL = STATZ_BASE + "/predecessor/items"
 STATZ_ITEM_ACTIVE_COLOUR = "223, 129, 28"   # the card's colour for an active effect's name; passive names use 251, 232, 167
 
 
+def join_split_condition(effect):
+    """Some item cards end the condition early: "On" is marked up as the condition and "Immobilizing Heroes:" opens the
+    text. Hero pages give the whole phrase, "On Immobilizing Heroes:". Move that opening line back, and only when the
+    condition has no colon and the text opens with a line that does (29 Dec 2026)."""
+    condition, text = effect.get("condition"), effect.get("text")
+    if not isinstance(condition, str) or not isinstance(text, str) or not condition or condition.endswith(":"):
+        return False
+    head, newline, rest = text.partition("\n")
+    head = head.strip()
+    if not newline or not head.endswith(":") or head.startswith("•") or not rest.startswith("•"):
+        return False
+    effect["condition"], effect["text"] = condition + " " + head, rest
+    return True
+
+
+def repair_statz_item_conditions(bundle):
+    """Join split conditions in saved items that came from the items page, so a bundle collected before the reader
+    joined them matches the hero-page text too. No other item is touched."""
+    changes = []
+    for key, item in bundle.get("items", {}).items():
+        if item.get("source") != "statz.gg items page":
+            continue
+        for i, effect in enumerate(item.get("effects") or []):
+            before = {"condition": effect.get("condition"), "text": effect.get("text")}
+            if join_split_condition(effect):
+                changes.append({"path": ["items", key, "effects", i], "before": before,
+                                "after": {"condition": effect["condition"], "text": effect["text"]},
+                                "reason": "The items page split one condition between its condition and text fields."})
+    if changes:
+        bundle.setdefault("text_normalization_repairs", []).extend(changes)
+    return changes
+
+
 def statz_parse_items(html, minimum=100):
     """Statz's public item collection (18 Dec 2026): one card per item with its slot type, rarity, price, stats and
     effects. It lists every shop item, including ones no hero page shows (Stigmata, Infused Bracers). A name listed
@@ -1164,6 +1197,7 @@ def statz_parse_items(html, minimum=100):
             effects.append({"name": htmllib.unescape(title.group(2)).strip() if title else "",
                             "active": bool(title and title.group(1).replace(" ", "") == STATZ_ITEM_ACTIVE_COLOUR.replace(" ", "")),
                             "cooldown": None, "condition": clean_text(condition.group(1)) if condition else "", "text": text})
+            join_split_condition(effects[-1])
         entry = {"name": display, "slot_type": head.group(1), "rarity": head.group(2), "total_price": int(price.group(1)) if price else None,
                  "stats": stats, "effects": effects, "image": htmllib.unescape(image.group(1)) if image else None}
         key = norm_key(display)
@@ -5355,7 +5389,8 @@ def review_saved_sources(bundle):
     trail support replay. Retained source partitions keep their status and dates.
     """
     repaired=copy.deepcopy(bundle)
-    if repair_pred_text_labels(repaired):bundle=repaired
+    changes=repair_pred_text_labels(repaired)+repair_statz_item_conditions(repaired)
+    if changes:bundle=repaired
     packet_path=guidance_packet_path()
     packet=json.loads(packet_path.read_text(encoding='utf8')) if packet_path.exists() else {}
     build_pass=packet.get('guidance',{}).get('build_patch_review')
