@@ -7,6 +7,7 @@ Treads) were missing or lacked a slot type and rarity, so they never counted as 
 import copy
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -240,6 +241,75 @@ class StatzItemsTests(unittest.TestCase):
                             self.assertEqual([self.JOINED], out['items']['dawnstar']['effects'], case)
                             self.assertEqual([self.record()], out['text_normalization_repairs'], case)
                             self.assertEqual(before, b, case)
+
+    def test_an_item_kept_from_an_earlier_collection_keeps_its_repair_record(self):
+        """The recovery step joins and records the split; the item was then copied into the new collection without
+        that record, so the published copy held repaired text and no trace of the repair."""
+        sys.path.insert(0, str(ROOT / 'tests'))
+        from test_static_audit_regressions import valid_complete
+        other = [dict(self.record(), path=['items', 'other', 'effects', 0]), dict(self.record(), after={'condition': 'x', 'text': 'y'}),
+                 {'path': ['perks', 'p', 'description'], 'before': 'a', 'after': 'b', 'reason': 'r'}, None]
+        steps = {'retained': lambda new, old: pm.attach_retained_statz(new, old, 'HTTP 403', 'now'),
+                 'discontinued': lambda new, old: pm.attach_discontinued_statz(new, old, '1.18', 'now')}
+        for name, attach in steps.items():
+            for effect, log in ((self.SPLIT, None), (self.SPLIT, [self.record()]), (self.JOINED, other + [self.record()]), (self.JOINED, None)):
+                saved = valid_complete()
+                saved.update(perks={}, items={'dawnstar': {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [copy.deepcopy(effect)]}})
+                for key in ('pairs', 'pairs_meta', 'pool_ratio', 'pool_note', 'matchup_note', 'image_index'):
+                    saved.setdefault(key, None)
+                if log:
+                    saved['text_normalization_repairs'] = copy.deepcopy(log)
+                new = copy.deepcopy(saved)
+                new.pop('text_normalization_repairs', None)
+                new.update(items={}, errors=[])
+                with tempfile.TemporaryDirectory() as folder, mock.patch.object(pm, 'DATA_DIR', Path(folder)), \
+                        mock.patch.object(pm, 'LATEST_BUNDLE', Path(folder) / 'latest_bundle.json'):
+                    (Path(folder) / 'last_successful_gold.json').write_text(json.dumps(saved), encoding='utf8')
+                    old = pm.retained_statz_bundle('gold')
+                before = copy.deepcopy(old)
+                attach(new, old)
+                self.assertEqual(before, old)
+                expected = [] if effect is self.JOINED and not log else [self.record()]
+                for _ in range(2):
+                    self.assertEqual(self.JOINED, self.source_effect(new), name)
+                    self.assertEqual(expected, new.get('text_normalization_repairs', []), name)
+                    new = json.loads(json.dumps(pm.review_saved_sources(new)))
+
+    def test_a_restored_value_the_record_does_not_hold_keeps_the_whole_condition(self):
+        """The other half goes back to the side that fits the restored value, also when a damaged row empties the log."""
+        text = lambda value: {'path': self.PATH + ['text'], 'original': value}
+        condition = lambda value: {'path': self.PATH + ['condition'], 'original': value}
+        erase = {'path': ['text_normalization_repairs'], 'original': []}
+        cases = [([text('Other:\n• Different.')], ('On Other:', '• Different.')),
+                 ([text('• Different.')], (self.JOINED['condition'], '• Different.')),
+                 ([condition('When')], ('When Immobilizing Heroes:', self.JOINED['text'])),
+                 ([condition('On Hit:')], ('On Hit:', self.JOINED['text'])),
+                 ([condition('On'), text('• Different.')], (self.JOINED['condition'], '• Different.')),
+                 ([condition('When'), text('• Different.')], ('When', '• Different.')),
+                 ([condition('When'), text(self.JOINED['text'])], ('When', self.JOINED['text'])),
+                 ([text(self.SPLIT['text']), erase], (self.JOINED['condition'], self.JOINED['text'])),
+                 ([condition('On'), erase], (self.JOINED['condition'], self.JOINED['text']))]
+        for effect in (self.SPLIT, self.JOINED):
+            for rules, expected in cases:
+                b = self.saved(effect, True)
+                b['corrections'] = rules
+                got = self.source_effect(pm.source_records_before_review(b))
+                self.assertEqual(expected, (got['condition'], got['text']), (effect['condition'], rules))
+
+    def test_the_repair_record_that_fits_the_restored_text_is_used(self):
+        """The card changed after an earlier repair, and a correction still holds the earlier text."""
+        later = dict(self.SPLIT, text='Immobilizing Heroes:\n• A later text.')
+        other = dict(self.SPLIT, text='Other Heroes:\n• A later text.')
+        for effect in (later, other, self.JOINED):
+            for original in (self.SPLIT, self.JOINED):
+                b = self.saved(effect, True)
+                b['corrections'] = [{'path': self.PATH + ['text'], 'original': original['text']}]
+                self.assertEqual(self.JOINED, self.source_effect(pm.source_records_before_review(b)))
+
+    def test_the_same_repair_with_another_reason_is_not_recorded_twice(self):
+        b = self.saved(self.SPLIT, True)
+        b['text_normalization_repairs'][0]['reason'] = 'An earlier wording.'
+        self.assertEqual(1, len(pm.review_saved_sources(b)['text_normalization_repairs']))
 
     def test_a_record_that_does_not_describe_a_real_join_restores_nothing(self):
         wrong = self.record()

@@ -575,6 +575,12 @@ class DesktopSavePaths(unittest.TestCase):
         (base.DATA_DIR / 'last_successful_gold.json').write_text(json.dumps(dated_damaged()), encoding='utf8')
         self.assertIsNone(base.retained_statz_bundle('gold'))
 
+    def test_retained_statz_skips_a_saved_copy_with_a_damaged_audit_record(self):
+        import json
+        (base.DATA_DIR / 'last_successful_gold.json').write_text(json.dumps(dict(valid_complete(), corrections=[None])), encoding='utf8')
+        with _captured_log():
+            self.assertIsNone(base.retained_statz_bundle('gold'))
+
     def test_retained_statz_uses_a_dated_success_whose_rows_validate(self):
         import json
         good = valid_complete()
