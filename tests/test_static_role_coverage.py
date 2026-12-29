@@ -21,20 +21,21 @@ class RoleReviewTests(unittest.TestCase):
         # Kaelen Offlane and Zinx Midlane added; after the PR 281 verification, every other offered hero and role (Morigesh
         # Offlane, Yin Carry and nine experimental plans; Baron Valmont Offlane joins the supplement). 24 Dec: the first 1.19
         # collection offered five more pairs (Skylar Midlane, TwinBlast Midlane, Grux Support, Mourn Offlane, Faith Midlane).
-        self.assertEqual(len({(r['slug'],r['role']) for r in plans}),113)
-        self.assertEqual(sum(bool(r.get('experimental_role')) for r in plans),16)
+        # 27 Dec: Faith Carry, first offered in the 26 Dec collection.
+        self.assertEqual(len({(r['slug'],r['role']) for r in plans}),114)
+        self.assertEqual(sum(bool(r.get('experimental_role')) for r in plans),17)
 
     def test_every_hero_and_role_a_rank_offers_has_a_reviewed_plan(self):
         # Owner's standing instruction of 21 Dec 2026 (STRATEGY-REVIEW-POLICY.md): every offered hero and role has a reviewed
         # plan. The fixture lists the pairs each rank offered (engine roles) in the 21 Dec 2026 18:19 UTC publication; the
         # dated supplement's plans (Baron Valmont) count only when they are on the build pass's patch, as the engine applies
         # them. PR 281 verification found 12 pairs missing before this check; the 23 Dec 2026 collection (the first Statz
-        # labels 1.19) offered five more.
+        # labels 1.19) offered five more, and the 26 Dec 2026 one Faith Carry.
         supplement=json.loads((p.base.TOOL_DIR/'patch-1.17.json').read_text(encoding='utf8'))
         build_patch=self.packet['guidance']['build_patch_review']['patch']
         planned={r['slug']+'/'+r['role'] for r in self.packet['guidance']['builds']}
         planned|={r['slug']+'/'+r['role'] for r in supplement['plans'] if r.get('patch')==build_patch}
-        for name in ('offered-roles-2026-12-21.json','offered-roles-2026-12-23.json'):
+        for name in ('offered-roles-2026-12-21.json','offered-roles-2026-12-23.json','offered-roles-2026-12-26.json'):
             offered=json.loads((Path(__file__).parent/'fixtures'/name).read_text(encoding='utf8'))
             for rank,pairs in offered['ranks'].items():
                 with self.subTest(fixture=name,rank=rank):self.assertEqual(sorted(set(pairs)-planned),[])
@@ -89,9 +90,9 @@ class RoleReviewTests(unittest.TestCase):
 
 
 class NewlyOfferedPlanTests(unittest.TestCase):
-    """24 Dec 2026 (Muse and Codex reviews of PR 281): the five plans for pairs the 23 Dec collection newly offered stay
-    experimental, and every packet plan's preconditions equal the Gold+ source text of that collection."""
-    NEW=(('skylar','midlane'),('twinblast','midlane'),('grux','support'),('mourn','offlane'),('faith','midlane'))
+    """24 Dec 2026 (Muse and Codex reviews of PR 281): the five plans for pairs the 23 Dec collection newly offered,
+    and Faith Carry from the 26 Dec one, stay experimental, and every packet plan's preconditions equal the Gold+ source text of that collection."""
+    NEW=(('skylar','midlane'),('twinblast','midlane'),('grux','support'),('mourn','offlane'),('faith','midlane'),('faith','carry'))
 
     def setUp(self):
         self.packet=json.loads((p.base.TOOL_DIR/'reviewed_guidance.json').read_text(encoding='utf8'))
@@ -126,6 +127,20 @@ class NewlyOfferedPlanTests(unittest.TestCase):
                 for name,text in pre.get('perks',{}).items():
                     if name in src['perks']:self.assertEqual(text,src['perks'][name],(key,name));checked+=1
         self.assertGreater(checked,400)
+
+    def test_faith_carry_matches_every_rank_that_lists_faith(self):
+        # Muse review of PR 288: the plan must activate on Bronze+ to Master+, so its exact text is compared with each of those
+        # ranks' own collection.
+        src=json.loads((Path(__file__).parent/'fixtures'/'faith-carry-source-text-2026-12-27.json').read_text(encoding='utf8'))
+        self.assertEqual(sorted(src['ranks']),['bronze','diamond','gold','master','platinum','silver'])
+        plan=self.plans['faith','carry'];pre=plan['source_preconditions']
+        self.assertEqual(plan['patch'],src['patch'])
+        for rank,row in src['ranks'].items():
+            text=src['texts'][row['text']]
+            with self.subTest(rank=rank):
+                self.assertEqual(text['abilities'],pre['abilities']);self.assertEqual(text['items'],pre['items'])
+                self.assertEqual(text['perks'],pre['perks'])
+                self.assertTrue(all(i['completed_item'] for n,i in text['items'].items() if n in plan['core']+plan['finish']))
 
     def test_capability_reviews_on_1_19_match_the_23_dec_gold_text(self):
         # Codex VERIFY-6 on afbc7ff: Kaelen's and Faith's capability reviews pinned older text, so they never activated.

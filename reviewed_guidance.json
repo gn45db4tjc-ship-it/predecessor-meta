@@ -46848,6 +46848,346 @@
         "role_note": "An experimental alternative, not a default meta recommendation. It appears in automatic fill only if you deliberately lock it first."
       },
       {
+        "slug": "faith",
+        "role": "carry",
+        "title": "Root or slow, then attack: tomes and magical on-hit items carry the damage",
+        "damage": "magical",
+        "style": "attack",
+        "core": [
+          "Prophecy",
+          "Spectra",
+          "Orion"
+        ],
+        "finish": [
+          "Oathkeeper",
+          "Caustica",
+          "Spellbreaker"
+        ],
+        "crest": "Typhoon",
+        "augment": "Libellus",
+        "eternal": "Weald",
+        "blessings": [
+          "Dryad's Boon",
+          "Barkskin"
+        ],
+        "skill_priority": [
+          "Primary",
+          "Alternate",
+          "Secondary"
+        ],
+        "why": "Carry Faith attacks between spells. Each ability cast grants a Libellus tome (up to 2), and a basic attack throws it for magical damage that grows with level; when a tome hits a hero, your basic cooldowns drop by 1s. Dryad's Boon cuts them a little more with every attack, so Binding Verse's root and Sacred Tome's slow come back sooner and hold targets in your attack range. Prophecy and Spectra add on-hit damage to every attack or every third one, and Orion turns item haste into attack speed and raises your damage to the target you keep hitting. Typhoon adds attack speed as you hit and a short dash.",
+        "caution": "Her basic attack itself scales with physical power only, so the damage comes from the items and Libellus and she is weak before Prophecy. Her kit has no dash: the airborne second jump repositions her, and Typhoon's Mirage dash needs 4 attack stacks and has a 45s cooldown. Keep Binding Verse or Benediction for a diver. Experimental: support stays her reviewed role.",
+        "rune_note": "Authored for the stated kit and role. Blessings are checked against their Eternal and slot. No whole-loadout win rate is inferred.",
+        "sources": [
+          {
+            "title": "Official 1.19 Crown of Winter patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+            "fetched_at": "2026-12-21T12:12:42-06:00"
+          },
+          {
+            "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+            "fetched_at": "2026-12-21T12:12:40-06:00"
+          },
+          {
+            "title": "Official 1.18.2 balance patch notes (live)",
+            "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+            "fetched_at": "2026-12-21T12:12:44-06:00"
+          }
+        ],
+        "author": "Claude, 1.19 low-data plan review",
+        "reviewed_at": "2026-12-27T09:15:00+00:00",
+        "patch": "1.19",
+        "item_notes": [
+          {
+            "item": "Prophecy",
+            "reason": "Magical power, attack speed and haste; every basic attack deals 20 (+15% magical power) more magical damage on hit. Buy it first: Faith's own attack gains nothing from magical power.",
+            "ability_keys": [
+              "LMB"
+            ]
+          },
+          {
+            "item": "Spectra",
+            "reason": "40% attack speed; every third basic attack within 3 seconds deals 60 (+3 per level) magical damage, more against low-health targets (up to 1.75 times in the item text collected 23 Dec 2026; the official 1.19 notes say 2 times). It comes second, after Prophecy, and its physical power also raises her basic attack.",
+            "ability_keys": [
+              "LMB"
+            ]
+          },
+          {
+            "item": "Orion",
+            "reason": "Magical power, mana and haste; Hasty turns 80% of your item haste into attack speed, and each on-hit attack raises your damage to that target by 2%, up to 16%, which also raises Binding Verse and Sacred Tome.",
+            "ability_keys": [
+              "LMB",
+              "Q",
+              "RMB"
+            ]
+          },
+          {
+            "item": "Oathkeeper",
+            "reason": "Magical power and haste, which Orion also turns into attack speed; after an ability cast your next basic attack within 4s deals 65 (+35% magical power) more on hit, on the same attack that throws a Libellus tome.",
+            "ability_keys": [
+              "LMB",
+              "Q",
+              "RMB"
+            ]
+          },
+          {
+            "item": "Caustica",
+            "reason": "Magical power and mana regeneration; ignores 35% of magical armor for her spells, her tomes and the magical on-hit damage.",
+            "ability_keys": [
+              "LMB",
+              "Q",
+              "RMB"
+            ]
+          },
+          {
+            "item": "Spellbreaker",
+            "reason": "Magical power, magical armor and haste; its spell shield blocks the next ability every 60 seconds. Buy it earlier when one catch ends the fight before you can cast Benediction.",
+            "ability_keys": [
+              "R"
+            ]
+          }
+        ],
+        "review_scope": "1.19 low-data plan review (27 Dec 2026): a new plan reasoned from the kit, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text of the 23 Dec 2026 collection, with preconditions pinned to that text.",
+        "source_preconditions": {
+          "abilities": {
+            "LMB": "Ranged basic attack dealing 52 (+55% physical power) physical damage.",
+            "RMB": "Faith lobs a holy tome that bounces off walls, dealing 55/80/105/130/155 (+35% magical power) magical damage on impact, applying a 35/37.5/40/42.5/45% Slow for 1.5s and reducing enemy damage dealt by 6/7/8/9/10% for 1.75s.\nThe tome expands over 2.5s, up to 350u, dealing 10/15/20/25/30 (+5% magical power) damage every 0.5s. Enemies hit will receive the Slow and the reduced damage dealt debuff again for another 1s.",
+            "Q": "Release a radiant sigil of binding energy that pierces Enemies, dealing 80/115/150/185/220 (+60% magical power) damage and Rooting Enemies hit for 1.45/1.5/1.55/1.6/1.65s.",
+            "E": "Faith targets an ally and channels a heal, restoring 42/66.5/91/115.5/140 (+35% magical power) health over 1.4s.\nAfter the channel, the ally will be blessed again, restoring 35/60/85/110/135 (+35% magical power) health instantly and granting both of you 40% decaying movement speed for 1.5s.",
+            "R": "Unleash a shockwave that deals 100/200/300 (+50% magical power) magical damage and Knocks Back Enemies, Stunning them for 0.75s. \nThe shockwave also restores 125/250/375 (+65% magical power) Health to Faith and her Allies.\nAfterwards, a heavenly aura is projected for 5.5s, Healing Faith and her Allies for a total of 400/680/960 (+110% magical power) over the duration. Faith also gains 20/28/36% Movement Speed while the aura is active.",
+            "Passive": "While airborne, Faith can jump again to twirl upwards 800u in her current movement direction. \nAdditionally, damaging Heroes has a chance to drop Heavenly Shards near the target that last for 12s:\n• Basic Attacks: 12% chance.\n• Ability hits: 30% chance.\n• Killing Minions or Monsters also has a 20% chance to drop Heavenly Shards.\nHeavenly Shards can be picked up by walking over them, granting Faith 30% decaying movement speed and 4% Max Mana Regen for 2s."
+          },
+          "items": {
+            "Prophecy": {
+              "completed_item": true,
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On Basic Attacks:",
+                  "cooldown": null,
+                  "name": "Magical Strikes",
+                  "text": "• Deal 20 (+15% magical power) Damage On-Hit."
+                }
+              ],
+              "stats": {
+                "Ability haste": "15.0",
+                "Attack speed": "30.0%",
+                "Magical power": "75.0"
+              }
+            },
+            "Spectra": {
+              "completed_item": true,
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "Every 3 Basic Attacks On-Hit within 3s:",
+                  "cooldown": null,
+                  "name": "Prisma",
+                  "text": "• Deal 60 (+3 per Level) Damage. \n• Increases from 1x-1.75x based on Target's Missing Health.\nRestriction: Hits required adjusts with On-Hit Modifiers."
+                }
+              ],
+              "stats": {
+                "Attack speed": "40.0%",
+                "Movement speed": "4.0%",
+                "Physical power": "30.0"
+              }
+            },
+            "Orion": {
+              "completed_item": true,
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Hasty",
+                  "text": "• Gain Attack Speed equal to 80% of your Ability Haste from Items."
+                },
+                {
+                  "active": false,
+                  "condition": "Upon successful On-Hit Attack:",
+                  "cooldown": null,
+                  "name": "Interstellar",
+                  "text": "• Deal 2% increased damage to the Target for 3.5s, up to a maximum of 16%."
+                }
+              ],
+              "stats": {
+                "Ability haste": "20.0",
+                "Magical power": "80.0",
+                "Mana": "300.0"
+              }
+            },
+            "Oathkeeper": {
+              "completed_item": true,
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On Ability Cast:",
+                  "cooldown": "1.5s",
+                  "name": "Celestial Spellblade",
+                  "text": "• Empower your next Basic Attack within 4s.\n• Deal 65 (+35% magical power) Damage On-Hit."
+                }
+              ],
+              "stats": {
+                "Ability haste": "20.0",
+                "Health": "175.0",
+                "Magical power": "80.0",
+                "Mana": "275.0"
+              }
+            },
+            "Caustica": {
+              "completed_item": true,
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": null,
+                  "name": "Magus",
+                  "text": "• Ignore 35% of Magical Armor."
+                },
+                {
+                  "active": false,
+                  "condition": "On dealing Ability Damage to a Hero:",
+                  "cooldown": null,
+                  "name": "Arcane Might",
+                  "text": "• While they are above 50% Health.\n• For every point of Bonus Magical Armor they possess.\n• Deal 0.2% more Damage."
+                }
+              ],
+              "stats": {
+                "Base mana regeneration": "100.0%",
+                "Magical power": "75.0"
+              }
+            },
+            "Spellbreaker": {
+              "completed_item": true,
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "",
+                  "cooldown": "60s",
+                  "name": "Veil",
+                  "text": "• Gain a Spell Shield that blocks the next Ability."
+                },
+                {
+                  "active": false,
+                  "condition": "While Veil is active:",
+                  "cooldown": null,
+                  "name": "Malefic",
+                  "text": "• Increase your Magical Power by 15%."
+                }
+              ],
+              "stats": {
+                "Ability haste": "15.0",
+                "Magical armor": "40.0",
+                "Magical power": "75.0"
+              }
+            },
+            "Typhoon": {
+              "completed_item": false,
+              "effects": [
+                {
+                  "active": false,
+                  "condition": "On Successful Basic Attacks:",
+                  "cooldown": null,
+                  "name": "Cyclone",
+                  "text": "• Gain a stack of Cyclone On-Hit for 3s.\n• Each stack increases your Attack Speed by 3 (+3% magical power)%.\n• Stacks up to 4 times."
+                },
+                {
+                  "active": false,
+                  "condition": "When at 4 stacks of Cyclone:",
+                  "cooldown": "45s",
+                  "name": "Mirage",
+                  "text": "• Dash a short distance."
+                }
+              ],
+              "stats": {
+                "Ability haste": "8.0",
+                "Health": "100.0",
+                "Magical power": "30.0"
+              }
+            }
+          },
+          "perks": {
+            "Libellus": "Casting an Ability grants you a small Tome for 5s (Max: 2). Basic Attacking an Enemy sends the tome at them, dealing 8 (+4 per Level) (+20% magical power) magical damage. If it's a Hero, reduce Basic Ability Cooldowns by 1s.",
+            "Weald": "Damaging an Enemy Hero below 30% Health fires 4 (+1 per 30% Bonus Attack Speed) Projectiles, each dealing 7 (+1 per Level) True Damage and applying On-Hit effects at 20% Effectiveness (10s CD per Hero).",
+            "Dryad's Boon": "Basic Attacks decrease Basic Ability Cooldowns by 0.15s On-Hit.",
+            "Barkskin": "Deal 3 (+1 per Level) Physical Damage to Enemy Heroes that Basic Attack you. This Damage triggers On-Hit Effects at 50% effectiveness."
+          }
+        },
+        "patch_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-27T09:15:00+00:00",
+          "reviewer": "Claude, 1.19 low-data plan review",
+          "reason": "New plan (27 Dec 2026) for a role the 26 Dec 2026 collection newly offers, authored from the kit, the hero's reviewed support and midlane plans, the reviewed on-hit plans of Dekker and Zinx, the official 1.18.2, 1.19 and 1.19.1 notes and the 1.19 item and blessing text (owner's standing instruction of 21 Dec 2026). In the 26 Dec 2026 collection Statz listed carry Faith only on Diamond+ (25 games, 56%), a sample labelled patch 1.19 and too small to judge a build.",
+          "alternative": "Tainted Scepter in place of Caustica against heavy healing. In the 26 Dec 2026 Diamond+ sample the most common core was Prophecy, Shadebinder, Magnify and Oblivion Crown (13 games, 53.9%), a spell build; those games are too few to prefer it.",
+          "limitation": "On 26 Dec 2026 Statz listed carry Faith only on Diamond+ (25 games). Experimental: that collection was the first to offer this role, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text collected 23 Dec 2026, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "sources": [
+            {
+              "title": "Official 1.19 Crown of Winter patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+              "fetched_at": "2026-12-21T12:12:42-06:00"
+            },
+            {
+              "title": "Official 1.19.1 hotfix notes (published; release date not stated)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.19.1",
+              "fetched_at": "2026-12-21T12:12:40-06:00"
+            },
+            {
+              "title": "Official 1.18.2 balance patch notes (live)",
+              "url": "https://www.predecessorgame.com/en-US/news/patch-notes/Patch_Notes_1.18.2",
+              "fetched_at": "2026-12-21T12:12:44-06:00"
+            },
+            {
+              "title": "Statz Diamond+ hero build page (sample labelled 1.19; coverage only)",
+              "url": "https://statz.gg/predecessor/heroes/faith/build/carry/diamond",
+              "fetched_at": "2026-12-26T12:26:13-06:00"
+            }
+          ]
+        },
+        "maintenance_review": {
+          "result": "changed",
+          "reviewed_at": "2026-12-27T09:15:00+00:00",
+          "reason": "New plan (27 Dec 2026). In the 26 Dec 2026 collection Statz listed carry Faith only on Diamond+ (25 games, 56%), a sample labelled patch 1.19 and too small to judge a build.",
+          "limitation": "On 26 Dec 2026 Statz listed carry Faith only on Diamond+ (25 games). Experimental: that collection was the first to offer this role, so the plan is reasoned from the kit, the hero's reviewed plans for other roles, the official 1.18.2, 1.19 and 1.19.1 notes and the item and blessing text collected 23 Dec 2026, not from a build sample. It is never suggested automatically. No in-game test; item order and skill order are judgments.",
+          "scope": "1.19 low-data plan review: purchase order, crest, augment, Eternal, blessings and skill priority from the kit and the official notes.",
+          "rank_note": "Pred.gg game data could not be read from 27 Nov 2026 to this review (27 Dec 2026), so no rank sample is attached.",
+          "rank_samples": [
+            {
+              "bracket": "bronze",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "silver",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "gold",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "platinum",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "diamond",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "master",
+              "status": "unavailable"
+            },
+            {
+              "bracket": "paragon",
+              "status": "unavailable"
+            }
+          ]
+        },
+        "experimental_role": true,
+        "auto_recommend": false,
+        "role_confidence": "Experimental role; manual planning",
+        "role_note": "An experimental alternative, not a default meta recommendation. It appears in automatic fill only if you deliberately lock it first."
+      },
+      {
         "slug": "wukong",
         "style": "bruiser",
         "damage": "physical",
@@ -52853,7 +53193,7 @@
       "kind": "1.18 strategy review",
       "patch": "1.18",
       "summary": {
-        "changed": 21,
+        "changed": 22,
         "checked and retained": 92,
         "unresolved": 0
       },
@@ -52939,7 +53279,7 @@
     "build_patch_review": {
       "patch": "1.19",
       "reviewed_at": "2026-12-21T04:40:00+00:00",
-      "scope": "1.19 patch-targeted build review (21 Dec 2026) of every hero/role plan in the packet and the Baron Valmont supplement plan: each plan's heroes, items, crest, augment, Eternal and blessings were read against the official 1.18.2, 1.19 Crown of Winter and 1.19.1 notes, and each plan's mechanics preconditions were pinned to the text the six Statz ranks publish now (the retained Pred.gg kit text and Statz's item and blessing text). Plans hit by a structural change were revised: Krix lost Regenerative Tissue and Predator, so its plans take Voracity and Cannibalism; Spectra, Entropy and Onixian Quiver notes were rewritten. On 21 Dec 2026 (owner's standing instruction for low-data heroes) Faith Support, Kaelen Support, Kaelen Offlane and Zinx Midlane received new plans and the two parked experimental plans (Akeron Support, Wukong Offlane) were resolved from the kit; the same day every other hero and role a rank offers received a plan (docs/rechecks/2026-12-21-1945.md). This does not review tiers, compositions or strategy.",
+      "scope": "1.19 patch-targeted build review (21 Dec 2026) of every hero/role plan in the packet and the Baron Valmont supplement plan: each plan's heroes, items, crest, augment, Eternal and blessings were read against the official 1.18.2, 1.19 Crown of Winter and 1.19.1 notes, and each plan's mechanics preconditions were pinned to the text the six Statz ranks publish now (the retained Pred.gg kit text and Statz's item and blessing text). Plans hit by a structural change were revised: Krix lost Regenerative Tissue and Predator, so its plans take Voracity and Cannibalism; Spectra, Entropy and Onixian Quiver notes were rewritten. On 21 Dec 2026 (owner's standing instruction for low-data heroes) Faith Support, Kaelen Support, Kaelen Offlane and Zinx Midlane received new plans and the two parked experimental plans (Akeron Support, Wukong Offlane) were resolved from the kit; the same day every other hero and role a rank offers received a plan (docs/rechecks/2026-12-21-1945.md). Faith Carry, first offered in the 26 Dec 2026 collection, received a plan on 27 Dec 2026 (docs/rechecks/2026-12-27-0915.md). This does not review tiers, compositions or strategy.",
       "limitations": "When this pass was written (21 Dec 2026) no source this app read published 1.19 text: Pred.gg has shown 1.18.2 since 1.19 went live and its game data cannot be read, and Statz's kit, item and blessing text was 1.18.2 or earlier. So the 1.19 and 1.19.1 numbers come from the official notes. Since the 23 Dec 2026 collection Statz labels its sample 1.19 and publishes 1.19 text, and on 24 Dec every plan's preconditions were pinned to that text without build changes; from now on a changed source field puts the affected plan back to needs review until a recheck. Statz labelled its sample 1.18 then, so no part was chosen on win rate. Item order, skill order and the other ranks were not re-reviewed. Paragon has no Statz item text, so its plans stay inactive. On 21 Dec a few Statz item texts on Bronze+, Silver+, Diamond+ and Master+ differed from the other ranks; on the 24 Dec collection only Diamond+ (Hexbound Bracers, so both Mourn plans, and Adele Support) and Master+ (Adele Support, Aurora Support) keep plans in needs review. The 1.19 Bulk, Thick Hide and Brace blessings were not listed by any source on 21 Dec, so no plan uses them; Statz lists them since 23 Dec, and a later recheck may. No in-game test.",
       "article_fingerprints": {
         "1.19": "8dcd7e6839fbc8602d0b40ee37a2b7a476348ee90e8d51eea38c84a81c6a7410",
@@ -53146,7 +53486,7 @@
         }
       },
       "summary": {
-        "changed": 44,
+        "changed": 45,
         "checked and retained": 69,
         "unresolved": 0
       },

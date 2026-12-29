@@ -746,6 +746,7 @@ function buildRulesHTML(){return `<details><summary>How build recommendations wo
 // 2.46.0 (freshness Phase 5): why shown data is old and when the next attempt is, for stale-type labels. The website
 // fills it from its published manifest (static_client.js); elsewhere it is null and labels keep their dates.
 function staleWhyNext(){return null;}
+function siteStoppedLine(){return '';}   // the website replaces it (static_client.js)
 const TIER_ORDER={S:0,A:1,B:2,C:3,D:4},CALCULATED_METHOD_URL='https://github.com/gn45db4tjc-ship-it/predecessor-meta/blob/main/docs/CALCULATED-TIERS.md';
 function calculatedTier(slug,role){try{return E.calculatedTier?.(slug,role)||null;}catch{return null;}}
 function reviewCoversRank(){return !!B?.guidance?.meta_review&&B.guidance.meta_review.bracket===B.bracket?.segment;}
@@ -939,7 +940,7 @@ window.addEventListener('online',()=>{if(local||shared)poll();});
 //  - When it redraws, the focused control and its caret are put back, so nothing typed is lost.
 //  - Every render records the evidence it drew, so a postponed redraw is never lost.
 const TYPING_PAUSE_MS=4000,evidenceView={drawn:null,pending:false,pointer:false,pointerAt:0,lastInput:0,timer:0};
-function evidenceSignature(){try{const e=E.evidenceState(),s=B?.sources?.statz_hero_pages;return JSON.stringify([e.statistics.state,e.mechanics.state,e.verification.state,e.guidance.state,e.advice_mode,connectionLost,navigator.onLine,B?definitionReviewStatus():'',B?E.sourceCurrency({...s,fetched_at:latestStatus?.health?.core_statistics?.updated_at||s?.fetched_at}).state:'']);}catch{return '';}}
+function evidenceSignature(){try{const e=E.evidenceState(),s=B?.sources?.statz_hero_pages;return JSON.stringify([e.statistics.state,e.mechanics.state,e.verification.state,e.guidance.state,e.advice_mode,siteStoppedLine(),connectionLost,navigator.onLine,B?definitionReviewStatus():'',B?E.sourceCurrency({...s,fetched_at:latestStatus?.health?.core_statistics?.updated_at||s?.fetched_at}).state:'']);}catch{return '';}}
 function textEntry(el){return !!el&&(el.tagName==='TEXTAREA'||el.tagName==='INPUT'&&/^(text|search|number|email|url|tel)$/i.test(el.type||'text'));}
 function typingInMain(target){return textEntry(target)&&!!$('#main')?.contains(target)&&Date.now()-evidenceView.lastInput<TYPING_PAUSE_MS;}
 function pointerHeld(){if(evidenceView.pointer&&Date.now()-evidenceView.pointerAt>3000)evidenceView.pointer=false;return evidenceView.pointer;}

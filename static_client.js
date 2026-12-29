@@ -155,6 +155,15 @@ if (APP_CONFIG.mode === 'static') {
     return check?.status === 'verified' && entry?.source_signature && check.signature !== entry.source_signature;
   }
   // 2.44.0: the official patch notes are checked every hour; the wording follows the published schedule.
+  const GRADES = {keepCollectedGrades: true};   // the page says when it isn't being updated, so its reviewed grades stay
+  // 28 Dec 2026 (owner's decision): the publisher runs every hour, so when neither a publication nor a patch check has
+  // happened for over 30 hours the site has stopped updating, and it says that instead of naming a next attempt. Only a
+  // manifest that this browser just read can show it: a saved copy or a failed check says nothing about the site.
+  function notUpdating() {
+    const m = site.manifest, last = Math.max(Date.parse(m?.published_at) || 0, Date.parse(m?.patch_check?.checked_at) || 0);
+    return !!B && last > 0 && Date.now() - last > 30 * 3600000 && !connectionLost && navigator.onLine && !site.checkFailed && !site.loadedEntry?.saved_copy;
+  }
+  function collectedOn() { return date(B.generated_at) + (B.official?.live?.version ? ', on patch v' + B.official.live.version : ''); }
   function patchEvery() { const h = Number(site.manifest?.schedule?.patch_check_hours) || 1; return h === 1 ? 'hour' : h + ' hours'; }
   function nextDaily() {
     const [hour, minute] = (site.manifest?.schedule?.daily_utc || '17:23').split(':').map(Number);
@@ -164,8 +173,10 @@ if (APP_CONFIG.mode === 'static') {
   }
   // 2.46.0 (freshness Phase 5): why this rank's data is old and when the next attempt is, from the published manifest.
   // A cause is named only when the manifest records one; otherwise the label says when the last collection finished.
+  siteStoppedLine = () => notUpdating() ? 'Not being updated · data from ' + dayDate(B.generated_at) : '';
   staleWhyNext = function () {
     const m = site.manifest; if (!m) return null;
+    if (notUpdating()) return {why: 'The data shown is from ' + collectedOn() + '.', next: 'Later game changes aren’t covered.', check: 'New patch notes aren’t being checked.'};
     const entry = site.loadedEntry || cohort(), attempt = entry?.last_attempt || {}, retry = m.required_retry || {}, collector = m.local_collector || {};
     const at = value => { const t = Date.parse(value); return Number.isFinite(t) ? new Date(t).toLocaleString() : 'an unknown time'; };
     const why = m.collection_paused_reason ? 'Collection is paused: ' + m.collection_paused_reason
@@ -182,6 +193,7 @@ if (APP_CONFIG.mode === 'static') {
   function publishedMaterial() {
     const entry = site.loadedEntry || cohort(), check = latestVerifiedPatch();
     let result = '';
+    if (notUpdating()) return note('<strong>This site isn’t being updated right now.</strong> The data shown is from ' + esc(collectedOn()) + '. Later game changes aren’t covered.', true);
     if (site.manifest?.collection_paused_reason) result += note(esc(site.manifest.collection_paused_reason), true);
     if (site.manifest?.collection_host !== 'cloud' && site.manifest?.local_collector?.checked_at && Date.now()-Date.parse(site.manifest.local_collector.checked_at)>30*3600000) result += note('The Windows updater has not checked in for over 30 hours. Showing the last successful data. Updates resume when the PC is on, signed in and connected.', true);
     if (B && Date.now() - Date.parse(B.generated_at) > 30 * 3600000) { const x = staleWhyNext(); result += note('This bundle is more than 30 hours old. ' + esc(x ? x.why + ' ' + x.next : 'The scheduled update may have failed or been delayed.') + ' Its source dates have not changed.', true); }
@@ -199,7 +211,7 @@ if (APP_CONFIG.mode === 'static') {
   const originalMaterial = materialAlerts;
   materialAlerts = function() { return publishedMaterial() + originalMaterial(); };
   dataView = function() {
-    return oldDataView() + appUpdateHTML() + '<details id="source-update-method" class="reference-fold" data-keep="source-update-method"><summary>How updates work & optional sources</summary><div class="detail-content">' + note((site.manifest?.collection_paused_reason ? 'Statistical updates are paused; the reason is displayed above. ' : 'Shared website: available sources update daily in the cloud, independently of your PC, with an extra collection after a live patch change. ') + 'Official patch checks run every ' + patchEvery() + '. Check updates loads the latest publication. It does not start a scrape. Calculated rankings and suggestions use that evidence; authored recommendations need a separate reviewed update. Your picks stay in this browser.') + (site.manifest?.optional_sources?.pred ? note(esc(site.manifest.optional_sources.pred.note)) : '') + '</div></details>';
+    return (companionMedia.matches && notUpdating() ? note(esc(siteStoppedLine()), true) : '') + oldDataView() + appUpdateHTML() + '<details id="source-update-method" class="reference-fold" data-keep="source-update-method"><summary>How updates work & optional sources</summary><div class="detail-content">' + note((notUpdating() ? '' : (site.manifest?.collection_paused_reason ? 'Statistical updates are paused; the reason is displayed above. ' : 'Shared website: available sources update daily in the cloud, independently of your PC, with an extra collection after a live patch change. ') + 'Official patch checks run every ' + patchEvery() + '. ') + 'Check updates loads the latest publication. It does not start a scrape. Calculated rankings and suggestions use that evidence; authored recommendations need a separate reviewed update. Your picks stay in this browser.') + (site.manifest?.optional_sources?.pred ? note(esc(site.manifest.optional_sources.pred.note)) : '') + '</div></details>';
   };
   chrome = function() {
     originalChrome();
@@ -213,7 +225,7 @@ if (APP_CONFIG.mode === 'static') {
     const verified = latestVerifiedPatch();
     if (verified?.version) $('#patch-strip .patch-cell').innerHTML = `<div><small>${site.manifest?.patch_check?.status === 'verified' ? 'Game patch' : 'Last verified patch'}</small><strong>v${esc(verified.version)}</strong></div>${link(verified.url,'Official notes')}`;
     stableHTML('#bracket', options(allowed.map(b => [b, (site.manifest?.cohorts?.[b]?.label || b[0].toUpperCase()+b.slice(1)+'+') + (site.manifest && site.manifest.cohorts[b]?.status !== 'available' ? ' · unavailable' : '')]), S.bracket));
-    $('#freshness').textContent += site.manifest?.collection_host === 'cloud' ? ' Daily cloud update target: ' + nextDaily() + ' (your time). Your PC can be off. Patch checks every ' + patchEvery() + '; schedules can be delayed.' : site.manifest?.local_collector?.checked_at ? ' Windows updater: '+date(site.manifest.local_collector.checked_at)+'. Checks every three hours while your PC is on and signed in; full data daily or after a live patch change.' : site.manifest?.collection_paused_reason ? ' Statistical updates paused. Official patch checks every ' + patchEvery() + '.' : ' Daily update target: ' + nextDaily() + ' (your time). Patch checks every ' + patchEvery() + '; schedules can be delayed.';
+    $('#freshness').textContent += notUpdating() ? '' : site.manifest?.collection_host === 'cloud' ? ' Daily cloud update target: ' + nextDaily() + ' (your time). Your PC can be off. Patch checks every ' + patchEvery() + '; schedules can be delayed.' : site.manifest?.local_collector?.checked_at ? ' Windows updater: '+date(site.manifest.local_collector.checked_at)+'. Checks every three hours while your PC is on and signed in; full data daily or after a live patch change.' : site.manifest?.collection_paused_reason ? ' Statistical updates paused. Official patch checks every ' + patchEvery() + '.' : ' Daily update target: ' + nextDaily() + ' (your time). Patch checks every ' + patchEvery() + '; schedules can be delayed.';
     if (site.manifest?.patch_check?.checked_at) $('#freshness').textContent += ' Official check: ' + date(site.manifest.patch_check.checked_at) + '.';
     if (latestStatus.checkedAt) $('#freshness').textContent += ' Browser last checked: ' + date(latestStatus.checkedAt) + '.';
     if (B) $('#freshness').textContent += ' Core Statz health is separate from optional Pred.gg availability. Your match and favourites are saved in this browser.';
@@ -604,7 +616,7 @@ if (APP_CONFIG.mode === 'static') {
       annex.loaded.add(id); annex.failed.delete(id);
       // 2.53.0 (QF4): only the guide changes what the engine reads. The other files are display-only and merge in
       // place (objects keep their identity), so the engine keeps its memoised answers.
-      B = displayedBundle(raw, site.loadedEntry); if (id === 'guide') E = MetaEngine.create(B);
+      B = displayedBundle(raw, site.loadedEntry); if (id === 'guide') E = MetaEngine.create(B, GRADES);
       // The guide redraws at once and is saved before this resolves: the first check waits for it, so 'up to date'
       // means every screen can open and the guide is available offline. Evidence files share one batched redraw.
       if (id === 'guide') { requestRedraw(true); refreshDialog(new Set([id])); await saveEvidence(part.url, bytes); }
@@ -747,7 +759,7 @@ if (APP_CONFIG.mode === 'static') {
       if (raw !== site.originalBundle) annexReset(!!site.verifiedBytes && site.verifiedBytes.url === entry.url);   // a full bundle already holds every annex
       site.originalBundle = raw; site.loadedEntry = entry; site.checkFailed = false;
       B = next; revision = entry.sha256;
-      if (changed) E = MetaEngine.create(B);
+      if (changed) E = MetaEngine.create(B, GRADES);
       if (publicationBytes(entry, site.verifiedBytes?.url)) site.loadedBytes = site.verifiedBytes;
       site.verifiedBytes = null;
       if (site.loadedBytes && !publicationBytes(entry, site.loadedBytes.url)) site.loadedBytes = null;
@@ -774,7 +786,7 @@ if (APP_CONFIG.mode === 'static') {
       if (sequence !== site.sequence || requested !== S.bracket) return;
       site.checkFailed = true;
       if (site.originalBundle) { const next = displayedBundle(site.originalBundle, site.loadedEntry), overlay = v => [v?.guidance?.status, v?.recommendation_context?.status].join('|');
-        if (overlay(next) !== overlay(B)) E = MetaEngine.create(next); B = next; }
+        if (overlay(next) !== overlay(B)) E = MetaEngine.create(next, GRADES); B = next; }
       const savedHere = !B && (!navigator.onLine || connectionLost) ? await savedOnThisDevice(requested) : null;
       if (sequence !== site.sequence || requested !== S.bracket) return;
       latestStatus = {busy: false, checkedAt: new Date().toISOString(), message: 'Update check failed. ' + (B ? 'The last loaded data remains usable.' : savedHere?.saved ? (savedHere.worker ? 'A copy of this rank is saved on this device. Reload the page to open it.' : 'A copy of this rank is saved on this device, but offline support is not active in this browser, so it cannot be opened while offline.') : savedHere ? (savedHere.worker ? 'This rank is not saved on this device. Open it once while online to keep it for offline use.' : 'This rank is not saved on this device, and offline support is not active in this browser.') : 'No data has loaded yet.'), errors: [{source: 'Shared website', severity: 'error', detail: controller.signal.aborted ? 'The publication request timed out. Try Reload latest data again.' : error.message}]};
