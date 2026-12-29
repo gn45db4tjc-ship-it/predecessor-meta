@@ -275,33 +275,101 @@ class StatzItemsTests(unittest.TestCase):
                     self.assertEqual(expected, new.get('text_normalization_repairs', []), name)
                     new = json.loads(json.dumps(pm.review_saved_sources(new)))
 
-    def test_a_restored_value_the_record_does_not_hold_keeps_the_whole_condition(self):
-        """The other half goes back to the side that fits the restored value, also when a damaged row empties the log."""
-        text = lambda value: {'path': self.PATH + ['text'], 'original': value}
-        condition = lambda value: {'path': self.PATH + ['condition'], 'original': value}
-        erase = {'path': ['text_normalization_repairs'], 'original': []}
-        cases = [([text('Other:\n• Different.')], ('On Other:', '• Different.')),
-                 ([text('• Different.')], (self.JOINED['condition'], '• Different.')),
-                 ([condition('When')], ('When Immobilizing Heroes:', self.JOINED['text'])),
-                 ([condition('On Hit:')], ('On Hit:', self.JOINED['text'])),
-                 ([condition('On'), text('• Different.')], (self.JOINED['condition'], '• Different.')),
-                 ([condition('When'), text('• Different.')], ('When', '• Different.')),
-                 ([condition('When'), text(self.JOINED['text'])], ('When', self.JOINED['text'])),
-                 ([text(self.SPLIT['text']), erase], (self.JOINED['condition'], self.JOINED['text'])),
-                 ([condition('On'), erase], (self.JOINED['condition'], self.JOINED['text']))]
+    def restored(self, effect, log, **originals):
+        """The source text after `originals` were put back into an effect, and the repairs then on record."""
+        b = self.saved(effect)
+        b['text_normalization_repairs'] = copy.deepcopy(log)
+        b['corrections'] = [{'path': self.PATH + [field], 'original': value} for field, value in originals.items()]
+        out = pm.source_records_before_review(b)
+        got = self.source_effect(out)
+        return (got['condition'], got['text']), out['text_normalization_repairs']
+
+    def test_a_restored_value_that_is_not_a_recorded_half_stays_as_it_was_recorded(self):
+        """Precheck of 58df5c9: a restored condition took a phrase from the log ("For every 10% Missing Health Immobilizing
+        Heroes:"), and a whole condition beside a text with its own heading became "On Restriction:"."""
+        condition, text = self.JOINED['condition'], self.JOINED['text']
+        dashing = dict(self.record(), before={'condition': 'On', 'text': 'Dashing:\n' + text}, after={'condition': 'On Dashing:', 'text': text})
+        health, heading = 'For every 10% Missing Health', 'Restriction:\n• Different.'
+        for log in ([self.record()], [self.record(), dashing], [dashing, self.record()]):
+            for originals, expected in (({'condition': health}, (health, text)), ({'text': heading}, (condition, heading)),
+                                        ({'condition': condition, 'text': heading}, (condition, heading)),
+                                        ({'condition': 'When', 'text': text}, ('When', text)),
+                                        ({'text': '• Different.'}, (condition, '• Different.'))):
+                self.assertEqual((expected, log), self.restored(self.JOINED, log, **originals), originals)
+        # A split that is still there: the restored value meets the other half as it was read, under the card reader's rule.
+        for originals, expected in (({'text': 'Other:\n• Different.'}, ('On Other:', '• Different.')),
+                                    ({'condition': 'When'}, ('When Immobilizing Heroes:', text)),
+                                    ({'text': '• Different.'}, ('On', '• Different.'))):
+            for log in ([], [self.record()]):
+                self.assertEqual(expected, self.restored(self.SPLIT, log, **originals)[0], originals)
+
+    def test_a_split_without_a_record_meets_a_restored_joined_half(self):
+        for field in ('condition', 'text'):
+            whole = (self.JOINED['condition'], self.JOINED['text'])
+            self.assertEqual((whole, [self.record()]), self.restored(self.SPLIT, [], **{field: self.JOINED[field]}))
+
+    def test_a_full_replay_restores_into_the_text_as_it_was_read(self):
+        b = self.saved(self.SPLIT)
+        b.update(pred_game_data={'heroes': {'narbash': {}}}, generated_at='2026-12-28T18:28:00+00:00', tool_version='older',
+                 corrections=[{'path': self.PATH + ['text'], 'original': 'Other:\n• Different.'}])
+        with mock.patch.object(pm, 'bundle_is_publishable', return_value=True), mock.patch.object(pm, 'apply_pred_game_data'), \
+                mock.patch.object(pm, 'enrich_bundle'), mock.patch.object(pm.patch_support, 'apply'):
+            effect = self.source_effect(pm.review_saved_sources(b))
+        self.assertEqual(('On Other:', '• Different.'), (effect['condition'], effect['text']))
+
+    def test_two_repairs_that_disagree_settle_nothing(self):
+        text = self.JOINED['text']
+        dashing = dict(self.record(), before={'condition': 'On', 'text': 'Dashing:\n' + text}, after={'condition': 'On Dashing:', 'text': text})
+        self.assertEqual((('On', text), [self.record(), dashing]), self.restored(self.JOINED, [self.record(), dashing], condition='On'))
+
+    def test_only_a_complete_and_true_record_changes_text_or_follows_an_item(self):
+        condition, text = self.JOINED['condition'], self.JOINED['text']
+        without = lambda field: {k: v for k, v in self.record().items() if k != field}
+        unsound = [without('after'), dict(self.record(), after=None), without('before'), without('path'), None, 'text',
+                   dict(self.record(), path=self.PATH[:3] + [False]), dict(self.record(), path=self.PATH[:3] + [0.0]),
+                   dict(self.record(), before={'condition': 'Never', 'text': self.SPLIT['text']}),
+                   dict(self.record(), before={'condition': 'On'}), dict(self.record(), after={'condition': condition})]
+        for entry in unsound:
+            self.assertEqual((('On', text), [entry]), self.restored(self.JOINED, [entry], condition='On'), entry)
+            old, new = self.saved(self.JOINED), self.saved(self.JOINED)
+            old['text_normalization_repairs'] = [entry]
+            pm.carry_text_repairs(new, old, 'items', 'dawnstar')
+            self.assertNotIn('text_normalization_repairs', new, entry)
+        # A sound record changes nothing where no source value was put back.
+        self.assertEqual((('On', text), [self.record()]), self.restored(dict(self.JOINED, condition='On'), [self.record()]))
+
+    def test_a_restored_half_is_joined_when_a_damaged_row_empties_the_log(self):
         for effect in (self.SPLIT, self.JOINED):
-            for rules, expected in cases:
+            for field in ('condition', 'text'):
                 b = self.saved(effect, True)
-                b['corrections'] = rules
-                got = self.source_effect(pm.source_records_before_review(b))
-                self.assertEqual(expected, (got['condition'], got['text']), (effect['condition'], rules))
+                b['corrections'] = [{'path': self.PATH + [field], 'original': self.SPLIT[field]}, {'path': ['text_normalization_repairs'], 'original': []}]
+                self.assertEqual(self.JOINED, self.source_effect(pm.source_records_before_review(b)))
+
+    def test_a_whole_condition_survives_a_review_that_corrected_both_fields_and_was_withdrawn(self):
+        """The packet put the split wording in both fields, so the publisher recorded a true repair of the packet's text.
+        The card's own text has a separate heading and has to come back unchanged."""
+        card = {'name': 'Fx', 'active': False, 'cooldown': None, 'condition': 'On Immobilizing Heroes:', 'text': 'Restriction:\n• Gain 30%.'}
+        def reviewed(b, official):
+            values = {'condition': self.SPLIT['condition'], 'text': 'Immobilizing Heroes:\n• New.'} if packet else {}
+            effect = b['items']['dawnstar']['effects'][0]
+            b['corrections'] = [{'path': self.PATH + [field], 'original': effect[field]} for field in values]
+            effect.update(values)
+        b, seen = self.saved(card), []
+        b.update(pred_game_data={'heroes': {'narbash': {}}}, generated_at='2026-12-28T18:28:00+00:00')
+        with mock.patch.object(pm, 'bundle_is_publishable', return_value=True), mock.patch.object(pm, 'apply_pred_game_data'), \
+                mock.patch.object(pm, 'enrich_bundle', side_effect=reviewed), mock.patch.object(pm.patch_support, 'apply'):
+            for packet in (True, False, False):
+                b['tool_version'] = 'older'
+                b = json.loads(json.dumps(pm.review_saved_sources(b)))
+                effect = self.source_effect(b)
+                seen.append((effect['condition'], effect['text'], len(b['text_normalization_repairs'])))
+        self.assertEqual([('On Immobilizing Heroes:', '• New.', 1)] + [(card['condition'], card['text'], 1)] * 2, seen)
 
     def test_the_repair_record_that_fits_the_restored_text_is_used(self):
         """The card changed after an earlier repair, and a correction still holds the earlier text."""
         later = dict(self.SPLIT, text='Immobilizing Heroes:\n• A later text.')
-        other = dict(self.SPLIT, text='Other Heroes:\n• A later text.')
-        for effect in (later, other, self.JOINED):
-            for original in (self.SPLIT, self.JOINED):
+        for effect in (later, self.JOINED):
+            for original in (self.SPLIT, self.JOINED) if effect is self.JOINED else (self.SPLIT,):
                 b = self.saved(effect, True)
                 b['corrections'] = [{'path': self.PATH + ['text'], 'original': original['text']}]
                 self.assertEqual(self.JOINED, self.source_effect(pm.source_records_before_review(b)))
@@ -310,6 +378,8 @@ class StatzItemsTests(unittest.TestCase):
         b = self.saved(self.SPLIT, True)
         b['text_normalization_repairs'][0]['reason'] = 'An earlier wording.'
         self.assertEqual(1, len(pm.review_saved_sources(b)['text_normalization_repairs']))
+        del b['text_normalization_repairs'][0]['reason']                # no explanation at all: the full record is added
+        self.assertEqual(self.record(), pm.review_saved_sources(b)['text_normalization_repairs'][1])
 
     def test_a_record_that_does_not_describe_a_real_join_restores_nothing(self):
         wrong = self.record()
