@@ -404,10 +404,6 @@ if (APP_CONFIG.mode === 'static') {
       for (const url of await copies()) { const copy = await readJSON(url); if (standsOver(copy, newest)) newest = copy; }
       return newest;
     };
-    // A tab still running an earlier release writes only the main copy: saving late, it leaves its own older manifest there
-    // and removes the newer bundle of its rank (Codex verify of PR #241 at a52a9b1). That manifest is not the one that
-    // stands, but it describes the bundle that is left, so it may supply a fallback. Read before this commit writes.
-    const main = await readJSON(manifestURL);
     const previous = await savedManifest();
     // The bytes are stored at the address they were loaded from (the core, or the full bundle); the address
     // contains the checksum, so a copy already saved there holds these exact bytes.
@@ -446,7 +442,7 @@ if (APP_CONFIG.mode === 'static') {
     const settle = async (own = null, others = []) => {
       let final = null;
       for (let tries = 0; tries < 10; tries++) {
-        const kept = [main, ...await Promise.all([manifestURL, ...await copies()].map(readJSON))].filter(Boolean);
+        const kept = (await Promise.all((await copies()).map(readJSON))).filter(Boolean);
         final = await savedManifest();
         if (!final) return null;
         const usable = kept.filter(copy => copy.published_at === final.published_at

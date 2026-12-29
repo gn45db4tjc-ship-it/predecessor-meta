@@ -125,6 +125,9 @@ def state_problem(state):
     for rank, start in ((state.get('live_recovery') or {}).get('started') or {}).items():
         if start is not None and past_time(start) is None:
             return 'live_recovery started ' + str(rank)[:40] + ' is not a readable past time'
+        # Every rank with a start is pending; one that is not says that a pending rank was lost.
+        if rank not in state['live_recovery']['pending']:
+            return 'live_recovery started ' + str(rank)[:40] + ' names a rank that is not pending'
     for key in STATE_TIMES:
         if state.get(key) is not None:
             try:
@@ -183,6 +186,8 @@ def repaired_recovery(state):
             pending[rank] = at
         else:
             unsure = True
+    if isinstance(record.get('started'), dict) and set(record['started']) - set(pending):
+        unsure = True
     if unsure:
         pending['*'] = None
     fixed = dict(rest)
@@ -715,8 +720,8 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
     fetch = fetch or _live_get
     now = base.iso(base.now_utc())
 
-    # The ranks known to be missing, as {rank: (date needed, start of its hold)}.
-    known = {b: (at, base.iso(hold_start(recovery, b)) if hold_start(recovery, b) else None) for b, at in (recovery.get('pending') or {}).items()}
+    # The ranks known to be missing, as {rank: (date needed, start of its hold)}. A date that was lost is None.
+    known = {b: (at if past_time(at) else None, base.iso(hold_start(recovery, b)) if hold_start(recovery, b) else None) for b, at in (recovery.get('pending') or {}).items()}
 
     def pending_record(ranks, why):
         # A rank's first failure starts its hold clock; a later one keeps it, and never lends it to another rank.
@@ -736,10 +741,12 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
     except Exception as error:
         report['error'] = 'Live manifest unavailable: ' + str(error)[:200]
         base.log('Cache restore from the live site skipped. ' + report['error'])
-        # '*' says that which ranks the live site had is unknown. A state that kept its schedule and names its missing
-        # ranks knows that, so one unreadable pass adds nothing to it (Issue #284: it hid the ranks' names).
-        if state is None or recovery_only(state) or '*' in known:
-            pending(dict(recovery.get('pending') or {}, **{'*': None}), report['error'])
+        # '*' says that which ranks the live site had is unknown. A saved record without it was written after a readable
+        # manifest and names every missing rank (every pass that could read none has added '*'), so one unreadable pass
+        # adds no name to it (Issue #284: it hid the ranks' names, and began another hold). The record is saved all the
+        # same: a rank without a start gets one here, or its hold would last as long as the site is away.
+        unknown = {'*': None} if state is None or '*' in known else {}
+        pending(dict({b: at for b, (at, _) in known.items()}, **unknown), report['error'])
         return report
     wanted = [b for b in CONFIG['brackets'] if isinstance(cohorts.get(b), dict) and cohorts[b].get('status') == 'available']
     # render_site gives every rank it lists a status and never publishes without an available one. A listed rank that is
@@ -751,6 +758,7 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
         or cohorts[b].get('status') == 'available' and past_time(cohorts[b].get('generated_at'))))]
     unsure = ('the live manifest has no usable entry for ' + ', '.join(damaged) if damaged
               else None if wanted else 'the live manifest lists no available rank')
+    listed = [b for b in wanted if b not in damaged]
     if state is not None:
         wanted = [b for b in wanted if not replaced(load_publication(folder, b), cohorts[b].get('generated_at'))]
     restored = {}
@@ -787,11 +795,17 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
             known[b] = (at, start)
         else:
             known[b] = (max(filter(None, (at, mine[0])), key=utc_time, default=None), min(filter(None, (start, mine[1])), key=utc_time, default=None))
+    for b, (at, start) in known.items():
+        if at is None and b != '*':
+            # Its own date was lost. A live site that lists the rank and names nothing missing says it. Otherwise it stays
+            # unknown, never a guess that would outlast the rank's return: until then only a bundle as new as the hold
+            # replaces the rank, or one collected from now on (needed; Codex's checks of PR #298).
+            known[b] = (cohorts[b]['generated_at'] if not published and b in listed else None, start)
     if '*' in known and '*' not in left:
         # Only a manifest from before the unknown period says which ranks there were; one published after the hold ended
         # is our own, made without that knowledge. Otherwise '*' ends once every rank is collected again (unreplaced).
         start, at = known['*'][1], past_time(manifest.get('published_at'))
-        if '*' in published or start and not (at and at < utc_time(start)):
+        if '*' in published or not at or start and at >= utc_time(start):
             if unreplaced(folder, {'pending': {'*': None}, 'started': {'*': start}}):
                 left['*'] = None
                 report['rejected'].setdefault('*', 'the live manifest was published without knowing every rank')
@@ -807,9 +821,11 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
         # A rank whose older live bundle also failed keeps the newer date it was pending for (Codex review of #241
         # at 29927c9: the older date replaced it, and restoring that older bundle next time ended the hold).
         if b in left:
-            if at and not replaced({'generated_at': left[b]} if left[b] else None, at):
+            if not at:
+                left[b] = None
+            elif not replaced({'generated_at': left[b]} if left[b] else None, at):
                 left[b] = at
-        elif not replaced(load_publication(folder, b), at):
+        elif not replaced(load_publication(folder, b), needed({'pending': {b: at}, 'started': {b: start}}, b)):
             left[b] = at
             report['rejected'].setdefault(b, 'not on the live site any more and not replaced' if b not in wanted
                                           else 'the live site now serves an older bundle than the one pending')
@@ -892,17 +908,29 @@ def unreplaced(folder, recovery, now=None):
             start = hold_start(recovery, rank, now)
             if start is None or not all(replaced(load_publication(folder, r), base.iso(start)) for r in CONFIG['brackets']):
                 left.append(rank)
-        elif rank in CONFIG['brackets'] and not replaced(load_publication(folder, rank), at):
+        elif rank in CONFIG['brackets'] and not replaced(load_publication(folder, rank), needed(recovery, rank, now)):
             left.append(rank)
     return left
 
 
+def needed(recovery, rank, now=None):
+    """The date a bundle must have to replace a pending rank; None only for '*'. A rank whose own date was lost needs one
+    as new as its hold, because the bundle it lost was collected before that; without a start either, nothing stored yet
+    replaces it (Codex's check of PR #298: with no date, any older bundle did)."""
+    if rank == '*':
+        return None
+    at = recovery['pending'].get(rank)
+    return at if past_time(at, now) else base.iso(hold_start(recovery, rank, now) or now or base.now_utc())
+
+
 def hold_start(recovery, rank, now=None):
     """When a pending rank's own hold began, or None when no readable time says so. Each rank has its own clock
-    (`started`), so a rank that fails later gets its full hold and one whose hold ended is not held again; a record
-    without one uses `since` (Issue #284)."""
-    started = recovery.get('started')
-    return past_time(started[rank] if isinstance(started, dict) and rank in started else recovery.get('since'), now)
+    (`started`), so a rank that fails later gets its full hold and one whose hold ended is not held again. Only a
+    record from before ranks had their own starts uses `since` (Issue #284). In any other, `since` is the earliest start
+    of all, so a rank whose own is missing has none: with `since` its hold ended too early (Codex's check of PR #298)."""
+    if 'started' not in recovery:
+        return past_time(recovery.get('since'), now)
+    return past_time(recovery['started'].get(rank), now) if isinstance(recovery['started'], dict) else None
 
 
 def split_pending(folder, state, now):
@@ -934,7 +962,7 @@ def expired_hold(folder, state, now=None):
     keep the 24-hour limit, and alert). Publication goes ahead; the manifest names these ranks so the watchdog opens
     an issue. Empty while the hold lasts, when nothing is pending, or when every pending rank was replaced.
 
-    The record is whole: each rank with the date it needs and its own start. The saved state can be lost again, and this
+    The record is whole: each rank with the date it needs (null when unknown) and its own start. The saved state can be lost again, and this
     publication is then all that says which ranks are missing (Issue #284)."""
     ranks = split_pending(folder, state, now)[1]
     if not ranks:
@@ -942,23 +970,30 @@ def expired_hold(folder, state, now=None):
     recovery = state['live_recovery']
     started = {r: base.iso(hold_start(recovery, r, now)) for r in ranks}
     return {'ranks': ranks, 'since': min(started.values(), key=utc_time), 'hold_hours': CONFIG.get('live_recovery_hold_hours', 24),
-            'reason': recovery.get('reason'), 'pending': {r: recovery['pending'][r] for r in ranks}, 'started': started}
+            'reason': recovery.get('reason'), 'pending': {r: recovery['pending'].get(r) for r in ranks}, 'started': started}
 
 
 def published_recovery(manifest):
-    """The missing ranks a published manifest names itself (expired_hold), as {rank: (date needed, start)}. A record that
-    names none it can use still says something was missing: '*', with no start, so the hold begins again."""
+    """The missing ranks a published manifest names itself (expired_hold), as {rank: (date needed, start)}. Every rank that
+    any part of the record names counts. A part that names something unusable, or no rank at all, says that a rank is
+    missing without saying which: '*', with no start, so the hold begins again. A rank whose own date or start is lost
+    never takes another rank's: it is None here, and restore_from_live decides what replaces that rank."""
     if 'recovery_expired' not in manifest:
         return {}
     record = manifest['recovery_expired'] if isinstance(manifest['recovery_expired'], dict) else {}
-    dates, started = (record.get(k) if isinstance(record.get(k), dict) else {} for k in ('pending', 'started'))
+    named = record.get('ranks') if isinstance(record.get('ranks'), list) else [None]
+    for key in ('pending', 'started'):
+        if key in record:
+            named = named + (list(record[key]) if isinstance(record[key], dict) else [])
+    ranks = {r for r in named if isinstance(r, str) and (r == '*' or r in CONFIG['brackets'])}
+    dates = record['pending'] if isinstance(record.get('pending'), dict) else {}
     known = {}
-    for rank in record.get('ranks') if isinstance(record.get('ranks'), list) else ():
-        if isinstance(rank, str) and (rank == '*' or rank in CONFIG['brackets']):
-            start = next((t for t in (started.get(rank), record.get('since')) if past_time(t)), None)
-            # Without its own date a rank needs a bundle at least as new as its hold.
-            known[rank] = (None if rank == '*' else dates[rank] if past_time(dates.get(rank)) else start, start)
-    return known or {'*': (None, None)}
+    for rank in sorted(ranks):
+        start = hold_start(record, rank)
+        known[rank] = (dates[rank] if rank != '*' and past_time(dates.get(rank)) else None, base.iso(start) if start else None)
+    if not ranks or any(not isinstance(r, str) or r not in ranks for r in named):
+        known['*'] = (None, None)
+    return known
 
 
 def output_flag(name, value):

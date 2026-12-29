@@ -165,12 +165,172 @@ class SecondCacheLoss(unittest.TestCase):
                 with self.at(31):
                     self.assertEqual(sp.held_ranks(self.dir, sp.load_state(self.dir)), ['*'])
         # Unusable parts of a record that names its rank: a missing date needs a bundle as new as the hold.
-        for change, needed in (({'pending': None}, None), ({'pending': {'silver': '2099-01-01T00:00:00Z'}}, None),
+        for change, date in (({'pending': None}, None), ({'pending': {'silver': '2099-01-01T00:00:00Z'}}, None),
                                ({'started': [], 'since': 'x'}, SILVER_AT)):
             with self.subTest(change=change):
                 record = dict(good['recovery_expired'], **change)
                 self.site[SITE + 'manifest.json'] = json.dumps(dict(good, recovery_expired=record)).encode()
-                self.assertEqual(self.restore(30, lost=True)['pending'], {'silver': needed or good['recovery_expired']['since']})
+                self.assertEqual(self.restore(30, lost=True)['pending'], {'silver': date})
+
+    def damaged(self, hours, lost=True, **change):
+        """A pass over the last publication with parts of its record changed (None removes a part)."""
+        good = json.loads(self.site[SITE + 'manifest.json'])
+        record = {k: v for k, v in dict(good['recovery_expired'], **change).items() if v is not None}
+        return self.restore(hours, lambda url: json.dumps(dict(good, recovery_expired=record)).encode() if url.endswith('manifest.json') else self.site[url], lost=lost)
+
+    def held(self, hours):
+        with self.at(hours):
+            state = sp.load_state(self.dir)
+            return sp.held_ranks(self.dir, state), sp.expired_hold(self.dir, state).get('ranks', [])
+
+    def two_gaps(self):
+        """Silver+ and Diamond+ are both missing, with different starts, and the site went out without them."""
+        self.live['diamond'] = copy.deepcopy(self.live['silver'])
+        self.live['diamond']['bracket'].update(segment='diamond', label='Diamond+', statz_ranked_field=['Diamond'])
+        self.restore(0, live_site(self.live, broken={'silver', 'diamond'}))
+        path = self.dir / 'publication.json'
+        state = json.loads(path.read_text(encoding='utf8'))
+        state['live_recovery']['started']['diamond'] = sp.base.iso(self.START + dt.timedelta(hours=10))
+        path.write_text(json.dumps(state), encoding='utf8')
+        self.assertEqual(self.held(30), (['diamond'], ['silver']))
+        record = self.publish(40)['recovery_expired']
+        self.assertEqual(record['ranks'], ['diamond', 'silver'])
+        return state, record
+
+    # Codex's check of PR #298 at cfe6a39, and Muse's notes on the same lines.
+    def test_a_rank_without_its_own_start_never_takes_another_ranks(self):
+        state, record = self.two_gaps()
+        # In the saved state: Diamond+ is held although `since`, Silver+'s start, is more than 24 hours old.
+        for started in ({'silver': state['live_recovery']['started']['silver']}, {'silver': state['live_recovery']['started']['silver'], 'diamond': 'x'}):
+            changed = copy.deepcopy(state)
+            changed['live_recovery']['started'] = started
+            (self.dir / 'publication.json').write_text(json.dumps(changed), encoding='utf8')
+            self.assertEqual(self.held(30), (['diamond'], ['silver']))
+        # In the published record, after the state was lost: its hold begins again, and ends.
+        kept = self.damaged(50, started={'silver': record['started']['silver']})
+        self.assertEqual(kept['started'], {'silver': record['started']['silver'], 'diamond': sp.base.iso(self.START + dt.timedelta(hours=50))})
+        self.assertEqual((self.held(51), self.held(75)), ((['diamond'], ['silver']), ([], ['diamond', 'silver'])))
+
+    def test_a_lost_date_never_lets_an_older_bundle_replace_the_rank(self):
+        first = self.expired()
+        older = dict(self.live['silver'], generated_at='2026-09-20T16:40:02-05:00')
+        for change in ({'pending': {'silver': 'x'}}, {'pending': {'silver': None}}, {'pending': {}}, {'pending': []}, {'pending': None},
+                       {'pending': {'silver': 'x'}, 'started': {}}, {'pending': {'silver': 'x'}, 'started': None, 'since': 'x'}):
+            with self.subTest(change=change):
+                self.dir = Path(tempfile.mkdtemp())
+                sp.retain_publication(older, self.dir)
+                kept = self.damaged(30, lost=False, **change)
+                self.assertEqual(list(kept['pending']), ['silver'])
+                self.damaged(31, lost=False, **change)
+                self.assertIn('silver', sum(self.held(32), []))
+                # A bundle collected after the hold began replaces it.
+                sp.retain_publication(dict(older, generated_at=sp.base.iso(self.START + dt.timedelta(hours=33))), self.dir)
+                self.assertEqual(self.held(34), ([], []))
+        # The same in the saved state. The live site from before the loss still says the date.
+        self.dir = Path(tempfile.mkdtemp())
+        self.restore(0, live_site(self.live, broken={'silver'}))
+        sp.retain_publication(older, self.dir)
+        path = self.dir / 'publication.json'
+        state = json.loads(path.read_text(encoding='utf8'))
+        state['live_recovery']['pending'] = {'silver': None}
+        path.write_text(json.dumps(state), encoding='utf8')
+        self.assertEqual((self.held(1), self.held(25)), ((['silver'], []), ([], ['silver'])))
+        self.assertEqual(self.restore(2, self.offline)['pending'], {'silver': None})
+        self.assertEqual(self.restore(3, live_site(self.live, broken={'silver'}))['pending'], {'silver': SILVER_AT})
+        self.assertIsNone(self.restore(4, live_site(self.live)))
+        self.assertEqual(first['pending'], {'silver': SILVER_AT})
+
+    def test_an_unusable_name_beside_a_usable_one_is_still_an_unknown_gap(self):
+        first = self.expired()
+        dates, started = first['pending'], first['started']
+        for change in ({'ranks': ['silver', 'bogus']}, {'ranks': [None, 'silver']}, {'ranks': ['silver', ['gold']]}, {'ranks': None}, {'ranks': 'silver'},
+                       {'pending': dict(dates, bogus=SILVER_AT)}, {'started': dict(started, bogus=first['since'])}):
+            with self.subTest(change=change):
+                kept = self.damaged(30, **change)
+                self.assertEqual(kept['pending'], {'silver': SILVER_AT, '*': None})
+                self.assertEqual(self.held(31), (['*'], ['silver']))
+                self.assertEqual(self.publish(31)['deploy_held']['ranks'], ['*'])
+        # A rank that only one part of the record names is missing too.
+        for change in ({'pending': dict(dates, diamond=SILVER_AT)}, {'started': dict(started, diamond=first['since'])}, {'ranks': ['diamond', 'silver']}):
+            with self.subTest(change=change):
+                self.assertEqual(sorted(self.damaged(30, **change)['pending']), ['diamond', 'silver'])
+        # The saved state: a start for a rank that is not pending says that a pending rank was lost.
+        path = self.dir / 'publication.json'
+        state = json.loads(path.read_text(encoding='utf8'))
+        state['live_recovery'].update(pending=dates, started=dict(started, gold=first['since']))
+        path.write_text(json.dumps(state), encoding='utf8')
+        with self.at(31):
+            self.assertEqual(sp.load_state(self.dir)['live_recovery']['pending'], {'silver': SILVER_AT, '*': None})
+
+    def test_an_unknown_gap_beside_a_known_one_is_published_and_kept(self):
+        self.expired()
+        self.damaged(30, ranks=['silver', 'bogus'])
+        self.assertEqual(self.publish(55)['recovery_expired']['ranks'], ['*', 'silver'])
+        kept = self.restore(56, lost=True)
+        self.assertEqual(sorted(kept['pending']), ['*', 'silver'])
+
+    def test_a_live_manifest_without_a_readable_date_does_not_answer_which_ranks_were_lost(self):
+        for damage in ('x', None, '2099-01-01T00:00:00Z'):
+            self.dir = Path(tempfile.mkdtemp())
+            self.restore(0, self.offline)
+            site = live_site(self.live)
+            manifest = dict(json.loads(site(SITE + 'manifest.json')), published_at=damage)
+            self.assertIn('*', self.restore(1, lambda url: json.dumps(manifest).encode() if url.endswith('manifest.json') else site(url))['pending'])
+
+    def test_a_rank_without_a_start_gets_one_while_the_site_is_away(self):
+        self.restore(0, live_site(self.live, broken={'silver'}))
+        path = self.dir / 'publication.json'
+        state = json.loads(path.read_text(encoding='utf8'))
+        state['live_recovery']['started'] = {'silver': None}
+        path.write_text(json.dumps(state), encoding='utf8')
+        kept = self.restore(1, self.offline)
+        self.assertEqual((kept['pending'], kept['started']), ({'silver': SILVER_AT}, {'silver': sp.base.iso(self.START + dt.timedelta(hours=1))}))
+        self.assertEqual((self.held(24), self.held(26)), ((['silver'], []), ([], ['silver'])))
+        # The same with nothing but the record left: it holds no '*', so it names every rank that is missing.
+        path.write_text(json.dumps({'schema': 1, 'attempts': {}, 'live_recovery': kept}), encoding='utf8')
+        self.assertEqual(self.restore(2, self.offline)['pending'], {'silver': SILVER_AT})
+
+    # Codex's precheck of PR #298 at e14da7c (A1, A2, D3).
+    def test_a_date_that_is_not_known_is_never_guessed_so_the_exact_bundle_ends_the_gap(self):
+        first = self.expired()
+        # main published the record without dates or starts of its own; a damaged date is unknown in the same way.
+        for change in ({'pending': None, 'started': None}, {'pending': {'silver': None}}, {'pending': {'silver': 'x'}}):
+            with self.subTest(change=change):
+                for hours, lost in ((30, True), (31, False)):
+                    kept = self.damaged(hours, lost=lost, **change)
+                    self.assertEqual((kept['pending'], kept['started']), ({'silver': None}, first['started']))
+                saved = self.site
+                published = self.publish(32)['recovery_expired']   # and it goes on being unknown through a publication
+                self.assertEqual((published['ranks'], published['pending']), (['silver'], {'silver': None}))
+                self.assertEqual(self.restore(33, lost=True)['pending'], {'silver': None})
+                self.assertIsNone(self.restore(34, live_site(self.live)), 'the site from before the loss lists the exact bundle')
+                self.assertNotIn('recovery_expired', self.publish(35))
+                self.assertIsNone(self.restore(36, lost=True))
+                self.site = saved
+        # The same in the saved state, with a pass that finds no site and one that finds a site without the rank.
+        self.dir = Path(tempfile.mkdtemp())
+        self.restore(0, live_site(self.live, broken={'silver'}))
+        path = self.dir / 'publication.json'
+        state = json.loads(path.read_text(encoding='utf8'))
+        state['live_recovery']['pending'] = {'silver': None}
+        path.write_text(json.dumps(state), encoding='utf8')
+        self.restore(1, self.offline)
+        self.assertEqual(self.restore(2, live_site({'gold': self.live['gold']}))['pending'], {'silver': None})
+        self.assertIsNone(self.restore(3, live_site(self.live)))
+
+    def test_a_first_pass_that_read_every_name_is_not_held_again_when_the_site_goes_away(self):
+        # The manifest was read, no bundle passed, and the run stopped before anything else was saved. main at 538e316 wrote
+        # the same record, so it is not held again after an update either (Codex's second precheck of PR #298).
+        record = self.restore(0, live_site(self.live, broken={'gold', 'silver'}))
+        self.assertEqual(sorted(record['pending']), ['gold', 'silver'])
+        kept = self.restore(25, self.offline)
+        self.assertEqual((kept['pending'], kept['started']), (record['pending'], record['started']))
+        self.assertEqual(self.held(26), ([], ['gold', 'silver']))
+        sp.retain_publication(self.live['gold'], self.dir)
+        self.assertEqual(self.publish(26)['recovery_expired']['ranks'], ['silver'])
+        # A pass that never read a manifest cannot say which ranks there were, and the next one doesn't either.
+        self.assertIn('*', self.restore(27, self.offline, lost=True)['pending'])
+        self.assertIn('*', self.restore(28, self.offline)['pending'])
 
     def test_a_record_saved_before_each_rank_had_its_own_start_keeps_its_clock(self):
         self.restore(0, live_site(self.live, broken={'silver'}))
@@ -372,7 +532,7 @@ class PartialRecovery(unittest.TestCase):
         # Muse round 5 on PR #241: the '*' case (the live manifest itself could not be read) had no expiry test.
         sp.restore_from_live(self.dir, SITE, fetch=live_site(self.live, broken={'silver'}))
         state = sp.load_state(self.dir)
-        state['live_recovery']['pending'] = {'*': None}
+        state['live_recovery'].update(pending={'*': None}, started={'*': state['live_recovery']['since']})
         since = sp.utc_time(state['live_recovery']['since'])
         self.assertEqual(sp.held_ranks(self.dir, state), ['*'])
         self.assertEqual(sp.expired_hold(self.dir, state, now=since + dt.timedelta(hours=23)), {})

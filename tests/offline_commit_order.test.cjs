@@ -23,9 +23,7 @@ function store() {
   return {entries, caches: {open: async () => cache}};
 }
 
-const EARLIER = fs.readFileSync(path.join(__dirname, 'fixtures', 'commit-2.59.0.js'), 'utf8').replace(/\r\n/g, '\n');
-
-function client(shared, liveManifest, beforePut = null, {beforeKeys = null, served = null, beforeDelete = null, code = SOURCE.slice(start, end)} = {}) {
+function client(shared, liveManifest, beforePut = null, {beforeKeys = null, served = null, beforeDelete = null} = {}) {
   // beforePut lets a test hold one tab at a chosen write while another tab runs (an interleaving without Web Locks);
   // beforeKeys does the same at a listing of the store, and beforeDelete at a removal. `served` is the server's Date
   // on the live manifest. Both it and liveManifest may be functions, for a site that changes during a run.
@@ -39,10 +37,10 @@ function client(shared, liveManifest, beforePut = null, {beforeKeys = null, serv
   const sandbox = {caches, Response, URL, JSON, Date, Set, Object, console, navigator: {},
     WeakMap, Math, Promise, fetch: async () => now(liveManifest) ? new Response(JSON.stringify(now(liveManifest)), {status: 200, headers: now(served) ? {Date: now(served)} : {}}) : (() => { throw new Error('offline'); })(),
     S: {bracket: 'gold'}, site: {}, connectionLost: false, APP_CONFIG: {manifest: 'manifest.json'},
-    baseURL: SITE, publicationBytes: (entry, url) => url === entry.url || url === entry.projection?.core?.url};
+    baseURL: SITE, publicationBytes: (entry, url) => url === entry.url};
   // The page's own siteURL, which accepts only published paths (Codex review of #241 at bbed6ae: a stand-in that
   // accepted any path hid that the manifest copies could not be saved at all).
-  vm.runInNewContext(SITE_URL + '\n' + code + '\nthis.commitNow = commitNow; this.commitPublication = commitPublication; this.noteServed = typeof noteServed === "function" ? noteServed : undefined; this.olderPublication = typeof olderPublication === "function" ? olderPublication : undefined; this.serialCommit = typeof serialCommit === "function" ? serialCommit : undefined;', sandbox);
+  vm.runInNewContext(SITE_URL + '\n' + SOURCE.slice(start, end) + '\nthis.commitNow = commitNow; this.commitPublication = commitPublication; this.noteServed = typeof noteServed === "function" ? noteServed : undefined; this.olderPublication = olderPublication; this.serialCommit = typeof serialCommit === "function" ? serialCommit : undefined;', sandbox);
   return sandbox;
 }
 
@@ -567,70 +565,4 @@ test('F16: when the published bundle was never saved, the newest saved one of th
   const offline = await offlineManifest(shared);
   assert.deepEqual(opens(offline, 'gold'), opens(releases[1].manifest, 'gold'));
   assert.deepEqual(opens(offline, 'silver'), opens(releases[2].manifest, 'silver'));
-});
-
-/* Codex verify of PR #241 at a52a9b1 (VERIFY-10): two releases at once. A tab opened before the update still runs the
-   earlier release's saving code against the same store. It finishes its delayed save after the new release saved a
-   newer publication: it writes its older manifest over the main copy and removes the newer core, and the rank then
-   did not open offline at all. Its code cannot be changed any more, so the core it left must open instead. */
-function core(stamp, c, rank = 'gold') {
-  const entry = {status: 'available', sha256: sha(c), url: 'bundles/' + rank + '-' + sha(c) + '.json', generated_at: stamp,
-    projection: {core: {sha256: sha(c), url: 'bundles/' + rank + '-core-' + sha(c) + '.json'}}};
-  return {entry, loaded: {url: entry.projection.core.url, bytes: '{"core":"' + c + '"}'}};
-}
-const site2 = (stamp, golds, silvers) => ({manifest: {published_at: stamp, cohorts: {gold: golds.entry, silver: silvers.entry}}, gold: golds, silver: silvers});
-const save = (tab, value, rank = 'gold', locked = true) => tab.commitNow(value.manifest, rank, value[rank].entry, value[rank].loaded, locked);
-const coreSaved = (shared, entry) => shared.entries.has(SITE + entry.projection.core.url);
-
-function earlierTabSavesLate() {
-  const older = site2('2026-11-27T08:23:00Z', core('2026-11-27T08:00:00Z', 'a'), core('2026-11-27T08:00:00Z', '1', 'silver'));
-  const newer = site2('2026-11-27T09:23:00Z', core('2026-11-27T09:00:00Z', 'b'), core('2026-11-27T09:00:00Z', '2', 'silver'));
-  const shared = store(), page = () => client(shared, newer.manifest), old = client(shared, newer.manifest, null, {code: EARLIER});
-  return {older, newer, shared, page, late: async () => {
-    assert.equal(await save(old, older), true);
-    assert.ok(!coreSaved(shared, newer.gold.entry) && coreSaved(shared, older.gold.entry), 'the earlier release removed the newer core');
-  }};
-}
-
-test('F16: after an earlier release saves late, the rank it left still opens offline, under its own dates', async () => {
-  for (const locked of [true, false]) {
-    const {older, newer, shared, page, late} = earlierTabSavesLate();
-    await save(page(), newer, 'gold', locked); await save(page(), newer, 'silver', locked);
-    await late();
-    for (let launch = 1; launch <= 2; launch++) {   // the first answer rewrites the main copy, so the second is checked too
-      const served = await offlineManifest(shared), gold = served.cohorts.gold;
-      assert.equal(served.published_at, newer.manifest.published_at, 'the newer publication stands');
-      assert.ok(coreSaved(shared, gold), 'launch ' + launch + ': the listed core is saved');
-      assert.deepEqual([gold.generated_at, gold.saved_copy, gold.published_entry], [older.gold.entry.generated_at, true, newer.gold.entry]);
-      assert.deepEqual(served.cohorts.silver, newer.silver.entry, 'a rank it did not touch is served as published');
-    }
-    // The next online visit saves the newer core again and drops the older one.
-    assert.equal(await save(page(), newer), true);
-    const repaired = await offlineManifest(shared);
-    assert.deepEqual(repaired.cohorts.gold, newer.gold.entry);
-    assert.ok(coreSaved(shared, newer.gold.entry) && !coreSaved(shared, older.gold.entry));
-  }
-});
-
-test('F16: a save of another rank keeps the rank an earlier release left', async () => {
-  for (const locked of [true, false]) {
-    const {older, newer, shared, page, late} = earlierTabSavesLate();
-    await save(page(), newer, 'gold', locked);
-    await late();
-    assert.equal(await save(page(), newer, 'silver', locked), true);
-    const gold = (await offlineManifest(shared)).cohorts.gold;
-    assert.ok(coreSaved(shared, gold));
-    assert.deepEqual([gold.generated_at, gold.saved_copy, gold.published_entry], [older.gold.entry.generated_at, true, newer.gold.entry]);
-  }
-});
-
-test('F16: a manifest that a saved rollback withdrew never supplies a bundle to the worker', async () => {
-  const {older, newer, shared} = earlierTabSavesLate();
-  await save(client(shared, newer.manifest), newer, 'gold', false);
-  assert.equal(await save(client(shared, older.manifest), older, 'gold', false), true);   // the site rolled back
-  shared.entries.delete(SITE + older.gold.entry.projection.core.url);
-  shared.entries.set(SITE + 'manifest.json', JSON.stringify(newer.manifest));   // a tab of the earlier release still held the withdrawn one
-  const served = await offlineManifest(shared);
-  assert.equal(served.published_at, older.manifest.published_at);
-  assert.deepEqual(served.cohorts.gold, older.gold.entry, 'the withdrawn publication is not shown as this rank');
 });

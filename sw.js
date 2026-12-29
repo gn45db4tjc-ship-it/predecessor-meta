@@ -73,8 +73,7 @@ async function migrateLegacy(name) {
 
 // The page saves each publication's manifest once under its own name as well (static_client.js, MANIFEST_COPIES).
 // Two tabs without Web Locks can leave an older publication in the main copy if one stopped mid-save; the newest
-// named copy is then put back as the main copy before anything is served (Muse review of PR #241). Returns it with the
-// earlier saved publications (`older`), which may describe files the standing one lacks; reconcileManifest writes once.
+// named copy is then put back as the main copy before anything is served (Muse review of PR #241).
 const MANIFEST_COPY = /\/saved-manifests\/[0-9A-Za-z-]+\.json$/;
 async function adoptNewestCopy(data, manifestURL) {
   const read = async url => { try { return (await (await data.match(url))?.json()) ?? null; } catch { return null; } };
@@ -92,17 +91,15 @@ async function adoptNewestCopy(data, manifestURL) {
   // As static_client.js placed: a copy without a readable date or with damaged ranks counts as absent.
   const placed = value => value && Number.isFinite(when(value)) && value.cohorts && typeof value.cohorts === 'object' && !Array.isArray(value.cohorts)
     && Object.values(value.cohorts).every(entry => entry && typeof entry === 'object') ? value : null;
-  const main = await read(manifestURL), all = [placed(main)].filter(Boolean);
+  const main = await read(manifestURL);
   let newest = placed(main);
   for (const key of await data.keys()) {
     if (!MANIFEST_COPY.test(new URL(key.url).pathname)) continue;
     const copy = placed(await read(key.url));
-    if (copy) all.push(copy);
     if (standsOver(copy, newest)) newest = copy;
   }
-  // As static_client.js settle: a publication that an earlier one withdrew never supplies a file.
-  const older = all.filter(copy => copy !== newest && when(copy) <= when(newest) && !all.some(earlier => when(earlier) < when(copy) && standsOver(earlier, copy)));
-  return {manifest: newest || main, older, moved: !!newest && newest !== main};
+  if (newest && newest !== main) await data.put(manifestURL, new Response(JSON.stringify(newest), {headers: {'Content-Type': 'application/json'}}));
+  return newest || main;
 }
 
 // The saved manifest must describe the bundles that are actually saved, each with its own checksum and
@@ -111,22 +108,16 @@ async function adoptNewestCopy(data, manifestURL) {
 // between this and a second read of it (Codex verify of PR #241, VERIFY-7 h).
 async function reconcileManifest(data, reference) {
   const manifestURL = new URL('manifest.json', ROOT).href;
-  const {manifest, older, moved} = await adoptNewestCopy(data, manifestURL);
+  const manifest = await adoptNewestCopy(data, manifestURL);
   if (!manifest) return null;
   const urls = (await data.keys()).map(key => key.url);
-  let changed = moved;
+  let changed = false;
   for (const [bracket, entry] of Object.entries(manifest.cohorts || {})) {
     const held = value => value?.status === 'available' && typeof value.url === 'string' && (urls.includes(new URL(value.url, ROOT).href) || (!!value.projection?.core?.url && urls.includes(new URL(value.projection.core.url, ROOT).href)));
     // The published bundle was saved after this fallback was written: open that one (VERIFY-8; static_client.js describe).
     const published = entry?.published_entry || entry;
     if (published !== entry && held(published)) { manifest.cohorts[bracket] = published; changed = true; continue; }
     if (held(entry)) continue;
-    // A tab still running an earlier release knows nothing of the named copies: saving late, it writes its own older
-    // manifest over the main copy and removes the newer bundle (Codex verify of PR #241 at a52a9b1). The bundle it left
-    // is then the one that opens, under its own dates and marked as a saved copy.
-    const earlier = older.flatMap(copy => [copy.cohorts[bracket], copy.cohorts[bracket]?.published_entry]).filter(held)
-      .reduce((best, value) => !best || Date.parse(value.generated_at) > Date.parse(best.generated_at) ? value : best, null);
-    if (earlier) { const {published_entry, ...value} = earlier; manifest.cohorts[bracket] = {...value, saved_copy: true, published_entry: published}; changed = true; continue; }
     const url = urls.find(candidate => (new URL(candidate).pathname.match(BUNDLE) || [])[1] === bracket);
     if (!url) continue;   // nothing saved for this bracket: leave the entry as published
     const digest = new URL(url).pathname.match(BUNDLE)[2], known = reference?.cohorts?.[bracket];

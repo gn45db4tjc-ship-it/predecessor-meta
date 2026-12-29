@@ -309,9 +309,10 @@ class FutureTimes(unittest.TestCase):
 
     def test_a_pending_rank_dated_later_than_now_can_still_be_restored(self):
         # Codex review of PR #241 at 8678a76: no real bundle is as new as 2099, so a successful restore kept the hold.
-        for pending in ({'silver': FUTURE}, {'gold': None, 'silver': FUTURE}):
+        # A rank whose own date was lost is held too, whatever is stored for it (Codex's check of PR #298).
+        for pending, held in (({'silver': FUTURE}, ['*']), ({'gold': None, 'silver': FUTURE}, ['*', 'gold'])):
             sp.write_json(self.dir / 'publication.json', {'schema': 1, 'attempts': {}, 'live_recovery': {'pending': pending, 'since': base.iso(base.now_utc())}})
-            self.assertEqual(sp.held_ranks(self.dir, sp.load_state(self.dir)), ['*'])
+            self.assertEqual(sp.held_ranks(self.dir, sp.load_state(self.dir)), held)
             sp.restore_from_live(self.dir, SITE, fetch=live_site(bundles()))
             self.assertEqual(sp.held_ranks(self.dir, sp.load_state(self.dir)), [])
 
