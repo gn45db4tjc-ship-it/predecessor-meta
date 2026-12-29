@@ -1149,19 +1149,30 @@ def join_split_condition(effect):
 
 def repair_statz_item_conditions(bundle):
     """Join split conditions in saved items that came from the items page, so a bundle collected before the reader
-    joined them matches the hero-page text too. No other item is touched."""
+    joined them matches the hero-page text too. No other item is touched. Where a review recorded a split field as its
+    source value, that record gets the joined value as well, so a later replay cannot bring one half back."""
+    log = bundle.get("text_normalization_repairs") or []
     changes = []
     for key, item in bundle.get("items", {}).items():
         if item.get("source") != "statz.gg items page":
             continue
         for i, effect in enumerate(item.get("effects") or []):
+            if not isinstance(effect, dict):
+                continue
             before = {"condition": effect.get("condition"), "text": effect.get("text")}
-            if join_split_condition(effect):
-                changes.append({"path": ["items", key, "effects", i], "before": before,
-                                "after": {"condition": effect["condition"], "text": effect["text"]},
+            if not join_split_condition(effect):
+                continue
+            path, after = ["items", key, "effects", i], {"condition": effect["condition"], "text": effect["text"]}
+            for rule in (bundle.get("corrections") or []) + (bundle.get("mechanics_resolutions") or []):
+                rule = rule.get("prior_source_check", rule)
+                for field in after:
+                    if rule.get("path") == path + [field] and rule.get("original") == before[field]:
+                        rule["original"] = after[field]
+            if not any(entry.get("path") == path and entry.get("after") == after for entry in log):
+                changes.append({"path": path, "before": before, "after": after,
                                 "reason": "The items page split one condition between its condition and text fields."})
     if changes:
-        bundle.setdefault("text_normalization_repairs", []).extend(changes)
+        bundle["text_normalization_repairs"] = log + changes
     return changes
 
 

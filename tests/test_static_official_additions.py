@@ -123,6 +123,8 @@ class StatzItemsTests(unittest.TestCase):
                                 ('', 'Restriction:\n• Subsequent applications are weaker.'),     # no condition at all
                                 ('On', '• Restriction:\n• Limited to 1.'),                       # a bullet, not a phrase
                                 ('On', 'Immobilizing Heroes:'),                                  # nothing would be left
+                                ('On', 'Immobilizing Heroes:\nplain line\n• Gain 1.'),           # no bullet follows
+                                (None, 'Immobilizing Heroes:\n• Gain 1.'), ('On', None), (1, 2),  # not text
                                 ('On', 'Gain Solstone.\n• Increase Ward Cap from 2 to 3.')):
             effect = {'condition': condition, 'text': text}
             self.assertFalse(pm.join_split_condition(effect), (condition, text))
@@ -144,6 +146,28 @@ class StatzItemsTests(unittest.TestCase):
         before = copy.deepcopy(b)
         self.assertEqual([self.JOINED], pm.review_saved_sources(b)['items']['dawnstar']['effects'])
         self.assertEqual(before, b)
+
+    def test_a_malformed_effect_is_left_alone(self):
+        b = bundle()
+        b['items'] = {'dawnstar': {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [None, copy.deepcopy(self.SPLIT)]}}
+        self.assertEqual([None, self.JOINED], pm.review_saved_sources(b)['items']['dawnstar']['effects'])
+
+    def test_a_replay_restores_recorded_source_values_whole_and_logs_once(self):
+        path = ['items', 'dawnstar', 'effects', 0]
+        for kind in ('corrections', 'mechanics_resolutions'):
+            for fields in (['text'], ['condition'], ['condition', 'text']):
+                for nested in (False, True):
+                    b = bundle()
+                    rules = [{'path': path + [field], 'original': self.SPLIT[field]} for field in fields]
+                    b[kind] = [{'prior_source_check': rule} for rule in rules] if nested else rules
+                    b['items'] = {'dawnstar': {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [copy.deepcopy(self.SPLIT)]}}
+                    before = copy.deepcopy(b)
+                    repaired = pm.review_saved_sources(b)
+                    self.assertEqual(before, b)
+                    unwound = pm.source_records_before_review(repaired)
+                    pm.repair_statz_item_conditions(unwound)
+                    self.assertEqual([self.JOINED], unwound['items']['dawnstar']['effects'], (kind, fields, nested))
+                    self.assertEqual(1, len(unwound['text_normalization_repairs']))
 
     def test_the_full_review_replay_repairs_before_it_reviews(self):
         split = {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [copy.deepcopy(self.SPLIT)]}

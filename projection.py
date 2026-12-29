@@ -43,6 +43,7 @@ CATALOG_FIELDS = ('pred_raw', 'previous_source', 'pred_source', 'source_stats', 
 # Version 3: what Changes, Sources and the reviewed-definition dialog read (publisherNewsHTML, scopedHistoryHTML,
 # reviewedDefinitionHTML, definitionReviewAuditHTML).
 HISTORY_PATHS = (('official', 'definition_history'), ('official', 'publisher_news'),
+                 ('text_normalization_repairs',),   # 29 Dec 2026: an audit record, read by no page code
                  # 2.53.0: the Pred.gg history's status and movement digest stay in the core for the phone's Meta screen.
                  ('scoped_changes', 'vs_previous_run'), ('scoped_changes', 'vs_previous_patch'), ('scoped_changes', 'current'))
 # The overlays after the core, in the order the page usually needs them.
