@@ -303,10 +303,32 @@ class StatzItemsTests(unittest.TestCase):
             for log in ([], [self.record()]):
                 self.assertEqual(expected, self.restored(self.SPLIT, log, **originals)[0], originals)
 
-    def test_a_split_without_a_record_meets_a_restored_joined_half(self):
+    def test_a_restored_half_is_left_as_recorded_without_a_repair_record(self):
+        """The same data describes a heading that a review wrote, so only a repair record may join it."""
         for field in ('condition', 'text'):
-            whole = (self.JOINED['condition'], self.JOINED['text'])
-            self.assertEqual((whole, [self.record()]), self.restored(self.SPLIT, [], **{field: self.JOINED[field]}))
+            effect = dict(self.SPLIT, **{field: self.JOINED[field]})
+            self.assertEqual(((effect['condition'], effect['text']), []), self.restored(self.SPLIT, [], **{field: self.JOINED[field]}))
+
+    def test_a_heading_that_a_withdrawn_review_added_leaves_no_words_behind(self):
+        """Also when the reviewed copy was published in between, and for an item kept from an earlier collection."""
+        card = dict(self.SPLIT, condition='For every 10% Missing Health', text='• Gain 30%.')
+        def reviewed(b, official):
+            effect = b['items']['dawnstar']['effects'][0]
+            b['corrections'] = [{'path': self.PATH + ['text'], 'original': effect['text']}] if packet else []
+            if packet:
+                effect['text'] = 'While Shielded:\n' + effect['text']
+        b = self.saved(card)
+        b.update(pred_game_data={'heroes': {'narbash': {}}}, generated_at='2026-12-28T18:28:00+00:00')
+        with mock.patch.object(pm, 'bundle_is_publishable', return_value=True), mock.patch.object(pm, 'apply_pred_game_data'), \
+                mock.patch.object(pm, 'enrich_bundle', side_effect=reviewed), mock.patch.object(pm.patch_support, 'apply'):
+            for packet in (True, True, False, False):
+                b['tool_version'] = 'older'
+                b = json.loads(json.dumps(pm.review_saved_sources(b)))
+                effect = self.source_effect(b)
+                heading = 'While Shielded:\n' if packet else ''
+                self.assertEqual((card['condition'], heading + card['text']), (effect['condition'], effect['text']))
+                source = self.source_effect(pm.source_records_before_review(b))
+                self.assertEqual((card['condition'], card['text']), (source['condition'], source['text']))
 
     def test_a_full_replay_restores_into_the_text_as_it_was_read(self):
         b = self.saved(self.SPLIT)
@@ -346,7 +368,7 @@ class StatzItemsTests(unittest.TestCase):
                 self.assertEqual(self.JOINED, self.source_effect(pm.source_records_before_review(b)))
 
     def test_a_whole_condition_survives_a_review_that_corrected_both_fields_and_was_withdrawn(self):
-        """The packet put the split wording in both fields, so the publisher recorded a true repair of the packet's text.
+        """The packet put the split wording in both fields. Those words are the packet's, so they are shown as written.
         The card's own text has a separate heading and has to come back unchanged."""
         card = {'name': 'Fx', 'active': False, 'cooldown': None, 'condition': 'On Immobilizing Heroes:', 'text': 'Restriction:\n• Gain 30%.'}
         def reviewed(b, official):
@@ -362,8 +384,8 @@ class StatzItemsTests(unittest.TestCase):
                 b['tool_version'] = 'older'
                 b = json.loads(json.dumps(pm.review_saved_sources(b)))
                 effect = self.source_effect(b)
-                seen.append((effect['condition'], effect['text'], len(b['text_normalization_repairs'])))
-        self.assertEqual([('On Immobilizing Heroes:', '• New.', 1)] + [(card['condition'], card['text'], 1)] * 2, seen)
+                seen.append((effect['condition'], effect['text'], len(b.get('text_normalization_repairs', []))))
+        self.assertEqual([('On', 'Immobilizing Heroes:\n• New.', 0)] + [(card['condition'], card['text'], 0)] * 2, seen)
 
     def test_the_repair_record_that_fits_the_restored_text_is_used(self):
         """The card changed after an earlier repair, and a correction still holds the earlier text."""

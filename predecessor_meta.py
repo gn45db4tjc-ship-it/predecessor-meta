@@ -1178,10 +1178,19 @@ def statz_item_effects(bundle):
 
 def repair_statz_item_conditions(bundle):
     """Join split conditions in saved items that came from the items page, so a bundle collected before the reader
-    joined them matches the hero-page text too. No other item is touched."""
-    changes = []
+    joined them matches the hero-page text too. No other item is touched. A reviewed effect is joined only when its
+    recorded source text was split as well: a heading that a review wrote is the review's, not a split of the card."""
+    changes, source = [], {}
+    for kind in ("corrections", "mechanics_resolutions"):
+        for rule in bundle[kind] if isinstance(bundle.get(kind), list) else []:
+            rule = rule.get("prior_source_check", rule) if isinstance(rule, dict) else None
+            if isinstance(rule, dict) and "original" in rule and isinstance(rule.get("path"), list) and rule["path"]:
+                source.setdefault(json.dumps(rule["path"][:-1]), {})[str(rule["path"][-1])] = rule["original"]
     for path, effect in statz_item_effects(bundle):
         before = {"condition": effect.get("condition"), "text": effect.get("text")}
+        recorded = source.get(json.dumps(path), {})
+        if recorded and not join_split_condition({**before, **{k: v for k, v in recorded.items() if k in before}}):
+            continue
         if join_split_condition(effect):
             changes.append({"path": path, "before": before,
                             "after": {"condition": effect["condition"], "text": effect["text"]},
@@ -4611,9 +4620,7 @@ def source_records_before_review(bundle):
                 while isinstance(value,dict) and 'previous_source' in value:value=value['previous_source']
                 if value:b[kind][key]=copy.deepcopy(value)
                 else:del b[kind][key]
-    before={k:copy.deepcopy(b.get(k)) for k in ('items','text_normalization_repairs')}
-    repair_statz_item_conditions(before)   # a split that is still there is as well known as a recorded one
-    repairs,restored=sound_condition_repairs(before),set()
+    repairs,restored=copy.deepcopy(sound_condition_repairs(b)),set()
     for rule in bundle.get('corrections',[])+bundle.get('mechanics_resolutions',[]):
         rule=rule.get('prior_source_check',rule)
         if 'original' not in rule:continue  # An unavailable field has nothing to restore.
