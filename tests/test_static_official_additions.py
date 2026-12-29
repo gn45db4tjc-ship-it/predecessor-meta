@@ -267,6 +267,23 @@ class StatzItemsTests(unittest.TestCase):
             kept = value if key == 'text_normalization_repairs' and isinstance(value, list) else []
             self.assertEqual(len(kept) + 2, len(out['text_normalization_repairs']))   # earlier rows stay
 
+    def test_a_name_pred_gg_lists_twice_still_unwinds_to_the_source_record(self):
+        """Pred.gg's second row for a name wraps the first one. One layer taken off left Pred.gg text as the source,
+        and every replay added a layer."""
+        b = self.saved(self.SPLIT)
+        b['perks'] = {}
+        row = {'data': {'displayName': 'Dawnstar', 'version': {'id': '1'}, 'stats': [], 'totalPrice': 1, 'effects': []}}
+        b['pred_game_data'] = {'cohort': {'versions': ['1']}, 'heroes': {}, 'items': {}, 'perks': {},
+                               'items_catalog': {'rows': [row, copy.deepcopy(row)]}}
+        for _ in range(3):
+            pm.apply_pred_game_data(b)
+            self.assertIn('previous_source', b['items']['dawnstar']['previous_source'])
+            b = pm.source_records_before_review(b)
+            self.assertEqual({'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [self.JOINED]}, b['items']['dawnstar'])
+        for source, left in (({'description': 'Statz text'}, {'p': {'description': 'Statz text'}}), ({}, {})):
+            b['perks'] = {'p': {'description': 'B', 'previous_source': {'description': 'A', 'previous_source': source}}}
+            self.assertEqual(left, pm.source_records_before_review(b)['perks'])
+
     def test_a_recorded_path_that_is_not_there_restores_nothing(self):
         b = self.saved(self.JOINED)
         b['corrections'] = [{'path': ['items', 'dawnstar', 'effects', 7], 'original': {}}, {'path': [], 'original': 'x'}]

@@ -4581,7 +4581,9 @@ def source_records_before_review(bundle):
     for kind in ('items','perks'):
         for key,value in list(b.get(kind,{}).items()):
             if 'previous_source' in value:
-                if value['previous_source']:b[kind][key]=copy.deepcopy(value['previous_source'])
+                # A name Pred.gg lists twice was overlaid twice; the source record is under every layer.
+                while isinstance(value,dict) and 'previous_source' in value:value=value['previous_source']
+                if value:b[kind][key]=copy.deepcopy(value)
                 else:del b[kind][key]
     for rule in bundle.get('corrections',[])+bundle.get('mechanics_resolutions',[]):
         rule=rule.get('prior_source_check',rule)
