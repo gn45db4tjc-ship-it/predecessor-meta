@@ -169,6 +169,109 @@ class StatzItemsTests(unittest.TestCase):
                     self.assertEqual([self.JOINED], unwound['items']['dawnstar']['effects'], (kind, fields, nested))
                     self.assertEqual(1, len(unwound['text_normalization_repairs']))
 
+    PATH = ['items', 'dawnstar', 'effects', 0]
+
+    def saved(self, effect, logged=False, overlaid=False):
+        """A saved bundle with one items-page effect, with or without a repair record and a Pred.gg overlay."""
+        b, item = bundle(), {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [copy.deepcopy(effect)]}
+        b['items'] = {'dawnstar': {'name': 'Dawnstar', 'source': 'pred.gg', 'effects': [], 'previous_source': item} if overlaid else item}
+        if logged:
+            b['text_normalization_repairs'] = [copy.deepcopy(self.record())]
+        return b
+
+    def record(self):
+        pair = lambda e: {'condition': e['condition'], 'text': e['text']}
+        return {'path': self.PATH, 'before': pair(self.SPLIT), 'after': pair(self.JOINED),
+                'reason': 'The items page split one condition between its condition and text fields.'}
+
+    @staticmethod
+    def source_effect(b):
+        item = b['items']['dawnstar']
+        return item.get('previous_source', item)['effects'][0]
+
+    def test_every_way_out_of_review_keeps_the_repair_with_one_record(self):
+        """29 Dec 2026: a split effect whose repair was already recorded was published split, because "no new record"
+        was read as "nothing changed"."""
+        def skipped(x):
+            raise ValueError('packet does not fit')                # the full replay is skipped
+        def rebuilt(x):                                            # a replay that writes the split back last
+            out = copy.deepcopy(x)
+            self.source_effect(out).update(copy.deepcopy(self.SPLIT))
+            return out
+        for overlaid in (False, True):
+            for logged in (False, True):
+                for name, step in (('none', None), ('skipped', skipped), ('last writer', rebuilt)):
+                    b = self.saved(self.SPLIT, logged, overlaid)
+                    before = copy.deepcopy(b)
+                    out = b
+                    for _ in range(3):
+                        with mock.patch.object(pm, 'full_review_replay', side_effect=step), \
+                                mock.patch.object(pm, 'bundle_is_publishable', return_value=step is not None):
+                            if step:
+                                out.update(pred_game_data={'heroes': {'narbash': {}}})
+                                before.setdefault('pred_game_data', {'heroes': {'narbash': {}}})
+                            out = json.loads(json.dumps(pm.review_saved_sources(out)))
+                        case = (overlaid, logged, name)
+                        self.assertEqual(self.JOINED, self.source_effect(out), case)
+                        self.assertEqual([self.record()], out['text_normalization_repairs'], case)
+                        self.assertEqual(b['sources'], out['sources'], case)
+                    self.assertEqual(before, b, case)
+
+    def test_nothing_to_repair_returns_the_same_bundle(self):
+        for logged in (False, True):
+            b = self.saved(self.JOINED, logged)
+            self.assertIs(b, pm.review_saved_sources(b))
+
+    def test_one_restored_half_never_stands_next_to_the_other_repaired_half(self):
+        """A correction may have recorded either field, before or after the repair."""
+        for effect in (self.SPLIT, self.JOINED):
+            for overlaid in (False, True):
+                for kind in ('corrections', 'mechanics_resolutions'):
+                    for nested in (False, True):
+                        for originals in ({'text': self.SPLIT}, {'condition': self.SPLIT}, {'text': self.JOINED},
+                                          {'condition': self.JOINED}, {'condition': self.SPLIT, 'text': self.JOINED},
+                                          {'condition': self.SPLIT, 'text': self.SPLIT}):
+                            b = self.saved(effect, True, overlaid)
+                            rules = [{'path': self.PATH + [field], 'original': source[field]} for field, source in originals.items()]
+                            b[kind] = [{'prior_source_check': rule} for rule in rules] if nested else rules
+                            before = copy.deepcopy(b)
+                            out = pm.source_records_before_review(b)
+                            case = (effect['condition'], overlaid, kind, nested, sorted(originals))
+                            self.assertEqual([self.JOINED], out['items']['dawnstar']['effects'], case)
+                            self.assertEqual([self.record()], out['text_normalization_repairs'], case)
+                            self.assertEqual(before, b, case)
+
+    def test_a_record_that_does_not_describe_a_real_join_restores_nothing(self):
+        wrong = self.record()
+        wrong['after'] = {'condition': self.JOINED['condition'], 'text': '• Something else.'}
+        for log in ([wrong], [dict(self.record(), path=['items', 'other', 'effects', 0])], [None], {'x': 1}, True, None):
+            b = self.saved(dict(self.JOINED, condition='On'))       # the phrase is missing and no valid record holds it
+            b['text_normalization_repairs'] = log
+            self.assertEqual([dict(self.JOINED, condition='On')], pm.source_records_before_review(b)['items']['dawnstar']['effects'])
+
+    def test_damaged_audit_records_never_stop_a_repair(self):
+        damaged = [(key, value) for key in ('corrections', 'mechanics_resolutions') for value in ([None], [{'prior_source_check': None}], {'x': 1})]
+        damaged += [('text_normalization_repairs', value) for value in ([None], [None, {'path': None}], {'x': 1}, True, None, 'text')]
+        for key, value in damaged:
+            b = self.saved(self.SPLIT)
+            b[key] = value
+            b['perks'] = {'x': {'description': pm.clean_text(pm.pred_markup('<AbilityPowerText>Ability Damage</>', legacy_damage_labels=True)),
+                                'pred_raw': {'description': '<AbilityPowerText>Ability Damage</>'}}, 'broken': None}
+            b['items'].update(broken=None, half={'effects': None, 'pred_raw': None}, raw={'effects': [None, {'name': 'A'}], 'pred_raw': {'effects': [None]}})
+            before = copy.deepcopy(b)
+            out = pm.review_saved_sources(b)
+            self.assertEqual(before, b)
+            self.assertEqual(self.JOINED, self.source_effect(out), (key, value))
+            self.assertEqual('Ability Damage', out['perks']['x']['description'])
+            self.assertIn(self.record(), out['text_normalization_repairs'])
+            kept = value if key == 'text_normalization_repairs' and isinstance(value, list) else []
+            self.assertEqual(len(kept) + 2, len(out['text_normalization_repairs']))   # earlier rows stay
+
+    def test_a_recorded_path_that_is_not_there_restores_nothing(self):
+        b = self.saved(self.JOINED)
+        b['corrections'] = [{'path': ['items', 'dawnstar', 'effects', 7], 'original': {}}, {'path': [], 'original': 'x'}]
+        self.assertEqual([self.JOINED], pm.source_records_before_review(b)['items']['dawnstar']['effects'])
+
     def test_the_full_review_replay_repairs_before_it_reviews(self):
         split = {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [copy.deepcopy(self.SPLIT)]}
         for item in (split, {'name': 'Dawnstar', 'source': 'pred.gg', 'effects': [], 'previous_source': split}):
