@@ -1132,6 +1132,113 @@ STATZ_ITEMS_URL = STATZ_BASE + "/predecessor/items"
 STATZ_ITEM_ACTIVE_COLOUR = "223, 129, 28"   # the card's colour for an active effect's name; passive names use 251, 232, 167
 
 
+def join_split_condition(effect):
+    """Some item cards end the condition early: "On" is marked up as the condition and "Immobilizing Heroes:" opens the
+    text. Hero pages give the whole phrase, "On Immobilizing Heroes:". Move that opening line back, and only when the
+    condition has no colon and the text opens with a line that does (29 Dec 2026)."""
+    condition, text = effect.get("condition"), effect.get("text")
+    if not isinstance(condition, str) or not isinstance(text, str) or not condition or ":" in condition:
+        return False
+    head, newline, rest = text.partition("\n")
+    head = head.strip()
+    if not newline or not head.endswith(":") or head.startswith("•") or not rest.startswith("•"):
+        return False
+    effect["condition"], effect["text"] = condition + " " + head, rest
+    return True
+
+
+def add_text_repairs(bundle, changes):
+    """Record source text that was read again, each exact change once. The record says what happened; it never decides
+    whether a repair is kept (review_saved_sources compares the bundle itself)."""
+    log = bundle.get("text_normalization_repairs")
+    log = log if isinstance(log, list) else []
+    # The same change under another reason is one record; a record that gives no reason does not replace a full one.
+    what = lambda entry: [entry.get(k) for k in ("path", "before", "after")] if isinstance(entry, dict) and entry.get("reason") else None
+    seen, new = [what(entry) for entry in log], []
+    for change in changes:
+        if what(change) not in seen:
+            seen.append(what(change))
+            new.append(change)
+    if new:
+        bundle["text_normalization_repairs"] = log + new
+
+
+def statz_item_effects(bundle):
+    """Every effect read from the Statz items page, with its path in the source record. An item Pred.gg overlaid keeps
+    the Statz one as `previous_source`; both use the path the effect has once the overlay is taken off."""
+    items = bundle.get("items")
+    for key, item in (items.items() if isinstance(items, dict) else ()):
+        while isinstance(item, dict):
+            if item.get("source") == "statz.gg items page" and isinstance(item.get("effects"), list):
+                for i, effect in enumerate(item["effects"]):
+                    if isinstance(effect, dict):
+                        yield ["items", key, "effects", i], effect
+            item = item.get("previous_source")
+
+
+def repair_statz_item_conditions(bundle):
+    """Join split conditions in saved items that came from the items page, so a bundle collected before the reader
+    joined them matches the hero-page text too. No other item is touched. A reviewed effect is joined only when its
+    recorded source text was split as well: a heading that a review wrote is the review's, not a split of the card."""
+    changes, source = [], {}
+    for kind in ("corrections", "mechanics_resolutions"):
+        for rule in bundle[kind] if isinstance(bundle.get(kind), list) else []:
+            rule = rule.get("prior_source_check", rule) if isinstance(rule, dict) else None
+            if isinstance(rule, dict) and "original" in rule and isinstance(rule.get("path"), list) and rule["path"]:
+                source.setdefault(json.dumps(rule["path"][:-1]), {})[str(rule["path"][-1])] = rule["original"]
+    for path, effect in statz_item_effects(bundle):
+        before = {"condition": effect.get("condition"), "text": effect.get("text")}
+        recorded = source.get(json.dumps(path), {})
+        if recorded and not join_split_condition({**before, **{k: v for k, v in recorded.items() if k in before}}):
+            continue
+        if join_split_condition(effect):
+            changes.append({"path": path, "before": before,
+                            "after": {"condition": effect["condition"], "text": effect["text"]},
+                            "reason": "The items page split one condition between its condition and text fields."})
+    add_text_repairs(bundle, changes)
+    return changes
+
+
+def sound_condition_repairs(bundle):
+    """The recorded condition repairs that are complete and true: a real effect path, both fields before and after, and
+    joining `before` gives exactly `after`. Nothing else in the log may change text or follow an item."""
+    log, sound = bundle.get("text_normalization_repairs"), []
+    for entry in log if isinstance(log, list) else []:
+        entry_path, before = (entry.get("path"), entry.get("before")) if isinstance(entry, dict) else (None, None)
+        if not isinstance(entry_path, list) or len(entry_path) != 4 or type(entry_path[3]) is not int or not isinstance(before, dict):
+            continue
+        after = dict(before)
+        if set(before) == {"condition", "text"} and join_split_condition(after) and entry.get("after") == after:
+            sound.append(entry)
+    return sound
+
+
+def rejoin_restored_conditions(bundle, repairs, restored):
+    """Recorded source values are put back one field at a time, so one half of a repaired condition can stand next to
+    the other half from before the repair. Only where both fields are exactly the two halves of one sound repair do
+    they become its joined pair, with its record; any other text stays exactly as it was restored. `restored` holds the
+    effects a value was put back in."""
+    for path, effect in statz_item_effects(bundle):
+        if (path[1], path[3]) not in restored:
+            continue
+        now = {"condition": effect.get("condition"), "text": effect.get("text")}
+        fits = [repair for repair in repairs if repair["path"] == path and now not in (repair["before"], repair["after"])
+                and all(now[field] in (repair["before"][field], repair["after"][field]) for field in now)]
+        if fits and all(repair["after"] == fits[0]["after"] for repair in fits):   # repairs that disagree settle nothing
+            effect.update(fits[0]["after"])
+            add_text_repairs(bundle, [copy.deepcopy(fits[0])])
+
+
+def carry_text_repairs(bundle, old, kind, key):
+    """An item kept from an earlier collection keeps the record of its repair. Only a sound repair whose result is the
+    kept text comes along; the earlier collection's other history is not this one's."""
+    if kind != "items":
+        return
+    kept = [[path, {"condition": effect.get("condition"), "text": effect.get("text")}]
+            for path, effect in statz_item_effects({"items": {key: bundle["items"][key]}})]
+    add_text_repairs(bundle, [copy.deepcopy(repair) for repair in sound_condition_repairs(old) if [repair["path"], repair["after"]] in kept])
+
+
 def statz_parse_items(html, minimum=100):
     """Statz's public item collection (18 Dec 2026): one card per item with its slot type, rarity, price, stats and
     effects. It lists every shop item, including ones no hero page shows (Stigmata, Infused Bracers). A name listed
@@ -1164,6 +1271,7 @@ def statz_parse_items(html, minimum=100):
             effects.append({"name": htmllib.unescape(title.group(2)).strip() if title else "",
                             "active": bool(title and title.group(1).replace(" ", "") == STATZ_ITEM_ACTIVE_COLOUR.replace(" ", "")),
                             "cooldown": None, "condition": clean_text(condition.group(1)) if condition else "", "text": text})
+            join_split_condition(effects[-1])
         entry = {"name": display, "slot_type": head.group(1), "rarity": head.group(2), "total_price": int(price.group(1)) if price else None,
                  "stats": stats, "effects": effects, "image": htmllib.unescape(image.group(1)) if image else None}
         key = norm_key(display)
@@ -4154,16 +4262,20 @@ def repair_pred_text_labels(bundle):
         if old!=new and parent.get(key)==old:
             parent[key]=new
             changes.append({'path':path,'before':old,'after':new,'reason':'Ability Damage is a trigger category, not a magical damage type.'})
-    for key,p in bundle.get('perks',{}).items():
-        repair(p,'description',p.get('pred_raw',{}).get('description'),['perks',key,'description'])
-    for key,item in bundle.get('items',{}).items():
-        raw_effects=item.get('pred_raw',{}).get('effects',[])
-        for i,effect in enumerate(item.get('effects',[])):
+    def rows(value,kind):return value if isinstance(value,kind) else kind()   # a damaged part is left alone
+    for key,p in rows(bundle.get('perks'),dict).items():
+        p=rows(p,dict)
+        repair(p,'description',rows(p.get('pred_raw'),dict).get('description'),['perks',key,'description'])
+    for key,item in rows(bundle.get('items'),dict).items():
+        item=rows(item,dict)
+        raw_effects=[r for r in rows(rows(item.get('pred_raw'),dict).get('effects'),list) if isinstance(r,dict)]
+        for i,effect in enumerate(rows(item.get('effects'),list)):
+            if not isinstance(effect,dict):continue
             matches=[r for r in raw_effects if r.get('name')==effect.get('name')]
             if len(matches)!=1:continue
             for field in ('text','condition'):
                 repair(effect,field,matches[0].get(field),['items',key,'effects',i,field])
-    if changes:bundle.setdefault('text_normalization_repairs',[]).extend(changes)
+    add_text_repairs(bundle,changes)
     return changes
 
 
@@ -4504,19 +4616,25 @@ def source_records_before_review(bundle):
     for kind in ('items','perks'):
         for key,value in list(b.get(kind,{}).items()):
             if 'previous_source' in value:
-                if value['previous_source']:b[kind][key]=copy.deepcopy(value['previous_source'])
+                # A name Pred.gg lists twice was overlaid twice; the source record is under every layer.
+                while isinstance(value,dict) and 'previous_source' in value:value=value['previous_source']
+                if value:b[kind][key]=copy.deepcopy(value)
                 else:del b[kind][key]
+    repairs,restored=copy.deepcopy(sound_condition_repairs(b)),set()
     for rule in bundle.get('corrections',[])+bundle.get('mechanics_resolutions',[]):
         rule=rule.get('prior_source_check',rule)
         if 'original' not in rule:continue  # An unavailable field has nothing to restore.
         parent=b
         try:
             for key in rule['path'][:-1]:parent=parent[key]
+            parent[rule['path'][-1]]=copy.deepcopy(rule['original'])
+            if len(rule['path'])==5 and rule['path'][0]=='items':restored.add((rule['path'][1],rule['path'][3]))
         except (KeyError,IndexError,TypeError):
             # 2.44.0: the record was added by the review itself (an official fallback perk such as Peal, removed above
             # because it has no source record), so there is no source field to restore; enrichment re-adds and re-checks it.
             continue
-        parent[rule['path'][-1]]=copy.deepcopy(rule['original'])
+    rejoin_restored_conditions(b,repairs,restored)
+    repair_statz_item_conditions(b)   # an earlier source text comes back split, as it was read
     return b
 
 
@@ -4539,7 +4657,7 @@ def retained_statz_bundle(bracket, include_discontinued=False):
         except Exception:continue   # a damaged saved file is skipped
     for _,candidate in sorted(candidates,key=lambda x:x[0]):
         try:return source_records_before_review(candidate)
-        except (KeyError,IndexError,TypeError,ValueError) as e:log('Retained Statz audit unavailable: '+str(e))
+        except (KeyError,IndexError,TypeError,ValueError,AttributeError) as e:log('Retained Statz audit unavailable: '+str(e))
     return None
 
 
@@ -4605,6 +4723,7 @@ def attach_discontinued_statz(bundle, old, discontinued_after, attempt_at):
         for key, value in old[kind].items():
             if not value.get('source') or 'statz' in str(value.get('source')).lower():
                 bundle[kind][key] = copy.deepcopy(value)
+                carry_text_repairs(bundle, old, kind, key)
     prior_statz = ((old.get('retained_sources') or {}).get('statz') or {}).get('collector')
     bundle.setdefault('retained_sources', {})['statz'] = {
         'collector': prior_statz or (old.get('collector') or {}).get('host') or 'unrecorded',
@@ -4644,6 +4763,7 @@ def attach_retained_statz(bundle,old,error,attempt_at):
         for key,value in old[kind].items():
             if not value.get('source') or 'statz' in str(value.get('source')).lower():
                 bundle[kind][key]=copy.deepcopy(value)
+                carry_text_repairs(bundle,old,kind,key)
     bundle['retained_sources']={'statz':{'collector':((old.get('collector') or {}).get('host') or 'unrecorded'),'patch':old['patch'],'bracket':old['bracket']['segment'],
         'tier_fetched_at':old['sources']['statz_tierlist']['fetched_at'],
         'hero_pages_fetched_at':old['sources']['statz_hero_pages']['fetched_at'],'attempted_at':attempt_at}}
@@ -5354,8 +5474,19 @@ def review_saved_sources(bundle):
     Complete or validated independent-source bundles with a raw-source audit
     trail support replay. Retained source partitions keep their status and dates.
     """
-    repaired=copy.deepcopy(bundle)
-    if repair_pred_text_labels(repaired):bundle=repaired
+    saved=copy.deepcopy(bundle)
+    repair_pred_text_labels(saved)
+    repaired=copy.deepcopy(saved)
+    repair_statz_item_conditions(repaired)
+    # The content decides, not the record: a repair that an earlier review already recorded must still be kept.
+    reviewed=replay_saved_review(bundle if repaired==bundle else repaired,saved)
+    if reviewed is not bundle:repair_statz_item_conditions(reviewed)   # the last writer cannot leave a split behind
+    return reviewed
+
+
+def replay_saved_review(bundle, saved):
+    """The review step of review_saved_sources, on a bundle whose saved source text is already repaired. A full
+    replay unwinds `saved`, the text as it was read, so that each recorded source value meets its own other half."""
     packet_path=guidance_packet_path()
     packet=json.loads(packet_path.read_text(encoding='utf8')) if packet_path.exists() else {}
     build_pass=packet.get('guidance',{}).get('build_patch_review')
@@ -5365,7 +5496,7 @@ def review_saved_sources(bundle):
     full_possible = isinstance(pred,dict) and bool(pred.get('heroes')) and bundle_is_publishable(bundle)
     if full_possible and (bundle.get('tool_version')!=VERSION or bundle.get('guidance_fingerprint')!=guidance_fingerprint()):
         try:
-            return full_review_replay(bundle)
+            return full_review_replay(saved)
         except (ValueError,KeyError,TypeError,AttributeError) as error:
             # A replay that cannot validate never blocks publication; the bundle keeps the review it was collected with.
             log('Review replay skipped for '+str((bundle.get('bracket') or {}).get('segment'))+': '+str(error)[:200])

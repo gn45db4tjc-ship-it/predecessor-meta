@@ -119,6 +119,40 @@ class IndependentTests(unittest.TestCase):
         self.assertEqual(entry['source_dates']['statz_tierlist']['fetched_at'], NOW.isoformat())
         self.assertIsNone(entry['source_dates']['pred_scoped']['fetched_at'])
 
+    def test_a_repaired_condition_is_published_with_its_record_once(self):
+        b = partial()
+        b['items'] = {'dawnstar': {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [
+            {'name': 'Crusader-', 'condition': 'On', 'text': 'Immobilizing Heroes:\n• Gain 30% Attack Speed for 3s.'}]}}
+        p.retain_publication(b, self.root)
+        for _ in range(2):   # the second publication starts from the stored, repaired copy
+            with patch.object(p, 'CONFIG', dict(p.CONFIG, brackets=['gold'])):
+                entry = p.render_site(self.root, self.root / 'site', {'attempts': {'gold': {'status': 'partial'}}})['cohorts']['gold']
+            self.assertNotIn('projection_error', entry)
+            published = json.loads((self.root / 'site' / entry['url']).read_text(encoding='utf8'))
+            for copy_ in (published, p.load_publication(self.root, 'gold')):
+                effect = copy_['items']['dawnstar']['effects'][0]
+                self.assertEqual(('On Immobilizing Heroes:', '• Gain 30% Attack Speed for 3s.'), (effect['condition'], effect['text']))
+                self.assertEqual([['items', 'dawnstar', 'effects', 0]], [r['path'] for r in copy_['text_normalization_repairs']])
+                self.assertEqual('On', copy_['text_normalization_repairs'][0]['before']['condition'])
+                self.assertEqual(b['generated_at'], copy_['generated_at'])
+                self.assertEqual(b['sources'], copy_['sources'])
+            # The record is history: the phone's first screen and the other parts never carry it.
+            holds = {name for name, part in entry['projection'].items() if isinstance(part, dict) and 'url' in part
+                     and 'text_normalization_repairs' in p.projection.decode(json.loads((self.root / 'site' / part['url']).read_text(encoding='utf8')))}
+            self.assertEqual({'history'}, holds)
+
+    def test_a_repair_already_on_record_is_still_published(self):
+        b = partial()
+        split = {'name': 'Crusader-', 'condition': 'On', 'text': 'Immobilizing Heroes:\n• Gain 30% Attack Speed for 3s.'}
+        b['items'] = {'dawnstar': {'name': 'Dawnstar', 'source': 'statz.gg items page', 'effects': [split]}}
+        b['text_normalization_repairs'] = p.base.review_saved_sources(b)['text_normalization_repairs']
+        p.retain_publication(b, self.root)
+        with patch.object(p, 'CONFIG', dict(p.CONFIG, brackets=['gold'])):
+            entry = p.render_site(self.root, self.root / 'site', {'attempts': {'gold': {'status': 'partial'}}})['cohorts']['gold']
+        for copy_ in (json.loads((self.root / 'site' / entry['url']).read_text(encoding='utf8')), p.load_publication(self.root, 'gold')):
+            self.assertEqual('On Immobilizing Heroes:', copy_['items']['dawnstar']['effects'][0]['condition'])
+            self.assertEqual(1, len(copy_['text_normalization_repairs']))
+
     def test_retention_does_not_change_observations_or_dates(self):
         b, old = partial(), previous()
         original = copy.deepcopy(old)
