@@ -1,0 +1,411 @@
+{
+ "source": "The Statz text of Faith Carry's plan as each rank's collection of 27 Dec 2026 held it (Pred.gg could not be read), before any review was applied.",
+ "patch": "1.19",
+ "ranks": {
+  "bronze": {
+   "collected_at": "2026-12-27T12:26:43-06:00",
+   "text": 0
+  },
+  "silver": {
+   "collected_at": "2026-12-27T12:27:09-06:00",
+   "text": 0
+  },
+  "gold": {
+   "collected_at": "2026-12-27T12:26:16-06:00",
+   "text": 0
+  },
+  "platinum": {
+   "collected_at": "2026-12-27T12:27:36-06:00",
+   "text": 0
+  },
+  "diamond": {
+   "collected_at": "2026-12-27T12:28:03-06:00",
+   "text": 0
+  },
+  "master": {
+   "collected_at": "2026-12-27T12:28:25-06:00",
+   "text": 0
+  }
+ },
+ "texts": [
+  {
+   "abilities": {
+    "LMB": "Ranged basic attack dealing 52 (+55% physical power) physical damage.",
+    "RMB": "Faith lobs a holy tome that bounces off walls, dealing 55/80/105/130/155 (+35% magical power) magical damage on impact, applying a 35/37.5/40/42.5/45% Slow for 1.5s and reducing enemy damage dealt by 6/7/8/9/10% for 1.75s.\nThe tome expands over 2.5s, up to 350u, dealing 10/15/20/25/30 (+5% magical power) damage every 0.5s. Enemies hit will receive the Slow and the reduced damage dealt debuff again for another 1s.",
+    "Q": "Release a radiant sigil of binding energy that pierces Enemies, dealing 80/115/150/185/220 (+60% magical power) damage and Rooting Enemies hit for 1.45/1.5/1.55/1.6/1.65s.",
+    "E": "Faith targets an ally and channels a heal, restoring 42/66.5/91/115.5/140 (+35% magical power) health over 1.4s.\nAfter the channel, the ally will be blessed again, restoring 35/60/85/110/135 (+35% magical power) health instantly and granting both of you 40% decaying movement speed for 1.5s.",
+    "R": "Unleash a shockwave that deals 100/200/300 (+50% magical power) magical damage and Knocks Back Enemies, Stunning them for 0.75s. \nThe shockwave also restores 125/250/375 (+65% magical power) Health to Faith and her Allies.\nAfterwards, a heavenly aura is projected for 5.5s, Healing Faith and her Allies for a total of 400/680/960 (+110% magical power) over the duration. Faith also gains 20/28/36% Movement Speed while the aura is active.",
+    "Passive": "While airborne, Faith can jump again to twirl upwards 800u in her current movement direction. \nAdditionally, damaging Heroes has a chance to drop Heavenly Shards near the target that last for 12s:\n• Basic Attacks: 12% chance.\n• Ability hits: 30% chance.\n• Killing Minions or Monsters also has a 20% chance to drop Heavenly Shards.\nHeavenly Shards can be picked up by walking over them, granting Faith 30% decaying movement speed and 4% Max Mana Regen for 2s."
+   },
+   "items": {
+    "Prophecy": {
+     "completed_item": true,
+     "effects": [
+      {
+       "active": false,
+       "condition": "On Basic Attacks:",
+       "cooldown": null,
+       "name": "Magical Strikes",
+       "text": "• Deal 20 (+15% magical power) Damage On-Hit."
+      }
+     ],
+     "stats": {
+      "Ability haste": "15.0",
+      "Attack speed": "30.0%",
+      "Magical power": "75.0"
+     }
+    },
+    "Spectra": {
+     "completed_item": true,
+     "effects": [
+      {
+       "active": false,
+       "condition": "Every 3 Basic Attacks On-Hit within 3s:",
+       "cooldown": null,
+       "name": "Prisma",
+       "text": "• Deal 60 (+3 per Level) Damage. \n• Increases from 1x-1.75x based on Target's Missing Health.\nRestriction: Hits required adjusts with On-Hit Modifiers."
+      }
+     ],
+     "stats": {
+      "Attack speed": "40.0%",
+      "Movement speed": "4.0%",
+      "Physical power": "30.0"
+     }
+    },
+    "Orion": {
+     "completed_item": true,
+     "effects": [
+      {
+       "active": false,
+       "condition": "",
+       "cooldown": null,
+       "name": "Hasty",
+       "text": "• Gain Attack Speed equal to 80% of your Ability Haste from Items."
+      },
+      {
+       "active": false,
+       "condition": "Upon successful On-Hit Attack:",
+       "cooldown": null,
+       "name": "Interstellar",
+       "text": "• Deal 2% increased damage to the Target for 3.5s, up to a maximum of 16%."
+      }
+     ],
+     "stats": {
+      "Ability haste": "20.0",
+      "Magical power": "80.0",
+      "Mana": "300.0"
+     }
+    },
+    "Oathkeeper": {
+     "completed_item": true,
+     "effects": [
+      {
+       "active": false,
+       "condition": "On Ability Cast:",
+       "cooldown": "1.5s",
+       "name": "Celestial Spellblade",
+       "text": "• Empower your next Basic Attack within 4s.\n• Deal 65 (+35% magical power) Damage On-Hit."
+      }
+     ],
+     "stats": {
+      "Ability haste": "20.0",
+      "Health": "175.0",
+      "Magical power": "80.0",
+      "Mana": "275.0"
+     }
+    },
+    "Caustica": {
+     "completed_item": true,
+     "effects": [
+      {
+       "active": false,
+       "condition": "",
+       "cooldown": null,
+       "name": "Magus",
+       "text": "• Ignore 35% of Magical Armor."
+      },
+      {
+       "active": false,
+       "condition": "On dealing Ability Damage to a Hero:",
+       "cooldown": null,
+       "name": "Arcane Might",
+       "text": "• While they are above 50% Health.\n• For every point of Bonus Magical Armor they possess.\n• Deal 0.2% more Damage."
+      }
+     ],
+     "stats": {
+      "Base mana regeneration": "100.0%",
+      "Magical power": "75.0"
+     }
+    },
+    "Spellbreaker": {
+     "completed_item": true,
+     "effects": [
+      {
+       "active": false,
+       "condition": "",
+       "cooldown": "60s",
+       "name": "Veil",
+       "text": "• Gain a Spell Shield that blocks the next Ability."
+      },
+      {
+       "active": false,
+       "condition": "While Veil is active:",
+       "cooldown": null,
+       "name": "Malefic",
+       "text": "• Increase your Magical Power by 15%."
+      }
+     ],
+     "stats": {
+      "Ability haste": "15.0",
+      "Magical armor": "40.0",
+      "Magical power": "75.0"
+     }
+    },
+    "Typhoon": {
+     "completed_item": false,
+     "effects": [
+      {
+       "active": false,
+       "condition": "On Successful Basic Attacks:",
+       "cooldown": null,
+       "name": "Cyclone",
+       "text": "• Gain a stack of Cyclone On-Hit for 3s.\n• Each stack increases your Attack Speed by 3 (+3% magical power)%.\n• Stacks up to 4 times."
+      },
+      {
+       "active": false,
+       "condition": "When at 4 stacks of Cyclone:",
+       "cooldown": "45s",
+       "name": "Mirage",
+       "text": "• Dash a short distance."
+      }
+     ],
+     "stats": {
+      "Ability haste": "8.0",
+      "Health": "100.0",
+      "Magical power": "30.0"
+     }
+    }
+   },
+   "perks": {
+    "Barkskin": "Deal 3 (+1 per Level) Physical Damage to Enemy Heroes that Basic Attack you. This Damage triggers On-Hit Effects at 50% effectiveness.",
+    "Dryad's Boon": "Basic Attacks decrease Basic Ability Cooldowns by 0.15s On-Hit.",
+    "Libellus": "Casting an Ability grants you a small Tome for 5s (Max: 2). Basic Attacking an Enemy sends the tome at them, dealing 8 (+4 per Level) (+20% magical power) magical damage. If it's a Hero, reduce Basic Ability Cooldowns by 1s.",
+    "Weald": "Damaging an Enemy Hero below 30% Health fires 4 (+1 per 30% Bonus Attack Speed) Projectiles, each dealing 7 (+1 per Level) True Damage and applying On-Hit effects at 20% Effectiveness (10s CD per Hero)."
+   }
+  }
+ ],
+ "paragon": {
+  "collected_at": "2026-12-27T12:28:35-06:00",
+  "note": "Paragon+ did not list Faith, and its Statz item text differed from the other ranks'.",
+  "abilities": {},
+  "items": {
+   "Prophecy": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "On Basic Attacks:",
+      "cooldown": null,
+      "name": "Magical Strikes",
+      "text": "• Deal 20 (+15% magical power) Damage On-Hit."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Damage Dealt: [DamageDealt]\nDamage Dealt to Heroes: [DamageDealtHeroes]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "15.0",
+     "Attack speed": "30.0%",
+     "Magical power": "75.0"
+    }
+   },
+   "Spectra": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "On Basic Attacks:",
+      "cooldown": null,
+      "name": "Radiant Strikes",
+      "text": "• Deal 20 Damage On-Hit.\n• Reduces the Cooldown of Prisma by 3s.\n• Applies a stack of Prism to Heroes & Monsters for 2.5s, stacking up to 3 times.\n• If the Target has 3 Prism stacks on them, trigger Prisma."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": "10s",
+      "name": "Prisma",
+      "text": "• Deals 30 (+4 per Level) Damage.\n• Increases from 1x-2.5x based on Target's Missing Health."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "On-Hit Damage Dealt: [DamageDealt]\nTrue Damage Dealt: [TrueDamageDealt]\nTrue Damage Dealt to Heroes: [TrueDamageDealtHeroes]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "10.0",
+     "Attack speed": "50.0%"
+    }
+   },
+   "Orion": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "Hasty",
+      "text": "• Gain Attack Speed equal to 80% of your Ability Haste from Items."
+     },
+     {
+      "active": false,
+      "condition": "Upon successful On-Hit Attack:",
+      "cooldown": null,
+      "name": "Interstellar",
+      "text": "• Deal 2% increased damage to the Target for 3.5s, up to a maximum of 16%."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Damage Dealt: [DamageDealt]\nDamage Dealt to Heroes: [DamageDealtHeroes]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "15.0",
+     "Magical power": "80.0",
+     "Mana": "300.0"
+    }
+   },
+   "Oathkeeper": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "On Ability Cast:",
+      "cooldown": "1.5s",
+      "name": "Celestial Spellblade",
+      "text": "• Empower your next Basic Attack within 4s.\n• Deal 60 (+35% magical power) Damage On-Hit."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Damage Dealt: [DamageDealt]\nDamage Dealt to Heroes: [DamageDealtHeroes]\nTimes Applied to Heroes: [TimesApplied]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "15.0",
+     "Health": "175.0",
+     "Magical power": "80.0",
+     "Mana": "275.0"
+    }
+   },
+   "Caustica": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "Magus",
+      "text": "• Ignore 35% of Magical Armor."
+     },
+     {
+      "active": false,
+      "condition": "On dealing Ability Damage to a Hero:",
+      "cooldown": null,
+      "name": "Arcane Might",
+      "text": "• While they are above 50% Health.\n• For every point of Bonus Magical Armor they possess.\n• Deal 0.2% more Damage."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Damage Dealt: [DamageDealt]"
+     }
+    ],
+    "stats": {
+     "Base mana regeneration": "100.0%",
+     "Magical power": "75.0"
+    }
+   },
+   "Spellbreaker": {
+    "completed_item": true,
+    "effects": [
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": "60s",
+      "name": "Veil",
+      "text": "• Gain a Spell Shield that blocks the next Ability."
+     },
+     {
+      "active": false,
+      "condition": "While Veil is active:",
+      "cooldown": null,
+      "name": "Malefic",
+      "text": "• Increase your Magical Power by 15%."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Spells Blocked: [SpellBlocked]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "10.0",
+     "Magical armor": "40.0",
+     "Magical power": "75.0"
+    }
+   },
+   "Typhoon": {
+    "completed_item": false,
+    "effects": [
+     {
+      "active": false,
+      "condition": "On Successful Basic Attacks:",
+      "cooldown": null,
+      "name": "Cyclone",
+      "text": "• Gain a stack of Cyclone On-Hit for 3s.\n• Each stack increases your Attack Speed by 3 (+3% magical power)%.\n• Stacks up to 4 times."
+     },
+     {
+      "active": false,
+      "condition": "When at 4 stacks of Cyclone:",
+      "cooldown": "45s",
+      "name": "Mirage",
+      "text": "• Dash a short distance."
+     },
+     {
+      "active": false,
+      "condition": "",
+      "cooldown": null,
+      "name": "",
+      "text": "Mirages: [Mirages]"
+     }
+    ],
+    "stats": {
+     "Ability haste": "8.0",
+     "Health": "100.0",
+     "Magical power": "30.0"
+    }
+   }
+  },
+  "perks": {
+   "Barkskin": "Deal 3 (+1 per Level) Physical Damage to Enemy Heroes that Basic Attack you. This Damage triggers On-Hit Effects at 50% effectiveness.",
+   "Dryad's Boon": "Basic Attacks decrease Basic Ability Cooldowns by 0.15s On-Hit.",
+   "Weald": "Damaging an Enemy Hero below 30% Health fires 4 (+1 per 30% Bonus Attack Speed) Projectiles, each dealing 8 (+1 per Level) True Damage and applying On-Hit effects at 30% Effectiveness (10s CD per Hero)."
+  }
+ }
+}
