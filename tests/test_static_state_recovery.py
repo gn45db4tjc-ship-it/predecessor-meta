@@ -319,8 +319,7 @@ class SecondCacheLoss(unittest.TestCase):
         self.assertIsNone(self.restore(3, live_site(self.live)))
 
     def test_a_first_pass_that_read_every_name_is_not_held_again_when_the_site_goes_away(self):
-        # The manifest was read, no bundle passed, and the run stopped before anything else was saved. main at 538e316 wrote
-        # the same record, so it is not held again after an update either (Codex's second precheck of PR #298).
+        # The manifest was read, no bundle passed, and the run stopped before anything else was saved.
         record = self.restore(0, live_site(self.live, broken={'gold', 'silver'}))
         self.assertEqual(sorted(record['pending']), ['gold', 'silver'])
         kept = self.restore(25, self.offline)
@@ -332,12 +331,48 @@ class SecondCacheLoss(unittest.TestCase):
         self.assertIn('*', self.restore(27, self.offline, lost=True)['pending'])
         self.assertIn('*', self.restore(28, self.offline)['pending'])
 
-    def test_a_record_saved_before_each_rank_had_its_own_start_keeps_its_clock(self):
-        self.restore(0, live_site(self.live, broken={'silver'}))
+    def saved_by_main(self, pending, hours=0):
+        """The saved record as the publisher before Issue #284 (538e316) wrote it: one start, `since`, for every rank."""
         path = self.dir / 'publication.json'
         state = json.loads(path.read_text(encoding='utf8'))
         del state['live_recovery']['started']
+        state['live_recovery'].update(pending=pending, since=sp.base.iso(self.START + dt.timedelta(hours=hours)))
         path.write_text(json.dumps(state), encoding='utf8')
+
+    # Codex's second and third precheck of PR #298: two records main saved, each followed by an update and an outage.
+    def test_an_outage_after_an_update_begins_no_second_hold(self):
+        record = self.restore(0, live_site(self.live, broken={'gold', 'silver'}))
+        self.saved_by_main(record['pending'])
+        kept = self.restore(25, self.offline)
+        self.assertEqual((kept['pending'], set(kept['started'].values())), (dict(record['pending'], **{'*': None}), {record['since']}))
+        sp.retain_publication(self.live['gold'], self.dir)
+        manifest = self.publish(26)
+        self.assertNotIn('deploy_held', manifest)
+        self.assertEqual(manifest['recovery_expired']['ranks'], ['*', 'silver'])
+        # The site from before the loss says which ranks there were: only the one still missing stays.
+        self.assertEqual(self.restore(27, live_site(self.live, broken={'silver'}))['pending'], {'silver': SILVER_AT})
+
+    def test_an_outage_after_an_update_holds_a_gap_that_only_the_site_names(self):
+        self.expired()
+        # The state is lost again and Gold+ fails too. main saved Gold+ alone; the site still names Silver+.
+        site, gold = self.site, SITE + json.loads(self.site[SITE + 'manifest.json'])['cohorts']['gold']['url']
+        self.site = dict(site, **{gold: b'{}'})
+        gold_at = self.restore(30, lost=True)['pending']['gold']
+        self.saved_by_main({'gold': gold_at}, 30)
+        self.site = site
+        kept = self.restore(31, self.offline)
+        self.assertEqual(kept['started']['*'], kept['since'])
+        self.assertEqual(kept['since'], sp.base.iso(self.START + dt.timedelta(hours=30)))
+        sp.retain_publication(self.live['gold'], self.dir)
+        self.assertEqual(self.publish(31)['deploy_held']['ranks'], ['*'])
+        # The hold still ends, with an alert; and once the site answers, it names Silver+ again.
+        self.assertEqual(self.held(55), ([], ['*']))
+        self.assertEqual(self.restore(32)['pending'], {'silver': SILVER_AT})
+        self.assertEqual(self.publish(32)['recovery_expired']['ranks'], ['silver'])
+
+    def test_a_record_saved_before_each_rank_had_its_own_start_keeps_its_clock(self):
+        self.restore(0, live_site(self.live, broken={'silver'}))
+        self.saved_by_main({'silver': SILVER_AT})
         self.restore(20, live_site(self.live, broken={'silver'}))
         self.assertEqual(self.publish(25)['recovery_expired']['ranks'], ['silver'])
 

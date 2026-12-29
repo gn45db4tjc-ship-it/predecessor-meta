@@ -741,12 +741,16 @@ def restore_from_live(folder, site_url=LIVE_SITE, fetch=None):
     except Exception as error:
         report['error'] = 'Live manifest unavailable: ' + str(error)[:200]
         base.log('Cache restore from the live site skipped. ' + report['error'])
-        # '*' says that which ranks the live site had is unknown. A saved record without it was written after a readable
-        # manifest and names every missing rank (every pass that could read none has added '*'), so one unreadable pass
-        # adds no name to it (Issue #284: it hid the ranks' names, and began another hold). The record is saved all the
-        # same: a rank without a start gets one here, or its hold would last as long as the site is away.
-        unknown = {'*': None} if state is None or '*' in known else {}
-        pending(dict({b: at for b, (at, _) in known.items()}, **unknown), report['error'])
+        # '*' says that which ranks the live site had is unknown. A record in which each rank has its own start names every
+        # missing rank or holds '*', so one unreadable pass adds nothing to it (Issue #284: it hid the ranks' names, and
+        # began another hold). One saved before that may lack a rank that only the published record names, so it gets '*',
+        # held from the record's own start: a gap nobody can see now is not published over, and one whose hold is over is
+        # not held again (Codex's prechecks of PR #298). The record is saved all the same: a rank without a start gets
+        # one here, or its hold would last as long as the site is away.
+        if 'started' not in recovery and '*' not in known:
+            start = hold_start(recovery, '*')
+            known['*'] = (None, base.iso(start) if start else None)
+        pending({b: at for b, (at, _) in known.items()}, report['error'])
         return report
     wanted = [b for b in CONFIG['brackets'] if isinstance(cohorts.get(b), dict) and cohorts[b].get('status') == 'available']
     # render_site gives every rank it lists a status and never publishes without an available one. A listed rank that is
