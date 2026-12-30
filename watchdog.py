@@ -319,7 +319,7 @@ def check(manifest, review_index, now, release=None):
     expired, alerted = manifest.get('recovery_expired') or {}, []
     if expired.get('ranks'):
         alerted = expired['ranks']
-        named = 'the live manifest' if expired['ranks'] == ['*'] else ', '.join(str(r) for r in expired['ranks'])
+        named = ', '.join('the live manifest' if r == '*' else str(r) for r in expired['ranks'])
         problems.append(problem(
             'recovery-expired', 'A rank the live site had is still missing after the recovery hold',
             'The %s-hour recovery hold ended with %s still not restored or replaced, so the site was published without it.'

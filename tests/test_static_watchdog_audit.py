@@ -231,6 +231,10 @@ class ExpiredRecoveryHold(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn('the live manifest still not restored', found[0]['summary'])
         self.assertNotIn('*', found[0]['summary'])
+        # Beside a rank whose name is known, both are named (Muse review of PR #298).
+        live['recovery_expired']['ranks'] = ['*', 'silver']
+        found = [p for p in watchdog.check(live, OVERDUE, NOW) if p['id'] == 'recovery-expired']
+        self.assertIn('the live manifest, silver still not restored', found[0]['summary'])
 
     def test_a_rank_the_alert_names_is_never_refreshed_as_missing(self):
         # Codex verify of PR #241 (VERIFY-7 d): the same rank was also reported missing, which asked for a refresh.
