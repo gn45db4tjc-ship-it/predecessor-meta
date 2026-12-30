@@ -6,16 +6,28 @@ name: Review gate
 # validators and live-data browser suites. review_gate.py decides: merge, hold for the owner (DECISION NEEDED), wait
 # (auto-merge off) or fail. After a merge it publishes and verifies the live site within 30 minutes, and reverts the
 # merge if that fails. The rules: STRATEGY-REVIEW-POLICY.md, "Current scheduling decision".
+# Audit #239 F2: before the merge the gate writes a durable pending record (an issue labelled review-gate-pending), and
+# review_gate.py settle finishes from it. If the decide job stops first (cancelled, timed out, runner lost), the
+# scheduled resume job finishes the record once that job's time limit has certainly passed.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, labeled]
+  schedule:
+    - cron: '53 */2 * * *'
+  # GitHub drops many scheduled runs, so every finished publication also looks for a stopped merge to finish.
+  workflow_run:
+    workflows: ['Daily data and patch-aware publication']
+    types: [completed]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: review-gate-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # Another label on the PR gets a group of its own, and the gate's label waits for a running gate: neither may cancel a
+  # run between its merge and its live check. New commits still replace the run for the old head.
+  group: review-gate-${{ github.event.action == 'labeled' && github.event.label.name != 'automated-review' && github.run_id || github.event.pull_request.number || 'resume' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' && github.event.action != 'labeled' }}
 
 jobs:
   scope:
@@ -90,7 +102,7 @@ jobs:
   decide:
     needs: checks
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150   # an hour for CI, 30 minutes to verify a merge, 30 more to confirm its revert
     permissions:
       contents: write        # merge, and revert if the live site does not verify
       pull-requests: write   # comments and labels
@@ -116,7 +128,7 @@ jobs:
       - name: Wait for CI on the PR head
         run: |
           for attempt in $(seq 1 60); do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/check-runs" --jq '[.check_runs[] | select(.name == "verify")] | if length == 0 then "pending" else (.[0].status + ":" + (.[0].conclusion // "")) end')
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/check-runs?check_name=verify&per_page=100" --jq '[.check_runs[] | select(.name == "verify")] | if any(.app.slug == "github-actions") then (map(.status + ":" + (.conclusion // "")) | map(select(. != "completed:success")) | first // "completed:success") else "pending" end')
             case "$state" in
               completed:success) exit 0 ;;
               completed:*) echo "CI did not pass: $state"; exit 1 ;;
@@ -152,22 +164,77 @@ jobs:
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
-          # The automation App holds main's bypass (Agent HQ).
-          GH_TOKEN="$WRITER" gh pr merge "$PR" --merge --match-head-commit "$HEAD"
-          merge=$(gh pr view "$PR" --json mergeCommit --jq .mergeCommit.oid)
-          git fetch origin main
-          gh workflow run publish.yml --ref main
-          if python -B review_gate.py verify-live --merge "$merge" --changes gate.json; then
-            gh pr comment "$PR" --body "Merged as $merge, published, and verified live: every rank carries the merged packet and the changed Gold+ grades match."
-            exit 0
+          # The automation App is main's only "always" bypass actor (Agent HQ ruleset autopilot-main). main requires
+          # muse-review and independent-verify, which never report on review PRs, so gh's own pre-check calls the PR
+          # blocked ("the base branch policy prohibits the merge"); --admin skips that pre-check only, and GitHub then
+          # applies the App's bypass. CI ("verify") already passed on this head above. The bypass would also skip the
+          # ruleset's up-to-date rule, so the PR must not be behind main.
+          # The scope job and the decision read BASE...HEAD for the base the PR had then, and a PR's base can be
+          # changed without rerunning this workflow. So right before the merge: the PR still targets main at the same
+          # head, and the whole decision (scope, holds, ledgers, grade moves), run again against main as it is now,
+          # is still merge.
+          git fetch -q origin main
+          main=$(git rev-parse --verify origin/main)
+          GITHUB_OUTPUT= python -B review_gate.py decide --base "$main" --head "$HEAD" --out gate-now.json >/dev/null
+          now=$(python -B -c 'import json; print(json.load(open("gate-now.json"))["decision"])')
+          if [ "$now" != merge ]; then
+            gh pr comment "$PR" --body "Not merged: decided again against main as it is now, the gate says $now, not merge."
+            exit 1
           fi
-          # Revert first, diagnose second.
-          git checkout -B "revert-review-$PR" origin/main
-          git revert -m 1 --no-edit "$merge"
-          git -c http.https://github.com/.extraheader= push -q "https://x-access-token:${WRITER}@github.com/${GITHUB_REPOSITORY}" HEAD:main
-          gh workflow run publish.yml --ref main
-          gh pr comment "$PR" --body "The live site did not carry the merged packet within 30 minutes, so merge $merge was reverted and the site republished. See the review gate run for the diagnosis."
-          gh label create freshness-watchdog --force --color b60205 >/dev/null
-          gh issue create --label freshness-watchdog --title "Review gate reverted PR #$PR" \
-            --body "Merge $merge did not verify on the live site within 30 minutes and was reverted. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          exit 1
+          # Last, because the steps above take time: the PR is still open, labelled and the owner's, targets main at this
+          # head, only the owner pushed to its branch, CI is green, and main is still the commit just decided against.
+          if ! ready=$(python -B review_gate.py ready --pr "$PR" --head "$HEAD" --base "$main"); then
+            gh pr comment "$PR" --body "Not merged: $ready. The owner can still review and merge it."
+            exit 1
+          fi
+          # The durable pending record comes first: from here on a stopped run is finished by the resume job.
+          python -B review_gate.py record --pr "$PR" --head "$HEAD" --changes gate-now.json --out pending.json
+          # settle runs even when this command fails: it can time out after GitHub has merged. settle asks GitHub, and
+          # the step still fails when nothing was merged.
+          GH_TOKEN="$WRITER" gh pr merge "$PR" --admin --merge --match-head-commit "$HEAD" || echo "gh pr merge failed; settle asks GitHub whether it merged."
+          # Publish and verify every rank that was live before the merge (gate-now.json expected_ranks); otherwise
+          # revert on the newest main, publish again and confirm the revert is live. Each stage is saved to the record,
+          # and a merge that is neither verified nor confirmed reverted opens an issue for the owner.
+          python -B review_gate.py settle --pr "$PR" --record pending.json
+
+  resume:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write        # push a revert
+      pull-requests: write   # comments
+      issues: write          # the pending records and alarms
+      actions: write         # dispatch publish.yml
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.13'
+      - name: Any pending merge whose own run stopped?
+        id: pending
+        run: python -B review_gate.py pending
+      - name: Get the token that may write to main
+        id: writer
+        if: steps.pending.outputs.count != '0'
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_KEY }}
+      # The App token lasts one hour and a record can take that long, so with two records the second one's revert may be
+      # refused. It then raises an alarm, and the next resume retries it with a new token.
+      - name: Finish the pending merges
+        if: steps.pending.outputs.count != '0'
+        env:
+          WRITER: ${{ steps.writer.outputs.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: python -B review_gate.py resume

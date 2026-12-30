@@ -38,7 +38,8 @@ SHARED_PATHS = (('pred_game_data', 'assets'), ('pred_game_data', 'items_catalog'
                 ('scoped_statistics', 'hero_wide'))   # 2.53.0: read by no page code
 # Version 3 (2.39.0): what an item or loadout dialog reads (ui.js predCatalogAudit), so a tap downloads only this.
 CATALOG_PATHS = (('pred_game_data', 'field_protections'),)
-CATALOG_FIELDS = ('pred_raw', 'previous_source', 'pred_source', 'source_stats', 'metadata_source')   # on each item and perk (2.53.0: the last three)
+CATALOG_FIELDS = ('pred_raw', 'previous_source', 'pred_source', 'source_stats', 'metadata_source',   # on each item and perk (2.53.0: the last three)
+                  'statz_meta', 'official_item')   # 18 Dec 2026: the Statz item card's slot/rarity and an official-notes item's origin
 # Version 3: what Changes, Sources and the reviewed-definition dialog read (publisherNewsHTML, scopedHistoryHTML,
 # reviewedDefinitionHTML, definitionReviewAuditHTML).
 HISTORY_PATHS = (('official', 'definition_history'), ('official', 'publisher_news'),

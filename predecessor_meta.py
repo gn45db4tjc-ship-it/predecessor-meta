@@ -44,6 +44,7 @@ Sections in this file:
 
 import argparse
 import copy
+import errno
 import hashlib
 import secrets
 import socket
@@ -87,10 +88,11 @@ def guidance_packet_path():
 
 
 def guidance_fingerprint():
-    """Names the reviewed packet and its same-patch supplement a bundle was enriched with (2.44.0). Publication
-    re-applies the review when it differs, so a merged review reaches the site at the next publication."""
+    """Names the reviewed packet and its same-patch supplement a bundle was enriched with (2.44.0), and since 18 Dec 2026
+    the official additions (a new hero and items). Publication re-applies the review when it differs, so a merged
+    review reaches the site at the next publication."""
     digest = hashlib.sha256()
-    for path in (guidance_packet_path(), patch_support.PATH):
+    for path in (guidance_packet_path(), patch_support.PATH, patch_support.ADDITIONS_PATH):
         try:
             digest.update(Path(path).read_bytes())
         except OSError:
@@ -195,6 +197,60 @@ class SourceBlocked(FetchError):
     """Raised on HTTP 429/403: the site is rate-limiting or blocking us. We stop, we do not hammer."""
 
 
+# What a same-day Pred.gg retry must never follow (an access answer, a pause or a stop) and what another collection can
+# fix (a dropped or timed-out connection, or a server error). static_publish.pred_retryable reads published error details
+# with PRED_STOP and PRED_TRANSIENT. pred_page_failure reads an HTTP status only from a number (pred_page_status), and
+# applies PRED_STOP_WORDS and PRED_NETWORK to trusted local exception text to choose a fixed category: a bare number in
+# that text is a transport detail such as IncompleteRead's byte counts, never a status (2.53.3; PR #261).
+PRED_STOP_WORDS = re.compile(r'blocked|rate.limit|paused|stopped|access', re.I)
+PRED_STOP = re.compile(r'\b(?:401|403|429)\b|' + PRED_STOP_WORDS.pattern, re.I)
+PRED_NETWORK = re.compile(r'URLError|SSL|EOF|timed out|[Tt]imeout|Connection\w*Error|RemoteDisconnected|IncompleteRead|temporar', re.I)
+PRED_TRANSIENT = re.compile(r'HTTP 5\d\d\b|' + PRED_NETWORK.pattern, re.I)
+# Windows socket errors for a timed-out request: 121 (the semaphore timeout period has expired) and 10060 (WSAETIMEDOUT).
+TIMEOUT_WINERRORS = (121, 10060)
+
+
+# http.client raises OSError('Tunnel connection failed: <code> <reason>') when a proxy refuses CONNECT, and urllib wraps it
+# in URLError. Only that standard-library prefix at the very start of the OSError's own message counts, so a proxy's
+# 401/403/429 is an access answer (VERIFY-5, PR #261) while a byte count or page text naming a number never is.
+TUNNEL_FAILURE = re.compile(r'Tunnel connection failed: ([1-5]\d\d)(?:\s|$)')
+
+
+def tunnel_status(error):
+    """The status a proxy answered CONNECT with, or None. Follows a URLError's reason; reads no other text."""
+    seen = set()
+    while isinstance(error, BaseException) and id(error) not in seen:
+        seen.add(id(error))
+        if 'URLError' in {c.__name__ for c in type(error).__mro__}:
+            error = getattr(error, 'reason', None); continue
+        if isinstance(error, OSError) and error.args and isinstance(error.args[0], str):
+            m = TUNNEL_FAILURE.match(error.args[0])
+            return int(m.group(1)) if m else None
+        return None
+    return None
+
+
+def fetch_failure_category(error):
+    """'timeout', 'connection' or None for an exception http_get caught, from its class and error numbers only (no
+    message text), so a localized or unusual message still reads as what it is."""
+    seen = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        names = {c.__name__ for c in type(error).__mro__}
+        number = getattr(error, 'winerror', None) if isinstance(getattr(error, 'winerror', None), int) else None
+        if names & {'TimeoutError', 'timeout'} or number in TIMEOUT_WINERRORS or getattr(error, 'errno', None) == getattr(errno, 'ETIMEDOUT', -1):
+            return 'timeout'
+        if names & {'ConnectionError', 'RemoteDisconnected', 'IncompleteRead', 'SSLError', 'EOFError'}:
+            return 'connection'
+        # urllib wraps a socket failure in URLError; its reason is the underlying exception.
+        if 'URLError' in names:
+            reason = getattr(error, 'reason', None)
+            if isinstance(reason, BaseException): error = reason; continue
+            return 'connection'
+        break
+    return None
+
+
 ABORT = threading.Event()   # set when statz.gg blocks a request; only statz requests honour it
 
 
@@ -232,6 +288,8 @@ def http_get(url, timeout=REQUEST_TIMEOUT, retries=0):
                 raise last
         except Exception as e:
             last = FetchError("%s: %s (for %s)" % (type(e).__name__, e, url))
+            last.category = fetch_failure_category(e)
+            last.proxy_status = tunnel_status(e)
         if attempt < retries:
             time.sleep(1.5)
     raise last
@@ -1070,6 +1128,100 @@ def statz_harvest_image_names(html):
     return out
 
 
+STATZ_ITEMS_URL = STATZ_BASE + "/predecessor/items"
+STATZ_ITEM_ACTIVE_COLOUR = "223, 129, 28"   # the card's colour for an active effect's name; passive names use 251, 232, 167
+
+
+def statz_parse_items(html, minimum=100):
+    """Statz's public item collection (18 Dec 2026): one card per item with its slot type, rarity, price, stats and
+    effects. It lists every shop item, including ones no hero page shows (Stigmata, Infused Bracers). A name listed
+    twice with different contents is ambiguous and left out; an identical repeat is one item. Crests and trinkets
+    show no price."""
+    cards = re.split(r'<div class="item-collection-card"', html)[1:]
+    if not cards:
+        raise StatzParseError("items page: no item cards")
+    out, ambiguous = {}, set()
+    for card in cards:
+        head = re.match(r'\s*slot-type=["\']?([A-Za-z]+)["\']?\s+rarity=["\']([^"\']+)["\']', card)
+        name = re.search(r'item-collection-card--name">([^<]+)</h3>', card)
+        price = re.search(r'item-collection-card--price">[\s\S]*?<span>\s*(\d+)\s*</span>', card)
+        if not head or not name:
+            raise StatzParseError("items page: a card lacks its slot type, rarity or name")
+        display = htmllib.unescape(name.group(1)).strip()
+        image = re.search(r'item-collection-card--img"\s+src=["\']?/images/predecessor/item-images/([^"\'\s>]+)', card)
+        stats = {}
+        block = re.search(r'item-collection-card--stats">([\s\S]*?)</div>', card)
+        for value, label in re.findall(r'<p>\s*<span[^>]*>\s*\+?([-\d.]+%?)\s*</span>\s*<span>([^<]+)</span>\s*</p>', block.group(1) if block else ''):
+            stats[htmllib.unescape(label).strip()] = value
+        effects = []
+        for fx in card.split('<div class="item-collection-card--effect">')[1:]:
+            title = re.search(r'<span style="color: rgb\(([\d, ]+)\);[^"]*font-weight: 700;">([^<]*)</span>', fx)
+            condition = re.search(r'<Condition>([\s\S]*?)</Condition>', fx)
+            body = fx.split('</Condition>', 1)[-1] if condition else (fx.split('</span>', 1)[-1] if title else fx)
+            text = clean_text(re.sub(r'\s*•\s*', '\n• ', body)).strip()
+            if not text:
+                continue
+            effects.append({"name": htmllib.unescape(title.group(2)).strip() if title else "",
+                            "active": bool(title and title.group(1).replace(" ", "") == STATZ_ITEM_ACTIVE_COLOUR.replace(" ", "")),
+                            "cooldown": None, "condition": clean_text(condition.group(1)) if condition else "", "text": text})
+        entry = {"name": display, "slot_type": head.group(1), "rarity": head.group(2), "total_price": int(price.group(1)) if price else None,
+                 "stats": stats, "effects": effects, "image": htmllib.unescape(image.group(1)) if image else None}
+        key = norm_key(display)
+        if key in out and out[key] != entry:
+            ambiguous.add(key)
+        out.setdefault(key, entry)
+    for key in ambiguous:
+        out.pop(key, None)
+    if len(out) < minimum:
+        raise StatzParseError("items page: only %d usable item cards" % len(out))
+    return out, sorted(ambiguous)
+
+
+_STATZ_ITEMS_CACHE = {}
+
+
+def statz_fetch_items():
+    """The Statz item collection, read once per run (one page for every rank; the catalogue does not vary by rank)."""
+    cached = _STATZ_ITEMS_CACHE.get("items")
+    if cached and time.time() - cached[0] < 1800:
+        return copy.deepcopy(cached[1])
+    html, _, secs = http_get(STATZ_ITEMS_URL)
+    items, ambiguous = statz_parse_items(html)
+    result = {"items": items, "ambiguous": ambiguous, "fetched_at": iso(now_utc()), "secs": secs}
+    _STATZ_ITEMS_CACHE["items"] = (time.time(), result)
+    return copy.deepcopy(result)
+
+
+def attach_statz_items(bundle, result=None, error=None):
+    """Join the Statz item collection to the bundle (18 Dec 2026). Each item a hero page already supplied gains the
+    card's slot type and rarity (`statz_meta`), which omeda.city's frozen catalogue lacks for items added since 1.17;
+    an item no hero page used is added from its card. Hero-page item text is never replaced."""
+    source = {"url": STATZ_ITEMS_URL}
+    if error or not result:
+        bundle["sources"]["statz_items"] = dict(source, status="failed", fetched_at=iso(now_utc()), error=str(error or "unavailable"))
+        bundle.setdefault("errors", []).append({"source": "statz.gg items page", "severity": "warning",
+            "detail": "The Statz item collection was unavailable (%s). Items keep their hero-page and omeda.city details." % (error or "unavailable")})
+        return
+    present = {norm_key(v.get("name") or k): k for k, v in bundle.get("items", {}).items()}
+    added = []
+    for key, card in result["items"].items():
+        meta = {"slot_type": card["slot_type"], "rarity": card["rarity"], "total_price": card["total_price"]}
+        if key in present:
+            bundle["items"][present[key]]["statz_meta"] = meta
+            continue
+        slug = re.sub(r"[^a-z0-9]+", "-", card["name"].lower().replace("'", "")).strip("-")
+        if not slug or slug in bundle["items"]:
+            continue
+        bundle["items"][slug] = {"name": card["name"], "total_price": card["total_price"], "stats": dict(card["stats"]),
+                                 "effects": copy.deepcopy(card["effects"]), "image": card["image"], "statz_meta": meta,
+                                 "source": "statz.gg items page"}
+        if card["image"]:
+            bundle.setdefault("image_index", {}).setdefault("items", {}).setdefault(key, card["image"])
+        added.append(card["name"])
+    bundle["sources"]["statz_items"] = dict(source, status="ok", fetched_at=result["fetched_at"], secs=result["secs"],
+                                            count=len(result["items"]), added=sorted(added), ambiguous=result["ambiguous"])
+
+
 def statz_pull_hero_pages(targets, bracket, concurrency, offline_dir=None):
     """Bounded, spaced requests using tier-list links. Never fetch the same URL twice in a run."""
     results = {}
@@ -1124,13 +1276,28 @@ def statz_pull_hero_pages(targets, bracket, concurrency, offline_dir=None):
 # /dashboard/hero_statistics.json returns 503; /eternals.json, /blessings.json, /augments.json,
 # /crests.json return 403 - those come from statz instead.
 
+def strict_json(raw):
+    """Parsed JSON that can also be saved and published again, else ValueError. json.loads alone accepts three things
+    the publication cannot carry: NaN and Infinity (a browser cannot parse the manifest or bundle they end up in), half
+    of a surrogate pair (it cannot be written as UTF-8), and nesting so deep that it raises RecursionError. Every reader
+    of a source answer or of a saved publication file uses this, so such a file is one malformed input."""
+    try:
+        value=json.loads(raw)
+        json.dumps(value,ensure_ascii=False,allow_nan=False).encode('utf8')
+    except RecursionError:
+        raise ValueError('JSON is nested too deeply') from None
+    except UnicodeEncodeError:
+        raise ValueError('JSON text holds half of a character pair') from None
+    return value
+
+
 class OmedaParseError(Exception):
     pass
 
 
 def omeda_fetch_heroes():
     text, status, secs = http_get(OMEDA_BASE + "/heroes.json", timeout=OMEDA_TIMEOUT, retries=0)
-    data = json.loads(text)
+    data = strict_json(text)
     if not isinstance(data, list) or not data:
         raise OmedaParseError("heroes.json: expected a non-empty list")
     for h in data:
@@ -1140,12 +1307,24 @@ def omeda_fetch_heroes():
     return data, secs
 
 
+def omeda_item_id_ok(value):
+    return (isinstance(value, int) and not isinstance(value, bool)) or (isinstance(value, str) and bool(value.strip()))
+
+
 def omeda_fetch_items():
     text, status, secs = http_get(OMEDA_BASE + "/items.json", timeout=OMEDA_TIMEOUT, retries=0)
-    data = json.loads(text)
+    data = strict_json(text)
     if not isinstance(data, list) or not data:
         raise OmedaParseError("items.json: expected a non-empty list")
-    return data, secs
+    # Only rows the bundle can use count (audit #239 F10): an HTTP 200 of [{}] used to be stamped a fresh "ok" with
+    # nothing in it. Unusable rows are dropped; none usable is a failure, so the source reads failed, never fresh.
+    # The id must work as the item index's key (Codex verify of PR #241: a list or object id passed here and was then
+    # dropped from the index, leaving a fresh "ok" with no items): a whole number or non-empty text, never a boolean.
+    usable = [it for it in data if isinstance(it, dict) and omeda_item_id_ok(it.get("id"))
+              and all(isinstance(it.get(k), str) and it[k].strip() for k in ("slug", "display_name"))]
+    if not usable:
+        raise OmedaParseError("items.json: no usable item (each needs id, slug and display_name)")
+    return usable, secs
 
 
 def omeda_role_normalize(r):
@@ -1850,6 +2029,10 @@ def bundle_is_complete(b):
                 return False, "hero pages were %s" % (src.get("status") or "incomplete")
         if b["sources"]["omeda_heroes"].get("status") != "ok":
             return False, "omeda.city kit data was missing"
+        # Muse review of PR #241 (audit F10): a failed items.json used to leave a complete bundle with an empty item
+        # index and a fresh date. Items kept from an earlier collection are not this collection's either.
+        if (b["sources"].get("omeda_items") or {}).get("status") != "ok":
+            return False, "omeda.city item data was missing"
         if b.get("failed_pages") or b.get("patch_conflicts"):
             return False, "%d hero page(s) were missing or conflicting" % (len(b.get("failed_pages") or []) + len(b.get("patch_conflicts") or []))
         if any(e.get("severity") == "error" for e in b.get("errors", [])):
@@ -2079,8 +2262,13 @@ def build_bundle(tier, tier_fetch, page_results, omeda_heroes, omeda_items, omed
     elif omeda_meta.get("heroes_retained"):
         errors.append({"source": "omeda.city heroes.json", "severity": "error", "detail": (omeda_meta.get("heroes_error") or "unavailable") +
                        ". Hero kits are kept from the collection fetched " + omeda_meta["heroes_retained"]["fetched_at"] + "; Pred.gg kits replace them where collected."})
-    if omeda_items is None and omeda_meta.get("items_error"):
-        errors.append({"source": "omeda.city items.json", "severity": "warning", "detail": omeda_meta["items_error"]})
+    # A failed items.json is a required-source error, kept items or not (bundle_is_complete refuses the collection), so
+    # the publisher retries it and never reads the attempt as optional-Pred.gg-only (Codex review of #241 at 7c5dc11).
+    if omeda_meta.get("items_retained"):
+        errors.append({"source": "omeda.city items.json", "severity": "error", "detail": (omeda_meta.get("items_error") or "unavailable") +
+                       ". Item definitions are kept from the collection fetched " + omeda_meta["items_retained"]["fetched_at"] + "; Pred.gg items replace them where collected."})
+    elif not omeda_items and omeda_meta.get("items_error"):
+        errors.append({"source": "omeda.city items.json", "severity": "error", "detail": omeda_meta["items_error"]})
     for p in SETTINGS_PROBLEMS:
         warnings.append({"source": "settings.json", "detail": p})
     for w in warnings:
@@ -2118,8 +2306,19 @@ def build_bundle(tier, tier_fetch, page_results, omeda_heroes, omeda_items, omed
                              "count": len(omeda_heroes or []), "status": "retained", "error": omeda_meta.get("heroes_error"),
                              "attempted_at": omeda_meta.get("fetched_at"),
                              "note": "This collection could not read omeda.city heroes.json; the kits of the previous collection are kept with their original fetch date. Pred.gg kits replace them where collected."},
-            "omeda_items": {"url": OMEDA_BASE + "/items.json", "fetched_at": omeda_meta.get("fetched_at"), "secs": omeda_meta.get("items_secs"),
-                            "count": len(omeda_items or []), "status": ("offline (read from disk)" if omeda_meta.get("offline") else "ok") if omeda_items else "failed", "error": omeda_meta.get("items_error")},
+            # A failed items.json is never dated as fetched now (Muse review of PR #241, audit F10); items kept from
+            # an earlier collection keep that collection's date, like retained kits.
+            "omeda_items": ({"url": OMEDA_BASE + "/items.json", "fetched_at": omeda_meta.get("fetched_at"), "secs": omeda_meta.get("items_secs"),
+                             "count": len(omeda_items or []), "status": "offline (read from disk)" if omeda_meta.get("offline") else "ok", "error": None}
+                            if omeda_items and not omeda_meta.get("items_retained") else
+                            {"url": OMEDA_BASE + "/items.json", "fetched_at": omeda_meta["items_retained"]["fetched_at"], "secs": None,
+                             "count": len(omeda_items or []), "status": "retained", "error": omeda_meta.get("items_error"),
+                             "attempted_at": omeda_meta.get("fetched_at"),
+                             "note": "This collection could not read omeda.city items.json; the item definitions of the previous collection are kept with their original fetch date. Pred.gg items replace them where collected."}
+                            if omeda_meta.get("items_retained") else
+                            {"url": OMEDA_BASE + "/items.json", "fetched_at": None, "secs": omeda_meta.get("items_secs"),
+                             "count": 0, "status": "failed", "error": omeda_meta.get("items_error") or "unavailable",
+                             "attempted_at": omeda_meta.get("fetched_at")}),
         },
         "errors": errors,
         "roles_order": ROLES, "role_label": ROLE_LABEL, "tier_order": TIER_ORDER,
@@ -2331,6 +2530,33 @@ def verified_history_article(article,source):
                 official_article_fingerprint(article['blocks'])==source['fingerprint'])
 
 
+def release_year(day, month, year, anchor, weekday=None):
+    """An official release date as ISO text, or None when it cannot be dated safely. A written year is used as
+    written. Without one, the date is the day and month in the year (anchor's, the one before or the one after)
+    that lands nearest the anchor, the article's own publication date when it has one. A written weekday must
+    match that year. When no year lands within half a year of the anchor, or two years land within 60 days of
+    the same distance, the year is ambiguous and the date is withheld, so the article reads "release date
+    unverified" rather than a guessed year."""
+    try:
+        if year:
+            # Muse review of PR #241: a written year skipped the weekday check. A written weekday that does not fall
+            # on that date means the text is wrong somewhere, so the date is withheld rather than trusted.
+            date = dt.datetime.strptime('%s %s %s' % (day, month, year), '%d %B %Y').date()
+            if weekday and date.strftime('%a').lower() != weekday[:3].lower(): return None
+            return date.isoformat()
+        options = []
+        for y in (anchor.year - 1, anchor.year, anchor.year + 1):
+            try: options.append(dt.datetime.strptime('%s %s %s' % (day, month, y), '%d %B %Y').date())
+            except ValueError: pass
+    except ValueError:
+        return None
+    if weekday: options = [d for d in options if d.strftime('%a').lower() == weekday[:3].lower()]
+    options = sorted(options, key=lambda d: abs((d - anchor).days))
+    if not options or abs((options[0] - anchor).days) > 183: return None
+    if len(options) > 1 and abs((options[1] - anchor).days) - abs((options[0] - anchor).days) < 60: return None
+    return options[0].isoformat()
+
+
 def official_parse(html, url):
     p = OfficialReader(); p.feed(html)
     title = next((v for t, v in p.blocks if t == 'h1'), '')
@@ -2338,27 +2564,42 @@ def official_parse(html, url):
     if not version: raise ValueError('Official patch article has no version heading: ' + url)
     text = '\n'.join(v for t, v in p.blocks if t != 'image')
     # Prefer explicit release wording; publication date is not a release date.
+    # The article's own date (its "Nov 3, 2026" label) only anchors a day and month written without a year
+    # (release_year): reading the year off the clock made the 1.18 article "upcoming" again on 1 Jan 2027.
+    publication = re.search(r'>\s*(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2}),\s*(20\d\d)\s*<',html,re.I)
+    published = None
+    if publication:
+        try: published = dt.datetime.strptime('%s %s %s' % (publication.group(1)[:3], publication.group(2), publication.group(3)), '%b %d %Y').date()
+        except ValueError: published = None
+    anchor = published or now_utc().date()
     released = None
-    match = re.search(r'(?:launch(?:es|ing)?|releases?|available|live)[^\n]{0,70}?\b(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)(?:\s+(20\d\d))?', text, re.I)
+    weekday = r'(?:(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+(?:the\s+)?)?'
+    def written_weekday(match, day):
+        # Codex verify of PR #241 (VERIFY-4 a): "Friday the 3rd November 2026" let the lazy gap swallow the weekday,
+        # so it was never checked. Any weekday written between the trigger word and the date is the date's weekday.
+        names = re.findall(r'\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b', text[match.start():match.start(day)], re.I)
+        # A short form ("Mon 3 November", "Tues. 4 November") counts only right before the date: "Sun" and "Sat" are words.
+        short = re.search(r'\b(Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|Sun)\b\.?,?\s+(?:the\s+)?$', text[match.start():min(match.start(2), match.start(3))], re.I)
+        return short.group(1) if short else names[-1] if names else None
+    # A year may follow a comma ("3rd November, 2027"); it was dropped, and the article's year taken instead.
+    # "the 3rd of December" is the same date (VERIFY-7 a: it was read as no date at all).
+    match = re.search(r'(?:launch(?:es|ing)?|releases?|available|live)[^\n]{0,70}?' + weekday + r'\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\s+(20\d\d))?', text, re.I)
     if match:
-        year = int(match.group(3) or now_utc().year)
-        released = dt.datetime.strptime('%s %s %s' % (match.group(1), match.group(2), year), '%d %B %Y').date().isoformat()
+        released = release_year(match.group(2), match.group(3), match.group(4), anchor, written_weekday(match, 2))
     if not released:
-        match = re.search(r'(?:launch(?:es|ing)?|releases?|available|live)[^\n]{0,70}?\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(20\d\d))?', text, re.I)
+        # The day ends at a word boundary: "November 2026" is a month and year, never 20 November (Muse review of PR #241).
+        match = re.search(r'(?:launch(?:es|ing)?|releases?|available|live)[^\n]{0,70}?' + weekday + r'\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(20\d\d))?', text, re.I)
         if match:
-            released = dt.datetime.strptime('%s %s %s' % (match.group(2), match.group(1), match.group(3) or now_utc().year), '%d %B %Y').date().isoformat()
+            released = release_year(match.group(3), match.group(2), match.group(4), anchor, written_weekday(match, 2))
     today = now_utc().date().isoformat()
     status = 'announced' if released and released > today else ('live' if released else 'release date unverified')
     # Actual hotfix labels are dated paragraphs, not the related-news card headings.
-    publication = re.search(r'>\s*(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},\s*(20\d\d)\s*<',html,re.I)
-    publication_year = int(publication.group(2)) if publication else now_utc().year
     hotfixes = []
     def hotfix_date(day,month,year):
-        try: return dt.datetime.strptime('%s %s %s'%(day,month,year or publication_year),'%d %B %Y').date().isoformat()
-        except ValueError: return None
+        return release_year(day,month,year,anchor)
     hotfix_status=lambda date:'announced' if date and date>today else 'live' if date else 'release date unverified'
     for i,(tag,value) in enumerate(p.blocks):
-        h = re.fullmatch(r'\s*(?:hotfix\s*)?v?(\d+\.\d+\.\d+)\s*[-–:]\s*(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)(?:\s+(20\d\d))?\s*',value,re.I)
+        h = re.fullmatch(r'\s*(?:hotfix\s*)?v?(\d+\.\d+\.\d+)\s*[-–:]\s*(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([A-Za-z]+)(?:,?\s+(20\d\d))?\s*',value,re.I)
         if h:
             date=hotfix_date(h.group(2),h.group(3),h.group(4))
             hotfixes.append({'heading':value,'version':h.group(1),'release_date':date,'status':hotfix_status(date)})
@@ -2367,7 +2608,7 @@ def official_parse(html, url):
         h = re.fullmatch(r'\s*hotfix\s+v?(\d+\.\d+\.\d+)\s*',value,re.I) if tag.startswith('h') else None
         if h:
             following=next((v for t,v in p.blocks[i+1:] if t!='image'),'')
-            d=re.fullmatch(r'\s*(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)(?:,?\s+(20\d\d))?\s*',following)
+            d=re.fullmatch(r'\s*(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([A-Za-z]+)(?:,?\s+(20\d\d))?\s*',following)
             date=hotfix_date(*d.groups()) if d else None
             hotfixes.append({'heading':value,'version':h.group(1),'release_date':date,'status':hotfix_status(date)})
         elif tag.startswith('h') and re.search(r'hotfix\s+v?\d+\.\d+\.\d+',value,re.I):
@@ -2438,7 +2679,7 @@ def parse_publisher_news(data,when):
 def fetch_publisher_news():
     try:
         raw,_,seconds=http_get(STEAM_NEWS_URL)
-        feed=parse_publisher_news(json.loads(raw),iso(now_utc()));feed['seconds']=seconds
+        feed=parse_publisher_news(strict_json(raw),iso(now_utc()));feed['seconds']=seconds
         return feed
     except Exception as e:
         return {'status':'failed','source':'Steam publisher announcements','url':STEAM_NEWS_URL,
@@ -2554,7 +2795,7 @@ def fetch_official(force_history=False):
             saved=None
             if not force_history:
                 try:
-                    candidate=json.loads(cache_path.read_text(encoding='utf8'))
+                    candidate=strict_json(cache_path.read_text(encoding='utf8'))
                     if verified_history_article(candidate,source):saved=candidate
                 except (OSError,ValueError,KeyError,TypeError):pass
             if url in already: a=already[url]
@@ -2704,9 +2945,12 @@ def normalize_item_catalog(bundle):
                 elif isinstance(value,str):stats[title]=value
             if title in stats:stats.pop(snake,None)
         meta=catalog.get(norm_key(it.get('name') or key),{})
-        it['item_meta']={k:meta.get(k) for k in ('slot_type','rarity','build_paths','requirements')}
-        it['completed_item']=bool(meta.get('slot_type')=='Passive' and meta.get('rarity')=='Epic')
-        it['metadata_source']='https://omeda.city/items.json' if meta else None
+        # 18 Dec 2026: an item omeda.city's frozen catalogue lacks (added since 1.17) takes its slot type and rarity from
+        # the Statz item collection; omeda.city still supplies build paths where it has the item.
+        statz=it.get('statz_meta') if not meta else None
+        it['item_meta']={k:(meta or statz or {}).get(k) for k in ('slot_type','rarity','build_paths','requirements')}
+        it['completed_item']=bool((meta or statz or {}).get('slot_type')=='Passive' and (meta or statz or {}).get('rarity')=='Epic')
+        it['metadata_source']='https://omeda.city/items.json' if meta else (STATZ_ITEMS_URL if statz else None)
         if 'Tenacity' in stats and not it.get('verified_stat_units',{}).get('Tenacity'):
             it['stat_notes']={'Tenacity': 'Unverified feed value/unit. Official 1.14 changed Tenacity to a rating; these feeds still disagree with that presentation. Kept as raw source data and excluded from automatic item selection.'}
             it['stat_note_source']='https://www.predecessorgame.com/en-US/news/patch-notes/Patch_notes_1.14'
@@ -2763,7 +3007,7 @@ def attach_community_builds(bundle,previous=None):
         if bundle.get('official',{}).get('status')!='verified':raise ValueError('Current game patch unverified; community patch matching withheld')
         # 2.53.3: one HTTP 500 from omeda.city on 11 Oct 2026 emptied this section in every rank; retry 5xx and network errors.
         raw,_,secs=http_get(url,timeout=OMEDA_TIMEOUT,retries=2)
-        builds,issues=parse_community_builds(json.loads(raw),bundle,patch,url,stamp)
+        builds,issues=parse_community_builds(strict_json(raw),bundle,patch,url,stamp)
         bundle['community_builds']=builds
         bundle['sources']['community_builds']={'url':url,'fetched_at':stamp,'secs':secs,'status':'partial' if issues else 'ok','count':len(builds),'scope':'First popular page of Pred.gg community guides, as relayed by omeda.city (Pred.gg\'s former site, not a separate source); current official patch labels, no statistical samples or exhaustive coverage.'}
         for issue in issues:bundle['errors'].append({'source':'Community guides (Pred.gg, via omeda.city)','severity':'warning','detail':issue})
@@ -3132,10 +3376,16 @@ def pred_payloads(html):
     for attrs,raw in re.findall(r'<script([^>]*)>(.*?)</script>',html,re.S):
         if 'data-sveltekit-fetched' not in attrs: continue
         if not re.search(r'type=["\']application/json["\']',attrs): continue
-        outer=json.loads(raw)
-        if outer.get('status')!=200: raise ValueError('Pred.gg embedded response returned '+str(outer.get('status')))
-        data=json.loads(outer['body'])
-        if data.get('errors'): raise ValueError('Pred.gg embedded query: '+str(data['errors'][0].get('message')))
+        outer=strict_json(raw)
+        if not isinstance(outer,dict): raise ValueError('Pred.gg embedded response is not an object')
+        # Both errors reach the public bundle, so neither repeats the server's text: only a numeric status, and the fixed
+        # wording for a query error (Codex verify of PR #241, VERIFY-7 e).
+        status=outer.get('status')
+        if status!=200: raise ValueError('Pred.gg embedded response returned '+(str(status) if type(status) is int else 'no usable status'))
+        if not isinstance(outer.get('body'),str): raise ValueError('Pred.gg embedded response has no body text')
+        data=strict_json(outer['body'])
+        if not isinstance(data,dict): raise ValueError('Pred.gg embedded response body is not an object')
+        if data.get('errors'): raise ValueError('Pred.gg embedded query reported an error')
         if isinstance(data.get('data'),dict): result.append(data['data'])
     if not result: raise ValueError('Pred.gg: no structured page responses found')
     return result
@@ -3215,6 +3465,12 @@ def pred_new_heroes_warning(unknown, source):
                       'Their Pred.gg rows are left out until a roster source lists them; every other hero is read as usual.'}
 
 
+def pred_missing_heroes(seen, heroes):
+    """Roster heroes a Pred.gg list left out (18 Dec 2026). A hero the rank knows only from the official notes (official
+    additions, such as Faith in 1.19) is not required: Pred.gg may list a new hero days after the patch."""
+    return sorted(s for s, h in heroes.items() if s not in seen and not (h.get('official_kit') and not h.get('statz_roles') and not h.get('omeda')))
+
+
 def pred_parse_stats(payloads,cohort,role,heroes,url,when,unknown=None):
     data=next((d['heroes'] for d in payloads if isinstance(d.get('heroes'),list) and any('currentBalanceStatistic' in h for h in d['heroes'])),None)
     if not data: raise ValueError('Pred.gg: zero hero statistic rows')
@@ -3241,7 +3497,8 @@ def pred_parse_stats(payloads,cohort,role,heroes,url,when,unknown=None):
                      'interval95':wilson(w,n) if n else None,'tier':None,'pickRate':None,'banRate':None,
                      'source':'Pred.gg','source_hero_id':h.get('id'),'url':url,'fetched_at':when,'filter':actual,
                      'rate_method':'100 × source wins / source games; no inferred match counts'})
-    if seen!=set(heroes): raise ValueError('Pred.gg roster coverage mismatch: '+', '.join(sorted(set(heroes)-seen)))
+    missing=pred_missing_heroes(seen,heroes)
+    if missing: raise ValueError('Pred.gg roster coverage mismatch: '+', '.join(missing))
     return rows
 
 
@@ -3286,18 +3543,18 @@ class _PredPageParser(HTMLParser):
             self.span_text = []
         elif tag == 'table':
             self.tables += 1
-            if self.tables > 1: raise ValueError('Pred.gg page: more than one statistics table')
+            if self.tables > 1: raise PredPageError('Pred.gg page: more than one statistics table')
         elif self.tables == 1:
             if tag == 'thead': self.in_head = True
             elif tag == 'tbody': self.in_body = True
             elif tag == 'tr' and self.in_body:
-                if self.row is not None: raise ValueError('Pred.gg page: nested table row')
+                if self.row is not None: raise PredPageError('Pred.gg page: nested table row')
                 self.row = {'cells': [], 'href': None, 'label': None}
             elif tag in ('td', 'th'):
-                if self.cell is not None: raise ValueError('Pred.gg page: nested table cell')
+                if self.cell is not None: raise PredPageError('Pred.gg page: nested table cell')
                 self.cell = []
             elif tag == 'a' and self.row is not None and self.cell is not None and not self.row['cells']:
-                if self.row['href'] is not None: raise ValueError('Pred.gg page: two hero links in one row')
+                if self.row['href'] is not None: raise PredPageError('Pred.gg page: two hero links in one row')
                 self.row['href'] = a.get('href'); self.row['label'] = a.get('aria-label')
 
     def handle_endtag(self, tag):
@@ -3312,7 +3569,7 @@ class _PredPageParser(HTMLParser):
                 elif self.row is not None: self.row['cells'].append(text)
             elif tag == 'tr' and self.row is not None:
                 self.rows.append(self.row); self.row = None
-                if len(self.rows) > PRED_PAGE_MAX_ROWS: raise ValueError('Pred.gg page: too many table rows')
+                if len(self.rows) > PRED_PAGE_MAX_ROWS: raise PredPageError('Pred.gg page: too many table rows')
             elif tag == 'thead': self.in_head = False
             elif tag == 'tbody': self.in_body = False
 
@@ -3321,41 +3578,112 @@ class _PredPageParser(HTMLParser):
         elif self.span_text is not None: self.span_text.append(data)
 
 
+class PredPageError(ValueError):
+    """A page-table check failed. Its message is a fixed reason plus only values the reader validated (a hero slug, a
+    version number, a rank name), never page text, so it may be published in the bundle's errors."""
+
+
+# What a page-table failure publishes after its type and status, by fixed category (PR #261). Each wording carries the
+# word static_publish.pred_retryable reads for that category, and no other: the transient ones match PRED_TRANSIENT,
+# the stopping ones match PRED_STOP, and the rest match neither.
+PRED_FAILURE_REASONS = {
+    'blocked': 'Pred.gg refused or limited access; no further requests were sent',
+    'refused': 'the request reported that access was refused',
+    'paused': 'Pred.gg collection paused; no request was sent',
+    'stopped': 'Pred.gg collection paused after an earlier blocked request; no request was sent',
+    'timeout': 'the request timed out',
+    'connection': 'the connection failed (a temporary network error)',
+    'fetch': 'the page could not be fetched',
+    'read': 'the page could not be read',
+}
+
+
+def pred_page_status(error):
+    """An HTTP status from a number only: the exception's own numeric code, or the status http_get puts at the very start
+    of its message ("HTTP 503 for <url>", "HTTP 429 from <url>"), or a proxy's answer to CONNECT (tunnel_status). Text
+    elsewhere in a message, such as a page or server body that mentions a status, never counts."""
+    status = error.code if isinstance(error, urllib.error.HTTPError) else None   # only urllib's own HTTP status
+    if isinstance(status, int) and 100 <= status <= 599: return status   # True and False fall outside the range
+    proxy = getattr(error, 'proxy_status', None) if isinstance(error, FetchError) else tunnel_status(error)
+    if proxy: return proxy   # a proxy's answer to CONNECT, recorded from the exception itself (tunnel_status)
+    m = re.match(r'HTTP ([1-5]\d\d) (?:for|from) https?://', str(error)) if isinstance(error, FetchError) else None
+    return int(m.group(1)) if m else None
+
+
+def pred_page_category(error, status=None):
+    """The fixed category of a page-table failure, from trusted local information only: the exception's class, its
+    numeric status, the category http_get recorded from the exception it caught, and the text of a local exception
+    (http_get's "<Type>: <message> (for <url>)" without the URL, or an OSError raised on this machine). The text of any
+    other exception, which may quote the page, is never read. A real HTTP status comes only from pred_page_status, so a
+    number in local text ("IncompleteRead(403 bytes read, 5 more expected)") is never read as 401/403/429; an access
+    answer in words still wins over a network signal, as it does in pred_retryable (VERIFY-3 of PR #261)."""
+    if isinstance(error, SourceBlocked): return 'blocked'
+    fetch = isinstance(error, FetchError)
+    failed = 'fetch' if fetch else 'read'
+    text = str(error)
+    if fetch and text.startswith('Pred.gg collection paused'):
+        # The refresh schedulers wait longer after an error detail with one of these words, so a pause that a recorded
+        # access stop caused must still say so (Muse, PR #261).
+        return 'stopped' if re.search(r'403|429|blocked|rate.limit', text, re.I) else 'paused'
+    if status: return 'refused' if status in (401, 403, 429) else failed
+    if not (fetch or isinstance(error, OSError)): return fetch_failure_category(error) or 'read'   # class only, never its text
+    local = re.sub(r' \(for https?://\S*\)$', '', text)
+    if PRED_STOP_WORDS.search(local): return 'refused'
+    category = getattr(error, 'category', None) if fetch else fetch_failure_category(error)
+    if category in ('timeout', 'connection'): return category
+    if re.search(r'timed out|timeout', local, re.I): return 'timeout'
+    if PRED_NETWORK.search(local): return 'connection'
+    return failed
+
+
+def pred_page_failure(error):
+    """What the bundle publishes for a page-table failure: the reader's own fixed reason, or for any other exception
+    its type, a status and a fixed category reason. Page and server text stay in the local log only (Muse, PR #241
+    round 12, on the reader of PR #259). The category keeps what static_publish.pred_retryable reads: a 5xx, a dropped
+    or timed-out connection is retried the same day, an access answer, a stop or a pause never is (PR #261)."""
+    if isinstance(error, PredPageError): return str(error)
+    status = pred_page_status(error)
+    kind = re.match(r'([A-Za-z_][A-Za-z0-9_]{0,60}): ', str(error)) if isinstance(error, FetchError) and not status else None
+    kind = ' (' + kind.group(1) + ')' if kind else ''
+    return (type(error).__name__ + kind + (': HTTP %d' % status if status else '') + ': '
+            + PRED_FAILURE_REASONS[pred_page_category(error, status)] + ' (details in the collection log)')
+
+
 def pred_page_table(html):
     """The /heroes table and the filter its controls state: {'version_id', 'version', 'modes', 'ranks', 'role', 'rows'}.
     Each row: {'slug', 'name', 'winRate', 'banRate', 'pickRate', 'matches'}. Anything unexpected raises ValueError."""
-    if not isinstance(html, str) or len(html) > 8 * 1024 * 1024: raise ValueError('Pred.gg page: missing or oversized page')
+    if not isinstance(html, str) or len(html) > 8 * 1024 * 1024: raise PredPageError('Pred.gg page: missing or oversized page')
     p = _PredPageParser(); p.feed(html); p.close()
-    if p.tables != 1: raise ValueError('Pred.gg page: no statistics table found')
-    if p.headers != PRED_PAGE_HEADERS: raise ValueError('Pred.gg page: table headers changed: ' + repr(p.headers[:10]))
+    if p.tables != 1: raise PredPageError('Pred.gg page: no statistics table found')
+    if p.headers != PRED_PAGE_HEADERS: log('Pred.gg page: table headers changed: ' + repr(p.headers[:10])); raise PredPageError('Pred.gg page: table headers changed')
     versions = [s for s in p.spans if s.startswith('Current Version')]
-    if len(versions) != 1: raise ValueError('Pred.gg page: current version label missing or repeated')
+    if len(versions) != 1: raise PredPageError('Pred.gg page: current version label missing or repeated')
     m = re.fullmatch(r'Current Version \((\d+\.\d+(?:\.\d+)?)\)', versions[0])
-    if not m: raise ValueError('Pred.gg page: unreadable version label ' + repr(versions[0]))
+    if not m: log('Pred.gg page: unreadable version label ' + repr(versions[0])); raise PredPageError('Pred.gg page: unreadable version label')
     # Unnamed hidden inputs, in page order: version id, game mode(s), rank IDs (empty when no rank filter applies) and
     # the minimum-matches filter, which must be empty ("No minimum matches") so no hero is left out of the table.
     unnamed = [v for n, v in p.inputs if not n]
     roles = [v for n, v in p.inputs if n == 'role']
-    if len(unnamed) != 4 or len(roles) != 1: raise ValueError('Pred.gg page: filter controls changed')
+    if len(unnamed) != 4 or len(roles) != 1: raise PredPageError('Pred.gg page: filter controls changed')
     version_id, mode_value, rank_value, minimum = unnamed
-    if minimum: raise ValueError('Pred.gg page: a minimum-matches filter is applied')
+    if minimum: raise PredPageError('Pred.gg page: a minimum-matches filter is applied')
     if not re.fullmatch(r'\d+', version_id) or not re.fullmatch(r'[A-Z_]+(?:,[A-Z_]+)*', mode_value) or not re.fullmatch(r'(?:\d+(?:,\d+)*)?', rank_value):
-        raise ValueError('Pred.gg page: unreadable filter controls')
+        raise PredPageError('Pred.gg page: unreadable filter controls')
     rows = []; seen = set()
     for r in p.rows:
         c = r['cells']
-        if len(c) != len(PRED_PAGE_HEADERS): raise ValueError('Pred.gg page: row has %d cells' % len(c))
+        if len(c) != len(PRED_PAGE_HEADERS): raise PredPageError('Pred.gg page: row has %d cells' % len(c))
         hm = re.fullmatch(r'/heroes/([a-z0-9]+(?:-[a-z0-9]+)*)', r['href'] or '')
-        if not hm or not r['label'] or c[0] != r['label']: raise ValueError('Pred.gg page: hero link or name changed')
-        if hm.group(1) in seen: raise ValueError('Pred.gg page: duplicate hero ' + hm.group(1))
+        if not hm or not r['label'] or c[0] != r['label']: raise PredPageError('Pred.gg page: hero link or name changed')
+        if hm.group(1) in seen: raise PredPageError('Pred.gg page: duplicate hero ' + hm.group(1))
         seen.add(hm.group(1))
         # A hero with no games in the filter is listed with "NaN%" as its win rate.
-        if not re.fullmatch(r'\d{1,9}', c[6]): raise ValueError('Pred.gg page: unreadable games for ' + hm.group(1))
+        if not re.fullmatch(r'\d{1,9}', c[6]): raise PredPageError('Pred.gg page: unreadable games for ' + hm.group(1))
         no_games = c[6] == '0' and c[1] == 'NaN%'
         rates = [PRED_PAGE_PCT.fullmatch(x) for x in c[2 if no_games else 1:4]]
-        if not all(rates): raise ValueError('Pred.gg page: unreadable rates for ' + hm.group(1))
+        if not all(rates): raise PredPageError('Pred.gg page: unreadable rates for ' + hm.group(1))
         values = [float(x.group(1)) for x in rates]
-        if not all(0 <= v <= 100 for v in values): raise ValueError('Pred.gg page: rate out of range for ' + hm.group(1))
+        if not all(0 <= v <= 100 for v in values): raise PredPageError('Pred.gg page: rate out of range for ' + hm.group(1))
         wr, ban, pick = ([None] + values) if no_games else values
         rows.append({'slug': hm.group(1), 'name': r['label'], 'winRate': wr, 'banRate': ban, 'pickRate': pick, 'matches': int(c[6])})
     return {'version_id': version_id, 'version': m.group(1), 'modes': mode_value.split(','),
@@ -3380,16 +3708,17 @@ def pred_page_rows(table, role, heroes, url, when, unknown=None):
     for t in table['rows']:
         slug = by_slug.get(norm_key(t['slug']))
         if not slug and unknown is not None and pred_new_hero(t['slug'], t['name'], unknown): continue
-        if not slug or norm_key(t['name']) != norm_key(heroes[slug].get('display_name')): raise ValueError('Pred.gg hero join failed: ' + t['slug'])
+        if not slug or norm_key(t['name']) != norm_key(heroes[slug].get('display_name')): raise PredPageError('Pred.gg hero join failed: ' + t['slug'])
         seen.add(slug); n = t['matches']
         if n == 0: continue
         w = round(t['winRate'] * n / 100)
-        if abs(100 * w / n - t['winRate']) > 0.005 + 1e-9: raise ValueError('Pred.gg page: win rate does not fit the games for ' + slug)
+        if abs(100 * w / n - t['winRate']) > 0.005 + 1e-9: raise PredPageError('Pred.gg page: win rate does not fit the games for ' + slug)
         rows.append({'slug': slug, 'role': role, 'winRate': 100 * w / n, 'shownWinRate': t['winRate'], 'matches': n, 'wonGames': w,
                      'banGames': None, 'interval95': wilson(w, n), 'tier': None, 'pickRate': t['pickRate'], 'banRate': t['banRate'],
                      'source': 'Pred.gg', 'source_hero_id': None, 'url': url, 'fetched_at': when, 'filter': None, 'rank_confirmed': False,
                      'rate_method': 'Pred.gg page table: win rate shown to two decimals; wins = rate × games, rounded (exact for these game counts).'})
-    if seen != set(heroes): raise ValueError('Pred.gg roster coverage mismatch: ' + ', '.join(sorted(set(heroes) - seen)))
+    missing = pred_missing_heroes(seen, heroes)
+    if missing: raise PredPageError('Pred.gg roster coverage mismatch: ' + ', '.join(missing))
     return rows
 
 
@@ -3406,11 +3735,13 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
                           'ranked mode, rank IDs and role in its filter controls. The rank IDs were checked against Pred.gg\'s public '
                           'rank selector on ' + PRED_PAGE_RANKS['confirmed_at'] + '. The table cannot confirm the rank by name, so it remains unconfirmed. '
                           'Reviewed grades are withheld. Kits, items and builds are not read from these pages.')}
-    def fail(label, e): errors.append({'source': 'Pred.gg page table ' + label, 'severity': 'error', 'detail': str(e)})
+    def fail(label, e):
+        log('Pred.gg page table ' + label + ': ' + type(e).__name__ + ': ' + str(e))   # the full text stays in the local log
+        errors.append({'source': 'Pred.gg page table ' + label, 'severity': 'error', 'detail': pred_page_failure(e)})
     try:
         official = bundle.get('official') or {}
-        if official.get('status') != 'verified': raise ValueError('Official live patch is unverified; current-patch statistics withheld')
-        if bracket not in PRED_PAGE_RANKS['brackets']: raise ValueError('No Pred.gg rank IDs are known for ' + str(bracket) + '+; no other rank is substituted')
+        if official.get('status') != 'verified': raise PredPageError('Official live patch is unverified; current-patch statistics withheld')
+        if bracket not in PRED_PAGE_RANKS['brackets']: raise PredPageError('No Pred.gg rank IDs are known for ' + str(bracket) + '+; no other rank is substituted')
         live = official['live']['version']; hotfixes = live_hotfix_versions(official)
         expected_ranks = PRED_PAGE_RANKS['brackets'][bracket]
         for role in [None] + list(ROLES):
@@ -3419,13 +3750,13 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
             try:
                 rec = pages.get(url, ttl=0, kind='table'); table = rec['table']; when = rec['fetched_at']
                 if table['version'] != live and table['version'] not in hotfixes:
-                    raise ValueError('Pred.gg shows version ' + table['version'] + ', not the verified live patch ' + live + '; no older or neighbouring patch is relabelled')
+                    raise PredPageError('Pred.gg shows version ' + table['version'] + ', not the verified live patch ' + live + '; no older or neighbouring patch is relabelled')
                 if table['modes'] != ['RANKED'] or sorted(table['ranks'], key=int) != sorted(expected_ranks, key=int) or table['role'] != (role.upper() if role else None):
-                    raise ValueError('Pred.gg page states a different mode, rank or role filter than requested')
-                if not table['rows']: raise ValueError('Pred.gg page table is empty for this rank filter; its rank IDs may be out of date')
+                    raise PredPageError('Pred.gg page states a different mode, rank or role filter than requested')
+                if not table['rows']: raise PredPageError('Pred.gg page table is empty for this rank filter; its rank IDs may be out of date')
                 rows = pred_page_rows(table, role, bundle['heroes'], url, when, unknown=new_heroes)
                 if out.get('version_id') not in (None, table['version_id']) or out.get('shown_version') not in (None, table['version']):
-                    raise ValueError('Pred.gg pages state different versions within one collection')
+                    raise PredPageError('Pred.gg pages state different versions within one collection')
                 out['version_id'] = table['version_id']; out['shown_version'] = table['version']
                 records.append({'url': url, 'fetched_at': when, 'secs': rec.get('seconds'), 'status': 'ok', 'role': role})
                 if role:
@@ -3435,7 +3766,7 @@ def attach_pred_page_statistics(bundle, progress=lambda s: None, pages=None):
             except SourceBlocked as e:
                 fail(label, e); break
             except Exception as e:
-                if role: out['roles'][role] = {'status': 'failed', 'url': url, 'error': str(e)}
+                if role: out['roles'][role] = {'status': 'failed', 'url': url, 'error': pred_page_failure(e)}
                 fail(label, e)
         if out['rows']:
             v = out['shown_version']
@@ -3505,6 +3836,7 @@ def attach_scoped_statistics(bundle,progress=lambda s:None,fetch=None,pages=None
     if new_heroes:scoped['not_on_roster']=dict(sorted(new_heroes.items()));bundle.setdefault('errors',[]).append(pred_new_heroes_warning(new_heroes,'Pred.gg current-patch statistics'))
     scoped['records']=records;scoped['seconds']=round(time.perf_counter()-t,2)
     bundle.setdefault('errors',[]).extend(scoped['errors'])
+    if pages is not None:note_pred_api_health(bundle,getattr(pages,'fetch',None))
     bundle.setdefault('sources',{})['pred_scoped']={'url':PRED_BASE+'/heroes','status':scoped['status'],'fetched_at':records[-1]['fetched_at'] if records else None,'secs':scoped['seconds']}
     # The original Statz data are intact. Its selective, wider sample never inherits this cohort.
     bundle['sampling_policy']={'default_performance_source':'Pred.gg','pair_source':'Statz','pair_patch':bundle.get('patch'),
@@ -3573,9 +3905,21 @@ def pred_api_approved():
 
 
 def pred_api_fingerprint(environ):
-    """A short hash naming which credentials a denial applies to; the credentials themselves are never stored."""
+    """A short hash naming which credentials a denial applies to; the credentials themselves are never stored. It covers
+    the client secret as well as the client ID (audit #239 F8), so rotating the secret under the same ID is a new
+    credential generation and is tried again, not held back by the old denial."""
     value=lambda k:environ.get(k,'').strip()
-    return hashlib.sha256(('pred-api:'+(value('PRED_API_TOKEN') or value('PRED_API_CLIENT_ID'))).encode('utf8')).hexdigest()[:16]
+    named=value('PRED_API_TOKEN') or (value('PRED_API_CLIENT_ID')+'\n'+value('PRED_API_CLIENT_SECRET'))
+    return hashlib.sha256(('pred-api:'+named).encode('utf8')).hexdigest()[:16]
+
+
+def pred_api_denied(path):
+    """The refused credential sets saved in pred-api-denied.json, oldest first; a file from before 'denied' holds one."""
+    try:saved=strict_json(path.read_text(encoding='utf8'))
+    except (OSError,ValueError):return []
+    if not isinstance(saved,dict):return []
+    rows=saved['denied'] if isinstance(saved.get('denied'),list) else [saved]
+    return [{k:r.get(k) for k in ('at','fingerprint','reason')} for r in rows if isinstance(r,dict) and isinstance(r.get('fingerprint'),str)]
 
 
 def pred_source_fetch(environ=None):
@@ -3589,27 +3933,64 @@ def pred_source_fetch(environ=None):
     env=environ if environ is not None else os.environ
     if not pred_api_configured(env) or not pred_api_approved():return None
     # A refusal is remembered for these credentials, so later runs do not ask again until the credentials change.
-    fingerprint=pred_api_fingerprint(env);stop=DATA_DIR/'pred-api-denied.json'
-    try:
-        if json.loads(stop.read_text(encoding='utf8')).get('fingerprint')==fingerprint:return None
-    except (OSError,ValueError,AttributeError):pass
-    try:import pred_api
-    except ImportError:return None
-    failed=[];token=[]
+    # Every refused set is kept (the newest 20), so refusing a second set never forgets the first (VERIFY-7 e).
+    fingerprint=pred_api_fingerprint(env);stop=DATA_DIR/'pred-api-denied.json';denied=pred_api_denied(stop)
+    failed=[];details=[];token=[]
+    def public(url):
+        # The API is not answering this run: the public pages, unless their own access stop holds (audit #239 F9).
+        blocked=getattr(fetch,'public_blocked',None)
+        reason=blocked() if blocked else None
+        if reason:raise FetchError('Pred.gg collection paused: '+reason+' The authorized API failed this run ('+failed[0]+'); no public request was sent.')
+        return http_get(url)
     def fetch(url):
         if not failed:
             try:
                 if not token:token.append(pred_api.token_for_run(env))
                 return pred_api.page_fetch(url,token=token[0])
             except pred_api.PredApiUnauthorized as e:
-                failed.append(type(e).__name__)
-                try:atomic_write(stop,json.dumps({'at':iso(now_utc()),'fingerprint':fingerprint,'reason':str(e)[:200]}))
+                failed.append(type(e).__name__);details.append(api_failure_detail(e))
+                record={'at':iso(now_utc()),'fingerprint':fingerprint,'reason':api_failure_detail(e)}
+                kept=[r for r in pred_api_denied(stop) if r['fingerprint']!=fingerprint]
+                try:atomic_write(stop,json.dumps(dict(record,denied=(kept+[record])[-20:])))
                 except OSError:pass
-            except (pred_api.PredApiError,urllib.error.URLError,OSError,ValueError) as e:
-                failed.append(type(e).__name__)
-        return http_get(url)
+            # AttributeError, TypeError and LookupError: an answer of an unexpected shape is an API failure too.
+            except (pred_api.PredApiError,urllib.error.URLError,OSError,ValueError,AttributeError,TypeError,LookupError) as e:
+                failed.append(type(e).__name__);details.append(api_failure_detail(e))
+        return public(url)
     fetch.api_failed=failed
+    # The failure's type and HTTP status only (api_failure_detail) for the bundle's diagnostics.
+    fetch.api_details=details
+    if any(r['fingerprint']==fingerprint for r in denied):failed.append('denied earlier for these credentials')
+    try:import pred_api
+    except ImportError:return None
     return fetch
+
+
+def api_failure_detail(error):
+    """The exception's type and the HTTP status it carries (its `code`), never its text. Pred.gg's own error messages
+    are server-controlled and could echo a credential, and this text reaches the public bundle's errors (Codex
+    security review of PR #241). The status is never read from the text either: a body saying "HTTP 503" under an
+    HTTP 401 was reported as 503 (Codex verify of PR #241, VERIFY-4 e)."""
+    status=getattr(error,'code',None)
+    if isinstance(status,bool):status=None
+    return type(error).__name__+(': HTTP %d'%status if isinstance(status,int) and 100<=status<=599 else '')
+
+
+def pred_api_health(fetch):
+    """A redacted note on the authorized API for the bundle's errors, or None (audit #239 F8): a healthy public fallback
+    used to hide a refused or failing API. Only the failure's type is recorded, never a credential or token."""
+    failed=getattr(fetch,'api_failed',None)
+    if not isinstance(failed,list) or not failed:return None
+    details=getattr(fetch,'api_details',None)
+    named=str((details if isinstance(details,list) and details else failed)[0])
+    return {'source':'Pred.gg API','severity':'warning',
+            'detail':'The authorized Pred.gg API was not used ('+named+'); Pred.gg data came from the public pages where they answered.'}
+
+
+def note_pred_api_health(bundle,fetch):
+    """Add the API's health note to the bundle's errors once, as soon as the Pred.gg collection that met it ends."""
+    note=pred_api_health(fetch)
+    if note and note not in bundle.setdefault('errors',[]):bundle['errors'].append(note)
 
 
 # 2.53.3: a dropped Pred.gg request is tried again after these waits (seconds). On 11 Oct 2026 one SSL EOF on the first
@@ -3626,14 +4007,23 @@ class PredPages:
         self.force=force; self.root=Path(cache_dir or DATA_DIR/'pred_pages'); self.fetch=fetch or http_get
         self.paused_reason=paused_reason; self.sleep=sleep or time.sleep; self.failed_in_a_row=0
         self.lock=threading.Lock(); self.blocked=threading.Event(); self.memory={}; self.records=[]; self.next_start=0
-        self.access_file=self.root/'public-access.json'
+        self.access_file=self.root/'public-access.json'; self.public_stop=None
         if self.access_file.exists():
             try:
-                access=json.loads(self.access_file.read_text(encoding='utf-8'))
-                if access.get('status')=='blocked':
-                    self.paused_reason='Public access stopped at '+access['checked_at']+': '+access['reason']
-            except (ValueError,KeyError,TypeError):
-                self.paused_reason='Public access state is invalid; review it before requesting this source again.'
+                access=strict_json(self.access_file.read_text(encoding='utf-8'))
+                # stop_access is the only writer and the file is removed to lift the stop, so a file that says anything
+                # but "blocked" is damaged, and a damaged stop still stops ({} or a null status used to lift it).
+                if access['status']!='blocked':raise ValueError('unknown access status')
+                self.public_stop='Public access stopped at '+access['checked_at']+': '+access['reason']
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError):
+                self.public_stop='Public access state is invalid; review it before requesting this source again.'
+        # A public-page stop belongs to the public pages (audit #239 F9): an approved API client (pred_source_fetch) is
+        # still asked, and its fallback to the pages honours the stop. Without the API the stop pauses every request.
+        self.api=isinstance(getattr(self.fetch,'api_failed',None),list)
+        if self.api:
+            self.fetch.public_blocked=lambda:self.public_stop or ('Pred.gg stopped after source block' if self.blocked.is_set() else None)
+        elif self.public_stop and not self.paused_reason:
+            self.paused_reason=self.public_stop
     def fetch_retrying(self,url):
         """self.fetch, tried again after PRED_RETRY_WAITS on a network error or HTTP 5xx (2.53.3). A source block, an
         access answer or any other 4xx is raised at once, and nothing is retried once access has stopped."""
@@ -3641,7 +4031,10 @@ class PredPages:
         for wait in (*waits,None):
             try:result=self.fetch(url)
             except FetchError as e:
-                if isinstance(e,SourceBlocked) or re.search(r'HTTP [1-4]\d\d\b',str(e)):raise
+                # A proxy that answered CONNECT (tunnel_status) is judged by its status alone, never by its reason
+                # text: a 4xx is an answer, a 5xx is retried like any server error.
+                proxy=getattr(e,'proxy_status',None)
+                if isinstance(e,SourceBlocked) or (proxy<500 if isinstance(proxy,int) else re.search(r'HTTP [1-4]\d\d\b',str(e))):raise
                 if wait is None or self.blocked.is_set():
                     with self.lock:self.failed_in_a_row+=1
                     raise
@@ -3665,6 +4058,8 @@ class PredPages:
             raise ValueError('Pred.gg accepts public game pages only; API and authentication routes are disabled')
         if self.paused_reason:
             raise FetchError('Pred.gg collection paused: '+self.paused_reason+' No request was sent.')
+        if self.api and self.public_stop and self.fetch.api_failed:
+            raise FetchError('Pred.gg collection paused: '+self.public_stop+' The authorized API failed this run; no request was sent.')
         # Locks reserve a unique URL and start time. Futures prevent duplicate concurrent fetches.
         with self.lock:
             key=url if kind=='payloads' else (url,kind);future=self.memory.get(key)
@@ -3676,7 +4071,7 @@ class PredPages:
             path=self.root/(hashlib.sha256((url if kind=='payloads' else url+'#'+kind).encode()).hexdigest()+'.json');record=None
             if not self.force and path.exists():
                 try:
-                    saved=json.loads(path.read_text(encoding='utf-8'))
+                    saved=strict_json(path.read_text(encoding='utf-8'))
                     age=(now_utc()-dt.datetime.fromisoformat(saved['fetched_at'].replace('Z','+00:00'))).total_seconds()
                     if saved.get('schema')==1 and saved.get('url')==url and saved.get('kind','payloads')==kind and 0<=age<ttl:record=dict(saved,cache_hit=True)
                 except (ValueError,KeyError,TypeError):pass
@@ -3688,7 +4083,15 @@ class PredPages:
                 try:raw,_,secs=self.fetch_retrying(url)
                 except SourceBlocked as e:self.stop_access(e);raise
                 except FetchError as e:
-                    if re.search(r'HTTP 401\b',str(e)):self.stop_access(e)
+                    # Pred.gg's own 401 stops access; a proxy's answer (proxy_status) is this machine's network path.
+                    proxy=getattr(e,'proxy_status',None)
+                    if proxy is None and re.search(r'HTTP 401\b',str(e)):self.stop_access(e)
+                    if isinstance(proxy,int) and kind=='payloads':
+                        # Embedded readers use str(error) for same-day retries. The URLError wrapper and
+                        # proxy reason can contradict the status. Table failures keep the original for logging.
+                        answer=FetchError('Proxy CONNECT: HTTP %d' % proxy)
+                        answer.proxy_status=proxy
+                        raise answer from e
                     raise
                 if kind=='table':
                     record={'schema':1,'kind':'table','url':url,'fetched_at':iso(now_utc()),'seconds':secs,'table':pred_page_table(raw),'cache_hit':False}
@@ -3851,7 +4254,7 @@ def attach_pred_game_data(bundle,progress=lambda s:None,pages=None,force=False,p
             if not s and pred_new_hero(h.get('slug'),(h.get('data') or {}).get('displayName'),new_heroes):continue
             if not s or norm_key(h['data']['displayName'])!=norm_key(bundle['heroes'][s]['display_name']):raise ValueError('Pred.gg catalog hero join failed')
             roster[s]=h
-        if set(roster)!=set(bundle['heroes']):raise ValueError('Pred.gg roster coverage mismatch')
+        if pred_missing_heroes(roster,bundle['heroes']):raise ValueError('Pred.gg roster coverage mismatch')
         if new_heroes:out['not_on_roster']=dict(sorted(new_heroes.items()))
         # Every route starts from a link harvested from a public page, never a display-name slug.
         roots={urllib.parse.urlparse(u).path:u for u in boot['links']}
@@ -4371,8 +4774,8 @@ def bundle_has_fresh_statz(b):
         for key in ('statz_tierlist', 'statz_hero_pages', 'omeda_heroes', 'omeda_items'):
             source = b['sources'][key]
             age = timestamp_age(source.get('fetched_at'))
-            if key == 'omeda_heroes' and source.get('status') == 'retained' and not source.get('offline') and age is not None:
-                continue   # kits kept from the previous collection keep their own date; they are not called fresh (2.53.2)
+            if key in ('omeda_heroes', 'omeda_items') and source.get('status') == 'retained' and not source.get('offline') and age is not None:
+                continue   # kits and items kept from the previous collection keep their own date; they are not called fresh (2.53.2)
             if source.get('status') != expected.get(key, 'ok') or source.get('offline') or age is None:
                 return False
             # Fresh means fetched in this collection, not recently repackaged.
@@ -4450,7 +4853,7 @@ def bundle_has_discontinued_statz_update(b):
         for key in ('omeda_heroes', 'omeda_items'):
             source = b['sources'][key]
             age = timestamp_age(source.get('fetched_at'))
-            if key == 'omeda_heroes' and source.get('status') == 'retained' and not source.get('offline') and age is not None:
+            if key in ('omeda_heroes', 'omeda_items') and source.get('status') == 'retained' and not source.get('offline') and age is not None:
                 continue
             if source.get('status') != 'ok' or source.get('offline') or age is None:
                 return False
@@ -4706,6 +5109,59 @@ def previous_kit_records(bracket):
     return None
 
 
+def previous_omeda_items(bracket):
+    """The omeda.city item list of the newest saved collection of this bracket that read or kept it, or None.
+
+    {'items': [items.json rows], 'fetched_at': that list's own date, 'collector': who fetched it}. Rebuilt from the
+    saved item index (omeda_items) and, for effects, the saved items that came from items.json. A list that collection
+    itself kept keeps its original date and collector, so a repeated failure never makes old items look newer
+    (Muse review of PR #241, audit F10)."""
+    candidates = []
+    for name in ('last_available_', 'last_successful_', 'last_primary_'):
+        try:
+            value = load_bundle(DATA_DIR / (name + bracket + '.json'))
+            if isinstance(value, dict) and value.get('schema') == 3 and (value.get('bracket') or {}).get('segment') == bracket:
+                age = timestamp_age(value.get('generated_at'))
+                if age is not None: candidates.append((age, value))
+        except Exception:   # a damaged saved file is skipped
+            pass
+    for _, value in sorted(candidates, key=lambda pair: pair[0]):
+        # A saved file whose records are not objects is damaged and skipped, like one that is not JSON.
+        kept = value.get('retained_sources') or {}
+        if not all(isinstance(v, dict) for v in (value.get('sources') or {}, kept, value.get('collector') or {})) \
+                or not all(isinstance(v, dict) for v in ((value.get('sources') or {}).get('omeda_items') or {}, kept.get('omeda_items') or {})):
+            continue
+        source = (value.get('sources') or {}).get('omeda_items') or {}
+        index = value.get('omeda_items')
+        if source.get('status') not in ('ok', 'retained') or source.get('offline') or timestamp_age(source.get('fetched_at')) is None or not isinstance(index, dict):
+            continue
+        saved = value.get('items') if isinstance(value.get('items'), dict) else {}
+        rows, ids = [], set()
+        for key, entry in index.items():
+            if not isinstance(entry, dict):
+                continue
+            # Saved JSON turned each whole-number id into its digits. Only those digits become a number again: "01"
+            # and "²" passed str.isdigit(), so "01" collided with "1" and int("²") stopped the retention (Codex
+            # verify of PR #241, VERIFY-4 f). Any other text stays the text id it was, and a repeated id keeps
+            # its first row.
+            item_id = int(key) if isinstance(key, str) and re.fullmatch(r'0|[1-9][0-9]*', key) else key
+            if item_id in ids:
+                continue
+            row = {'id': item_id, **{k: entry.get(k) for k in ('display_name', 'slug', 'image', 'slot_type', 'total_price', 'rarity', 'build_paths', 'requirements', 'stats')}}
+            kept = saved.get(entry.get('slug')) if isinstance(entry.get('slug'), str) else None
+            if isinstance(kept, dict) and kept.get('source') == 'omeda.city/items.json':
+                row['effects'] = [{'name': e.get('name'), 'active': e.get('active'), 'cooldown': e.get('cooldown'), 'condition': e.get('condition'),
+                                   'menu_description': e.get('text')} for e in (kept['effects'] if isinstance(kept.get('effects'), list) else []) if isinstance(e, dict)]
+            if omeda_item_id_ok(row['id']) and isinstance(row['slug'], str) and row['slug'] and isinstance(row['display_name'], str) and row['display_name']:
+                rows.append(row); ids.add(item_id)
+        if not rows:
+            continue
+        kept_by = ((value.get('retained_sources') or {}).get('omeda_items') or {}).get('collector') if source.get('status') == 'retained' else None
+        return {'items': rows, 'fetched_at': source['fetched_at'],
+                'collector': kept_by or (value.get('collector') or {}).get('host') or 'unrecorded'}
+    return None
+
+
 def keep_previous_kits(bundle, bracket):
     """A hero with no kit in this collection (no omeda.city entry and its Statz page failed) keeps its kit from the
     previous collection, marked kit_kept_from_previous with that collection's date, instead of failing the rank.
@@ -4755,10 +5211,11 @@ def collect_bundle(settings, progress=lambda s: None, fixture_dir=None):
             raise StatzParseError('Statz tier list for %s has 0 rows (low sample size on statz.gg)' % bracket)
         return parsed, {'fetched_at':iso(now_utc()), 'secs':sec, 'offline':bool(fixture_dir)}
     omeda_meta = {'fetched_at':iso(now_utc())}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
         ft = ex.submit(get_tier) if not discontinued_after else None
         fh = ex.submit(omeda_fetch_heroes) if not fixture_dir else None
         fi = ex.submit(omeda_fetch_items) if not fixture_dir else None
+        fs = ex.submit(statz_fetch_items) if not fixture_dir and not discontinued_after else None
         if discontinued_after:
             retained = retained_statz_bundle(bracket, include_discontinued=True)
             tier = {'rows': [],
@@ -4794,19 +5251,28 @@ def collect_bundle(settings, progress=lambda s: None, fixture_dir=None):
                 if previous_kits and previous_kits['omeda']:
                     kits=previous_kits['omeda']; omeda_meta['heroes_retained']={'fetched_at':previous_kits['omeda_fetched_at'],'collector':previous_kits['omeda_collector']}
             try: omitems, omeda_meta['items_secs'] = fi.result()
-            except Exception as e: omitems=None; omeda_meta['items_error']=str(e)
+            except Exception as e:
+                omitems=None; omeda_meta['items_error']=str(e)
+                previous_items=previous_omeda_items(bracket)
+                if previous_items:
+                    omitems=previous_items['items']; omeda_meta['items_retained']={'fetched_at':previous_items['fetched_at'],'collector':previous_items['collector']}
             progress('Verifying official patch notes and supporting history…')
             try: official=fetch_official(force_history=settings.get('force_history_refresh',False))
             except Exception as e: official={'status':'failed','error':str(e),'checked_at':iso(now_utc()),'index_url':OFFICIAL_INDEX}
     progress('Validating samples, applying reviewed official corrections and generating bundle…')
     bundle=build_bundle(tier,tier_meta,pages,kits,omitems,omeda_meta,settings,bracket,pull)
+    if fs is not None:
+        try: attach_statz_items(bundle,fs.result())
+        except Exception as e: attach_statz_items(bundle,error=type(e).__name__+': '+str(e))
+    present={norm_key(v.get('name') or k) for k,v in bundle['items'].items()}
     for item in omitems or []:
         slug=item.get('slug')
-        if slug and slug not in bundle['items']:
+        if slug and slug not in bundle['items'] and norm_key(item.get('display_name')) not in present:
             bundle['items'][slug]={'name':item.get('display_name'), 'total_price':item.get('total_price'),
                 'stats':item.get('stats') or {}, 'effects':[{'name':e.get('name'),'active':e.get('active'),
-                'cooldown':e.get('cooldown'),'condition':clean_text(e.get('condition')),'text':clean_text(e.get('menu_description'))} for e in item.get('effects',[])],
-                'source':'omeda.city/items.json', 'image_url':urllib.parse.urljoin(OMEDA_BASE,item['image']) if item.get('image') else None}
+                'cooldown':e.get('cooldown'),**{to:clean_text(e[k] if isinstance(e.get(k),str) else '') for to,k in (('condition','condition'),('text','menu_description'))}}
+                for e in (item['effects'] if isinstance(item.get('effects'),list) else []) if isinstance(e,dict)],
+                'source':'omeda.city/items.json', 'image_url':urllib.parse.urljoin(OMEDA_BASE,item['image']) if item.get('image') and isinstance(item['image'],str) else None}
     # Keep the complete Omeda roster even if all Statz detail pages fail.
     for o in kits:
         if o['slug'] not in bundle['heroes']:
@@ -4820,18 +5286,23 @@ def collect_bundle(settings, progress=lambda s: None, fixture_dir=None):
         # Like the Statz and Pred.gg partitions, retained omeda.city kits name who fetched them (2.53.2).
         bundle.setdefault('retained_sources',{})['omeda']={'collector':omeda_meta['heroes_retained']['collector'],
             'fetched_at':omeda_meta['heroes_retained']['fetched_at'],'attempted_at':omeda_meta['fetched_at']}
+    if omeda_meta.get('items_retained'):
+        bundle.setdefault('retained_sources',{})['omeda_items']={'collector':omeda_meta['items_retained']['collector'],
+            'fetched_at':omeda_meta['items_retained']['fetched_at'],'attempted_at':omeda_meta['fetched_at']}
     if not fixture_dir:keep_previous_kits(bundle,bracket)
     enrich_bundle(bundle,official)
     if not fixture_dir:
         previous_pred=previous_pred_bundle(bracket)
         progress('Checking current-patch Pred.gg community guides…')
         attach_community_builds(bundle,previous_guides_bundle(bracket))
-        pred_pages=PredPages(force=settings.get("force_history_refresh",False),fetch=pred_source_fetch(),
+        api_fetch=pred_source_fetch()
+        pred_pages=PredPages(force=settings.get("force_history_refresh",False),fetch=api_fetch,
                              paused_reason=settings.get('pred_collection_paused_reason'))
         attach_scoped_statistics(bundle,progress,pages=pred_pages)
         attach_pred_page_statistics(bundle,progress,pages=pred_pages)
         keep_previous_pred_roles(bundle,previous_pred)
         attach_pred_game_data(bundle,progress,pages=pred_pages,previous=previous_pred)
+        note_pred_api_health(bundle,api_fetch)
         retain_pred_partition(bundle, previous_pred)
         patch_support.apply(bundle, json.loads(guidance_packet_path().read_text(encoding='utf8')), validate_guidance_packet, clean_text, derive_capabilities)
     if official.get('status')!='verified': bundle['errors'].append({'source':'Official Predecessor patch notes','severity':'error','detail':official.get('error','Unverified')})
@@ -4902,7 +5373,12 @@ def review_saved_sources(bundle):
         # source reconstruction, fresh-fetch claim or observation update is needed.
         b=copy.deepcopy(bundle)
         patch_support.prepare(b)
-        validate_guidance_packet(packet,b)
+        try:
+            validate_guidance_packet(packet,b)
+        except (ValueError,KeyError,TypeError,AttributeError) as error:
+            # As with the full replay above, a bundle the packet cannot validate against keeps the review it has (21 Dec 2026).
+            log('Build review replay skipped for '+str((bundle.get('bracket') or {}).get('segment'))+': '+str(error)[:200])
+            return bundle
         b.setdefault('guidance',{})['builds']=copy.deepcopy(packet['guidance']['builds'])
         b['guidance']['build_patch_review']=copy.deepcopy(build_pass)
         # A replayed plan's role is selectable, as after a fresh collection; no sample is created.
@@ -5567,10 +6043,33 @@ def make_handler(app):
     return Handler
 
 
+def _zoned_iso(value):
+    """A timestamp the packet cites must be a zoned ISO date-time (Codex VERIFY-7 on PR 281)."""
+    if not isinstance(value,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})',value):return False
+    try:return dt.datetime.fromisoformat(value.replace('Z','+00:00')).tzinfo is not None
+    except ValueError:return False
+
+
 def validate_guidance_packet(packet,bundle):
+    """Raise ValueError for any packet the app must not use. Malformed input is a rejection, never a crash (Codex VERIFY-7)."""
+    try:return _validate_guidance_packet(packet,bundle)
+    except (TypeError,AttributeError,KeyError,IndexError) as error:raise ValueError('Malformed reviewed guidance or bundle: %s: %s'%(type(error).__name__,str(error)[:160])) from error
+
+
+def _validate_guidance_packet(packet,bundle):
     if not isinstance(packet,dict): raise ValueError('Reviewed guidance must be an object')
     if not isinstance(packet.get('guidance'),dict) or not re.fullmatch(r'\d+\.\d+(?:\.\d+)?',str(packet.get('patch',''))): raise ValueError('Invalid reviewed guidance packet')
-    if not packet.get('reviewed_at') or not isinstance(packet.get('article_fingerprints'),dict): raise ValueError('Review date and official article fingerprints are required')
+    if not _zoned_iso(packet.get('reviewed_at')) or not isinstance(packet.get('article_fingerprints'),dict): raise ValueError('Review date and official article fingerprints are required')
+    if isinstance(bundle,dict):
+        # A hero known from official-additions.json is a valid packet subject on every rank, also where the bundle lacks her
+        # (official check failed, live patch older than the entry, or a roster without her), as the supplement's Valmont is.
+        # The merge is local to validation and only answers which heroes and ability keys exist (Codex VERIFY-6 on PR 281);
+        # the bundle's own heroes win.
+        additions=patch_support.load_additions()
+        entries=additions.get('additions') if isinstance(additions,dict) and isinstance(additions.get('additions'),list) else []
+        known={s:h for e in entries if isinstance(e,dict) and isinstance(e.get('heroes'),dict) for s,h in e['heroes'].items() if isinstance(h,dict)}
+        if not isinstance(bundle.get('heroes',{}),dict):raise ValueError('Bundle heroes must be an object')
+        if known:bundle=dict(bundle,heroes={**known,**(bundle.get('heroes') or {})})
     build_pass=packet['guidance'].get('build_patch_review')
     if build_pass is not None:
         if not isinstance(build_pass,dict) or not re.fullmatch(r'\d+\.\d+(?:\.\d+)?',str(build_pass.get('patch',''))):raise ValueError('Build patch review requires a patch')
@@ -5683,13 +6182,43 @@ def validate_guidance_packet(packet,bundle):
         if maintenance.get('summary')!=results:raise ValueError('Maintenance totals do not match plan results')
     strategy=packet['guidance'].get('strategic_review')
     if strategy is not None:
-        if not isinstance(strategy,dict) or set(strategy)!={'patch','reviewed_at','method','heroes','counter_picks','build_adaptations'} or strategy['patch']!=packet['patch'] or any(not isinstance(strategy[k],str) or not strategy[k].strip() for k in ('reviewed_at','method')):raise ValueError('Invalid strategic review')
+        if not isinstance(strategy,dict) or set(strategy)!={'patch','reviewed_at','method','heroes','counter_picks','build_adaptations'} or strategy['patch']!=packet['patch'] or not _zoned_iso(strategy['reviewed_at']) or any(not isinstance(strategy[k],str) or not strategy[k].strip() for k in ('reviewed_at','method')):raise ValueError('Invalid strategic review')
         plans={(r['slug'],r['role']):r for r in packet['guidance'].get('builds',[])}
+        # A hero known only from the official notes (official-additions.json, Faith in 1.19) has no Pred.gg page, so her
+        # counterplay may cite the official kit source that the roster recorded for her (21 Dec 2026). Once Statz lists her
+        # the roster no longer records that kit (a source supplied her), so the additions file's own entry still names
+        # the official source (24 Dec 2026, after Statz added Faith on 23 Dec).
+        def official_kit_source(slug,source):
+            # Either kit, the roster's or the additions file's, holds only on this packet's or build pass's patch and only while
+            # its fingerprint is the one official-additions.json recorded when the kit was copied from that patch's article
+            # (24 Dec 2026, Muse and Codex reviews of PR 281). The record is in the repository, not the bundle, so a failed or
+            # changed official check never invalidates the packet; whether the article is current is the engine's
+            # reviewReady/buildPatchReady question, not the validator's.
+            patches={packet['patch'],(packet['guidance'].get('build_patch_review') or {}).get('patch')}-{None}
+            additions=patch_support.load_additions()
+            entries=[e for e in (additions.get('additions') if isinstance(additions,dict) and isinstance(additions.get('additions'),list) else []) if isinstance(e,dict) and isinstance(e.get('heroes'),dict)]
+            # The record is the fingerprint and the exact article URL the kit was copied from (Codex VERIFY-7: a recorded
+            # fingerprint with another patch-notes URL passed the prefix check).
+            recorded={(s,e.get('patch')):(e.get('fingerprint'),e.get('source')) for e in entries for s in e['heroes']}
+            def verified(kit,patch):
+                return (isinstance(kit,dict) and isinstance(patch,str) and patch in patches and isinstance(kit.get('source'),str) and isinstance(kit.get('fingerprint'),str)
+                        and bool(kit['fingerprint']) and recorded.get((slug,patch))==(kit['fingerprint'],kit['source']))
+            hero=(bundle.get('heroes') or {}).get(slug) if bundle else None
+            kit=hero.get('official_kit') if isinstance(hero,dict) and 'official_kit' in hero else None
+            if kit is not None:
+                # Any roster kit takes the roster check; one that is not a verified object is never replaced by the additions file.
+                if not verified(kit,kit.get('patch') if isinstance(kit,dict) else None):return False
+            else:
+                # The additions file's kit is used as written: its own patch and fingerprint must be the entry's.
+                kit=next((k for e in entries for s,h in e['heroes'].items() if s==slug and isinstance(h,dict)
+                          for k in [h.get('official_kit')] if isinstance(k,dict) and k.get('patch')==e.get('patch') and k.get('fingerprint')==e.get('fingerprint') and verified(k,e.get('patch'))),None)
+                if kit is None:return False
+            return isinstance(source,str) and source==kit['source'] and source.startswith(OFFICIAL_ORIGIN+'/en-US/news/patch-notes/')
         def ability_texts(slug,texts):
             return isinstance(texts,dict) and bool(texts) and all(k in ('LMB','RMB','Q','E','R','Passive') and isinstance(t,str) and t.strip() for k,t in texts.items()) and (not bundle or slug in bundle.get('heroes',{}))
         if not isinstance(strategy['heroes'],dict) or set(strategy['heroes'])!={s for s,r in plans}:raise ValueError('Strategic review must cover every planned hero')
         for slug,r in strategy['heroes'].items():
-            if not isinstance(r,dict) or set(r)!={'pick_when','counterplay','source_abilities','source','source_fetched_at'} or not ability_texts(slug,r['source_abilities']) or any(not isinstance(r[k],str) or not r[k].strip() for k in ('pick_when','counterplay','source','source_fetched_at')) or not r['source'].startswith('https://pred.gg/heroes/'+slug+'/hero'):raise ValueError('Counterplay needs exact named ability evidence and dates')
+            if not isinstance(r,dict) or not _zoned_iso(r.get('source_fetched_at')) or set(r)!={'pick_when','counterplay','source_abilities','source','source_fetched_at'} or not ability_texts(slug,r['source_abilities']) or any(not isinstance(r[k],str) or not r[k].strip() for k in ('pick_when','counterplay','source','source_fetched_at')) or not (r['source'].startswith('https://pred.gg/heroes/'+slug+'/hero') or official_kit_source(slug,r['source'])):raise ValueError('Counterplay needs exact named ability evidence and dates')
         seen=set()
         if not isinstance(strategy['counter_picks'],list):raise ValueError('Counter picks must be a list')
         for r in strategy['counter_picks']:
@@ -5733,7 +6262,9 @@ def validate_guidance_packet(packet,bundle):
     seen_capability_reviews=set()
     for r in capability_reviews:
         if not isinstance(r,dict) or set(r)-{'context_only'}!={'slug','augment','ability_key','ability_text','augment_description','patch','remove','add','reason'} or 'context_only' in r and r['context_only'] is not True:raise ValueError('Capability review has unsupported fields')
-        if r['patch']!=packet['patch'] or any(not isinstance(r[k],str) or not r[k] for k in ('slug','augment','ability_key','ability_text','augment_description','reason')):raise ValueError('Capability review requires patch and exact evidence')
+        # A plan added by the build pass (21 Dec 2026, low-data plans) may review its augment on the build pass patch.
+        build_patch=(packet['guidance'].get('build_patch_review') or {}).get('patch')
+        if not isinstance(r['patch'],str) or not r['patch'] or r['patch'] not in (packet['patch'],build_patch) or any(not isinstance(r[k],str) or not r[k] for k in ('slug','augment','ability_key','ability_text','augment_description','reason')):raise ValueError('Capability review requires patch and exact evidence')
         if r['ability_key'] not in ('LMB','RMB','Q','E','R','Passive') or bundle and (r['slug'] not in bundle.get('heroes',{}) or not any(a.get('key')==r['ability_key'] for a in bundle['heroes'][r['slug']].get('abilities',[]))):raise ValueError('Unknown capability-review hero or ability')
         for field in ('remove','add'):
             if not isinstance(r[field],list) or any(not isinstance(t,str) for t in r[field]) or len(set(r[field]))!=len(r[field]) or any(t not in ('hard_cc','peel','containment','initiation','soft_cc','protection','amplifier','global','healing','ally_healing','self_shield') for t in r[field]):raise ValueError('Unsupported capability-review tag')
@@ -5758,16 +6289,28 @@ def validate_guidance_packet(packet,bundle):
             if not isinstance(r['reason'],str) or not r['reason'] or not isinstance(r['source'],str) or not r['source'].startswith('https://pred.gg/heroes/'+slug+'/hero'):raise ValueError('Damage review requires reasoning and the exact hero source')
     meta=packet['guidance'].get('meta_review')
     if meta is not None:
-        if not isinstance(meta,dict) or meta.get('patch')!=packet['patch'] or meta.get('bracket') not in BRACKETS or not meta.get('bracket_label') or meta.get('mode')!='RANKED':raise ValueError('Meta review requires an exact patch and ranked bracket')
-        if not meta.get('reviewed_at') or not meta.get('author') or not meta.get('method') or set(meta.get('tier_definitions',{}))!={'S','A','B','C'}:raise ValueError('Meta review requires its author, date, method and grade definitions')
+        # 20 Dec 2026 (owner's decision): a review may be authored against Statz's rank sample while Pred.gg cannot be read.
+        if not isinstance(meta,dict):raise ValueError('Meta review requires an exact patch and ranked bracket')
+        statz_sample=meta.get('sample_source','pred')=='statz'
+        if meta.get('sample_source','pred') not in ('pred','statz'):raise ValueError('Meta review sample source must be pred or statz')
+        # 21 Dec 2026 (owner's decision): an interim review grades the build pass's patch on a Statz sample still labelled the
+        # packet's patch. It names that sample patch, and only a Statz-backed review may.
+        interim=isinstance(meta,dict) and 'sample_patch' in meta
+        interim_patch=(packet['guidance'].get('build_patch_review') or {}).get('patch')
+        if interim and (not statz_sample or not isinstance(interim_patch,str) or not interim_patch or not isinstance(meta.get('patch'),str) or meta['sample_patch']!=packet['patch'] or meta.get('patch')!=interim_patch or meta.get('patch')==packet['patch']):raise ValueError('An interim meta review grades the build pass patch on a Statz sample labelled the packet patch')
+        if not isinstance(meta,dict) or (meta.get('patch')!=packet['patch'] and not interim) or meta.get('bracket') not in BRACKETS or not meta.get('bracket_label') or meta.get('mode')!='RANKED':raise ValueError('Meta review requires an exact patch and ranked bracket')
+        if not _zoned_iso(meta.get('reviewed_at')) or not meta.get('author') or not meta.get('method') or not isinstance(meta.get('tier_definitions'),dict) or set(meta['tier_definitions'])!={'S','A','B','C'}:raise ValueError('Meta review requires its author, date, method and grade definitions')
         entries=meta.get('entries');seen=set();plans={(x.get('slug'),x.get('role')) for x in packet['guidance'].get('builds',[])}
         # A new hero's reviewed plan can live in the dated patch supplement for the same patch (Valmont, 1.17).
         supplement=patch_support.load() if patch_support.PATH.exists() else {}
         packet_plans=set(plans)
         # A supplement plan re-reviewed for a later patch (the 1.17.2 build pass) counts on that patch too (17 Oct 2026).
-        plans|={(x.get('slug'),x.get('role')) for x in supplement.get('plans',[]) if packet.get('patch') in (supplement.get('patch'),x.get('patch'))}
+        # A supplement plan carried forward by a later build pass (1.19, 21 Dec 2026) keeps the grade authored on the packet's patch.
+        build_patch=(packet['guidance'].get('build_patch_review') or {}).get('patch')
+        plans|={(x.get('slug'),x.get('role')) for x in supplement.get('plans',[]) if packet.get('patch') in (supplement.get('patch'),x.get('patch')) or (build_patch and x.get('patch')==build_patch)}
         if not isinstance(entries,list) or not entries:raise ValueError('Meta review has no entries')
         for row in entries:
+            if not isinstance(row,dict) or not isinstance(row.get('evidence'),dict):raise ValueError('Meta review entries need an evidence object')
             identity=(row.get('slug'),row.get('role'))
             if identity in seen or identity not in plans or row.get('tier') not in ('S','A','B','C'):raise ValueError('Unknown or duplicate meta review hero/role/grade')
             seen.add(identity)
@@ -5776,7 +6319,13 @@ def validate_guidance_packet(packet,bundle):
             if bundle and not (identity not in packet_plans and identity[0] not in bundle.get('heroes',{})) and (identity[0] not in bundle.get('heroes',{}) or any(k not in [a['key'] for a in bundle['heroes'][identity[0]]['abilities']] for k in row['ability_keys'])):raise ValueError('Meta review ability evidence does not match hero')
             e=row.get('evidence',{});n=_games(e.get('matches'));w=_games(e.get('wonGames'));rate=e.get('winRate')
             if n<100 or w>n or type(rate) not in (int,float) or not math.isfinite(rate) or abs(rate-100*w/n)>0.05:raise ValueError('Meta review needs a valid observed reference sample of at least 100 games')
-            if not str(e.get('url','')).startswith('https://pred.gg/') or not e.get('fetched_at'):raise ValueError('Meta review reference sample requires its source and fetch date')
+            if not str(e.get('url','')).startswith('https://statz.gg/predecessor/heroes/' if statz_sample else 'https://pred.gg/') or not e.get('fetched_at'):raise ValueError('Meta review reference sample requires its source and fetch date')
+            # The label of the sample a grade was judged on, when recorded, is the review's own or interim sample patch.
+            # A Statz-backed grade must record that label (Codex VERIFY-7: without it the dialog dropped the judged label).
+            if ('patch' in e or statz_sample) and (not isinstance(e.get('patch'),str) or e['patch'] not in {meta.get('patch'),meta.get('sample_patch')}-{None}):raise ValueError('Meta review reference sample label must be the review or sample patch')
+            if not _zoned_iso(e.get('fetched_at')):raise ValueError('Meta review reference sample fetch date must be a zoned ISO date-time')
+            # A grade cannot cite a sample fetched after it was judged (its recheck date, else the review date).
+            if 'rechecked_at' not in row and dt.datetime.fromisoformat(e['fetched_at'].replace('Z','+00:00'))>dt.datetime.fromisoformat(meta['reviewed_at'].replace('Z','+00:00')):raise ValueError('Meta review reference sample was fetched after the review')
             if set(row)-{'slug','role','tier','why','watch','ability_keys','evidence','rechecked_at','previous_tier'}:raise ValueError('Unknown meta review entry fields')
             if 'previous_tier' in row and ('rechecked_at' not in row or row['previous_tier'] not in ('S','A','B','C') or row['previous_tier']==row['tier']):raise ValueError('A previous grade needs a recheck and a different grade')
             if 'rechecked_at' in row:

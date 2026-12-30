@@ -7,7 +7,7 @@ if (APP_CONFIG.mode === 'static' || APP_CONFIG.mode === 'export') {
   function selectedRankLabel() { return B?.scoped_statistics?.bracket_label || B?.bracket?.label || 'Rank unavailable'; }
   function matchingRankReview() {
     const review = B?.guidance?.meta_review;
-    return !!review && review.bracket === B.bracket?.segment && review.bracket_label === B.scoped_statistics?.bracket_label;
+    return !!review && review.bracket === B.bracket?.segment && review.bracket_label === (review.sample_source === 'statz' ? B.bracket?.label : B.scoped_statistics?.bracket_label);
   }
   function rankEvidenceNote() {
     if (!B) return '';

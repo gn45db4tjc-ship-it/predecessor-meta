@@ -10,6 +10,8 @@ import re
 from pathlib import Path
 
 PATH = Path(__file__).with_name('patch-1.17.json')
+# 18 Dec 2026: a later patch's new hero and items, copied as written from the official notes (official-additions.json).
+ADDITIONS_PATH = Path(__file__).with_name('official-additions.json')
 PROTECTED = {'winRate', 'pickRate', 'banRate', 'playedGames', 'wonGames', 'hero_wide', 'roles', 'source_stats'}
 
 
@@ -26,6 +28,54 @@ def current(bundle, data):
             and all(any(a.get('version') == v and a.get('fingerprint') == h for a in articles) for v, h in expected.items()))
 
 
+def patch_tuple(version):
+    version = str(version or '')
+    return tuple(map(int, version.split('.'))) if re.fullmatch(r'\d+(?:\.\d+)*', version) else None
+
+
+def load_additions():
+    return json.loads(ADDITIONS_PATH.read_text(encoding='utf8')) if ADDITIONS_PATH.exists() else {'additions': []}
+
+
+def norm(name):
+    return re.sub(r'[^a-z0-9]', '', str(name or '').lower())
+
+
+def add_official_additions(bundle, additions=None):
+    """A new patch's hero, augments and items from the official notes, while no collected source lists them (18 Dec 2026).
+
+    Added only on a verified live patch at least the entry's patch, and never over a hero, perk or item a source already
+    supplied, so Statz or Pred.gg replace them as soon as they list them. Statistics, tiers and builds are never added."""
+    official = bundle.get('official', {})
+    live = patch_tuple(official.get('live', {}).get('version'))
+    if official.get('status') != 'verified' or not live:
+        return []
+    added = []
+    for entry in (additions or load_additions()).get('additions', []):
+        floor = patch_tuple(entry.get('patch'))
+        if not floor or live < floor:
+            continue
+        heroes = bundle.setdefault('heroes', {})
+        names = {norm(h.get('display_name') or s) for s, h in heroes.items()}
+        for slug, hero in entry.get('heroes', {}).items():
+            if slug not in heroes and norm(hero.get('display_name')) not in names:
+                heroes[slug] = copy.deepcopy(hero)
+                added.append(('hero', slug))
+        perks = bundle.setdefault('perks', {})
+        names = {norm(v.get('display_name') or v.get('name') or k) for k, v in perks.items()}
+        for key, perk in entry.get('perks', {}).items():
+            if key not in perks and norm(perk.get('display_name')) not in names:
+                perks[key] = copy.deepcopy(perk)
+                added.append(('perk', key))
+        items = bundle.setdefault('items', {})
+        names = {norm(v.get('name') or k) for k, v in items.items()}
+        for key, item in entry.get('items', {}).items():
+            if key not in items and norm(item.get('name')) not in names:
+                items[key] = copy.deepcopy(item)
+                added.append(('item', key))
+    return added
+
+
 def prepare(bundle, data=None):
     """Retain a dated official identity when statistical sources lack the new hero."""
     data = data or load()
@@ -39,6 +89,7 @@ def prepare(bundle, data=None):
         bundle['heroes'][slug]['patch_context'] = copy.deepcopy(data['hero_context'][slug])
     for key, entry in data['perks'].items():
         bundle.setdefault('perks', {}).setdefault(key, copy.deepcopy(entry))
+    add_official_additions(bundle)
 
 
 def apply(bundle, packet, validate, clean, capabilities):
@@ -101,6 +152,15 @@ def apply(bundle, packet, validate, clean, capabilities):
         validate(supplement, bundle)
         for plan in data['plans']:
             g['builds'] = [p for p in g.get('builds', []) if (p['slug'], p['role']) != (plan['slug'], plan['role'])] + [copy.deepcopy(plan)]
+            # A supplement plan's role is selectable like a packet plan's (predecessor_meta.add_planning_roles runs before this
+            # step, so it never saw these plans; Codex VERIFY-7 on PR 281 found Valmont Offlane unselectable). No sample is
+            # created; a role the source already offers keeps its sample and order.
+            hero = bundle.get('heroes', {}).get(plan['slug'])
+            if isinstance(hero, dict) and plan['role'] not in hero.get('roles_order', []):
+                label = 'Experimental editorial planning role' if plan.get('experimental_role') else 'Reviewed planning role'
+                hero.setdefault('roles_order', []).append(plan['role'])
+                hero.setdefault('role_evidence', {})[plan['role']] = '%s (supplement, build review %s)' % (label, build_pass['patch'])
+                hero.setdefault('roles', {}).setdefault(plan['role'], {'status': 'unavailable', 'error': label + '; no Statz role sample in this bracket.'})
         build_pass['summary'] = {k: sum(p.get('patch_review', {}).get('result') == k for p in g['builds']) for k in ('changed', 'checked and retained', 'unresolved')}
     conflicts = [r['id'] for r in receipts if r['status'].startswith('conflict')]
     bundle['patch_support'] = {'patch': data['patch'], 'reviewed_at': data['reviewed_at'], 'source': data['source'],

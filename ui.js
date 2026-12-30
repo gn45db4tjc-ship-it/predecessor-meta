@@ -578,7 +578,7 @@ function sourceScope(key,source){
  statz_hero_pages:(statzDiscontinuedMessage(B,'statz_hero_pages')?statzDiscontinuedMessage(B,'statz_hero_pages')+' ':'')+'Broader dataset · builds by role; pairs and both overall baselines use the hero-wide page pool, not the tier-list role sample.',
  pred_scoped:'Source-declared cohort: '+(c.patch||'patch unavailable')+' · '+(c.bracket_label||'rank unavailable')+' · '+((c.gameModes||[]).join(', ')||'mode unavailable')+'. Cohort identity does not establish complete match coverage.',
  pred_game_data:'Catalog and hero kits, plus separately scoped role/item/matchup observations. Each observation keeps its own cohort; catalog text is not a statistical sample.',
- omeda_heroes:'Hero kits and ability descriptions; no role win-rate sample.',omeda_items:'Item definitions and effects; no purchase win-rate sample.',
+ omeda_heroes:'Hero kits and ability descriptions; no role win-rate sample.',omeda_items:'Item definitions and effects; no purchase win-rate sample.',statz_items:'Every shop item with its slot type, rarity, price, stats and effects; no purchase win-rate sample.',
  steam_publisher_announcements:'Publisher announcements and patch discovery. Announcement dates do not establish that a change is live.'}[key]||'Scope unavailable. Do not assume this source matches the selected rank or patch.';
 }
 function dataView(){
@@ -746,6 +746,7 @@ function buildRulesHTML(){return `<details><summary>How build recommendations wo
 // 2.46.0 (freshness Phase 5): why shown data is old and when the next attempt is, for stale-type labels. The website
 // fills it from its published manifest (static_client.js); elsewhere it is null and labels keep their dates.
 function staleWhyNext(){return null;}
+function siteStoppedLine(){return '';}   // the website replaces it (static_client.js)
 const TIER_ORDER={S:0,A:1,B:2,C:3,D:4},CALCULATED_METHOD_URL='https://github.com/gn45db4tjc-ship-it/predecessor-meta/blob/main/docs/CALCULATED-TIERS.md';
 function calculatedTier(slug,role){try{return E.calculatedTier?.(slug,role)||null;}catch{return null;}}
 function reviewCoversRank(){return !!B?.guidance?.meta_review&&B.guidance.meta_review.bracket===B.bracket?.segment;}
@@ -773,7 +774,7 @@ function metaTierButton(slug,role){
 function metaDecisionHTML(slug,role){
  const r=E.metaReview(slug,role),m=B.guidance?.meta_review;if(!r)return empty('No reviewed tier for this hero and role.');
  const refs=r.ability_keys.map(key=>({hero:slug,key,ability:E.heroes[slug].abilities.find(a=>a.key===key)?.display_name||key}));
- return `${badge(r.status,r.active?'reviewed':'warning')}<p>Reviewed ${esc(date(r.review_reviewed_at||r.reviewed_at))}${r.rechecked_at?` · grade rechecked ${esc(date(r.rechecked_at))}${r.previous_tier?` (was ${esc(r.previous_tier)})`:''}`:''} for ${esc(r.patch)} · ${esc(r.bracket)} Ranked. ${esc(m.scope)}</p><h3>${r.active?'Reviewed':'Previous reviewed'} tier ${esc(r.reviewed_tier)} · ${esc(r.definition)}</h3><p>${esc(r.why)}</p><p><strong>When I would reconsider:</strong> ${esc(r.watch)}</p>${r.evidenceMoved?note('The observed role win rate moved at least 3 percentage points from this review, with at least 500 current games. Recheck this judgment; this is a review trigger, not a significance test.',true):''}<div class="flex">${supportHTML(refs)}</div><div class="divider"></div><h3>Observed evidence stays separate</h3><p>${r.rechecked_at?'At recheck':'At review'}: ${pct(r.evidence.winRate)} · ${games(r.evidence.matches)} · fetched ${esc(date(r.evidence.fetched_at))}. ${link(r.evidence.url,'Review sample source')}</p><p>Latest loaded role sample: ${r.current?pct(r.current.wr)+' · '+games(r.current.played)+' · '+esc(date(r.current.fetched_at))+' · '+link(r.current.url,'Current role source'):'Unavailable for a verified current cohort'}</p><p class="muted">${esc(r.method)}</p><button data-hero="${esc(slug)}" data-role="${role}">Open partners and build</button>`;
+ return `${badge(r.status,r.active?'reviewed':'warning')}<p>Reviewed ${esc(date(r.review_reviewed_at||r.reviewed_at))}${r.rechecked_at?` · grade rechecked ${esc(date(r.rechecked_at))}${r.previous_tier?` (was ${esc(r.previous_tier)})`:''}`:''} for ${esc(r.patch)}${r.sample_source==='statz'?` on Statz's ${esc(r.bracket)} sample${r.judged_patch?` labelled ${esc(r.judged_patch)}`:''}${r.current?.patch&&r.judged_patch&&r.current.patch!==r.judged_patch?`, shown on a sample labelled ${esc(r.current.patch)}`:''}`:''} · ${esc(r.bracket)} Ranked. ${esc(m.scope)}</p><h3>${r.active?'Reviewed':'Previous reviewed'} tier ${esc(r.reviewed_tier)} · ${esc(r.definition)}</h3><p>${esc(r.why)}</p><p><strong>When I would reconsider:</strong> ${esc(r.watch)}</p>${r.evidenceMoved?note('The observed role win rate moved at least 3 percentage points from this review, with at least 500 current games. Recheck this judgment; this is a review trigger, not a significance test.',true):''}<div class="flex">${supportHTML(refs)}</div><div class="divider"></div><h3>Observed evidence stays separate</h3><p>${r.rechecked_at?'At recheck':'At review'}: ${pct(r.evidence.winRate)} · ${games(r.evidence.matches)} · fetched ${esc(date(r.evidence.fetched_at))}. ${link(r.evidence.url,'Review sample source')}</p><p>Latest loaded role sample: ${r.current?pct(r.current.wr)+' · '+games(r.current.played)+' · '+esc(date(r.current.fetched_at))+' · '+link(r.current.url,'Current role source'):'Unavailable for a verified current cohort'}</p><p class="muted">${esc(r.method)}</p><button data-hero="${esc(slug)}" data-role="${role}">Open partners and build</button>`;
 }
 function metaReviewMethod(){
  const m=B.guidance?.meta_review;if(!m)return '';
@@ -781,7 +782,7 @@ function metaReviewMethod(){
 }
 function newHeroPlanningHTML(){
  const rows=Object.values(E.heroes).filter(h=>h.official_kit&&E.roles(h.slug).includes(S.role)&&name(h.slug).toLowerCase().includes(S.query.toLowerCase())&&!E.displayPerformance({slug:h.slug,role:S.role}));
- return rows.length?`<section class="panel"><h2>New hero · planning available</h2>${rows.map(h=>`${heroButton(h.slug,S.role)}<p>Official kit and reviewed starting build. Role statistics, tier and matchup samples are not yet available.</p>`).join('')}</section>`:'';
+ return rows.length?`<section class="panel"><h2>New hero · planning available</h2>${rows.map(h=>`${heroButton(h.slug,S.role)}<p>${E.buildReview(h.slug,S.role)?'Official kit and reviewed starting build.':'Official kit only; no reviewed build yet.'} Role statistics, tier and matchup samples are not yet available.</p>`).join('')}</section>`:'';
 }
 function metaView(){
  const uncollected=B.scoped_statistics&&!B.scoped_statistics.patch&&!B.scoped_statistics.rows?.length&&['failed','unavailable'].includes(B.scoped_statistics.status);
@@ -939,7 +940,7 @@ window.addEventListener('online',()=>{if(local||shared)poll();});
 //  - When it redraws, the focused control and its caret are put back, so nothing typed is lost.
 //  - Every render records the evidence it drew, so a postponed redraw is never lost.
 const TYPING_PAUSE_MS=4000,evidenceView={drawn:null,pending:false,pointer:false,pointerAt:0,lastInput:0,timer:0};
-function evidenceSignature(){try{const e=E.evidenceState(),s=B?.sources?.statz_hero_pages;return JSON.stringify([e.statistics.state,e.mechanics.state,e.verification.state,e.guidance.state,e.advice_mode,connectionLost,navigator.onLine,B?definitionReviewStatus():'',B?E.sourceCurrency({...s,fetched_at:latestStatus?.health?.core_statistics?.updated_at||s?.fetched_at}).state:'']);}catch{return '';}}
+function evidenceSignature(){try{const e=E.evidenceState(),s=B?.sources?.statz_hero_pages;return JSON.stringify([e.statistics.state,e.mechanics.state,e.verification.state,e.guidance.state,e.advice_mode,siteStoppedLine(),connectionLost,navigator.onLine,B?definitionReviewStatus():'',B?E.sourceCurrency({...s,fetched_at:latestStatus?.health?.core_statistics?.updated_at||s?.fetched_at}).state:'']);}catch{return '';}}
 function textEntry(el){return !!el&&(el.tagName==='TEXTAREA'||el.tagName==='INPUT'&&/^(text|search|number|email|url|tel)$/i.test(el.type||'text'));}
 function typingInMain(target){return textEntry(target)&&!!$('#main')?.contains(target)&&Date.now()-evidenceView.lastInput<TYPING_PAUSE_MS;}
 function pointerHeld(){if(evidenceView.pointer&&Date.now()-evidenceView.pointerAt>3000)evidenceView.pointer=false;return evidenceView.pointer;}

@@ -1,0 +1,1268 @@
+{
+ "pass": "1.19 patch-targeted build pass",
+ "reviewed_at": "2026-12-21T04:40:00+00:00",
+ "reviewer": "Claude, 1.19 patch-targeted build pass",
+ "articles": [
+  "1.19",
+  "1.18.2",
+  "1.19.1"
+ ],
+ "plans": [
+  {
+   "plan": "adele/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Adele (1.18.2 General, Iron Rose, Queen’s Garden; 1.19 General, Royal Flourish, Imperial Lash)",
+    "Fist Of Razuul (1.19 General)",
+    "Elafrost (1.19 Frostblade Base Damage)",
+    "Earthshaker (1.18.2 Physical Power)",
+    "Knell (1.19 Armor Steal, Shred Duration)",
+    "Resonant Repair (1.18.2 Resonant Repair)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "adele/support",
+   "result": "changed",
+   "official_changes": [
+    "Adele (1.18.2 General, Iron Rose, Queen’s Garden; 1.19 General, Royal Flourish, Imperial Lash)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health).",
+    "Krix was reworked in 1.19 from flat max health into a basic-attack trade effect, and its damage and health gain are only 40% effective on ranged heroes such as Adele. Krix stays because it remains the most-played Adele support Eternal on Statz Gold+ (1.18 data) and no source yet lists the new Bulk blessing, but its value is lower than before: an early recheck candidate once a 1.19 sample exists."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Cannibalism"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "akeron/jungle",
+   "result": "changed",
+   "official_changes": [
+    "Akeron (1.18.2 Consume; 1.19 Hellfire, Web Lash, Crushing Maw, Consume)",
+    "Elafrost (1.19 Frostblade Base Damage)",
+    "Fist Of Razuul (1.19 General)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)",
+    "Predator (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Predator"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "akeron/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Akeron (1.18.2 Consume; 1.19 Hellfire, Web Lash, Crushing Maw, Consume)",
+    "Fist Of Razuul (1.19 General)",
+    "Nihil (1.18.2 General)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "argus/midlane",
+   "result": "changed",
+   "official_changes": [
+    "Argus (1.18.2 General; 1.19 General, Dread Nova, Ether Crystal, Synaptic Obliterator; 1.19.1 General)",
+    "Azure Core (1.18.2 Spirit Shield Max Mana Scaling; 1.19 Ability Haste)",
+    "Entropy (1.19 Ability Haste, Mana, Magical Penetration, Recipe)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": [
+    "Entropy lost its 400 mana and gained 8 magical penetration in 1.19; its note now says so and the plan keeps it second, behind Azure Core."
+   ]
+  },
+  {
+   "plan": "argus/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "Argus (1.18.2 General; 1.19 General, Dread Nova, Ether Crystal, Synaptic Obliterator; 1.19.1 General)",
+    "Tainted Scepter (1.19 Ability Haste)",
+    "Galaxy Greaves (1.19 Cost, Base Mana Regen, Ability Haste)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "aurora/jungle",
+   "result": "changed",
+   "official_changes": [
+    "Aurora (1.18.2 Frozen Simulacrum, Glacial Charge, Cryoseism; 1.19 General, Frozen Simulacrum, Glacial Charge, Hoarfrost, Boreal Sweep, Cryoseism; 1.19.1 General, Hoarfrost, Cryoseism)",
+    "Magnify (1.19 Ability Haste; 1.19.1 Ability Haste)",
+    "Elafrost (1.19 Frostblade Base Damage)",
+    "Gaia Greaves (1.19 Cost, Health, Ability Haste, Tremor Damage Bonus Health Scaling)",
+    "Spectral Schematics (1.19 Ability Haste)",
+    "Winter's Fury (1.18.2 Active Effect can)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)",
+    "Predator (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Predator"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "aurora/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Aurora (1.18.2 Frozen Simulacrum, Glacial Charge, Cryoseism; 1.19 General, Frozen Simulacrum, Glacial Charge, Hoarfrost, Boreal Sweep, Cryoseism; 1.19.1 General, Hoarfrost, Cryoseism)",
+    "Magnify (1.19 Ability Haste; 1.19.1 Ability Haste)",
+    "Elafrost (1.19 Frostblade Base Damage)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "aurora/support",
+   "result": "changed",
+   "official_changes": [
+    "Aurora (1.18.2 Frozen Simulacrum, Glacial Charge, Cryoseism; 1.19 General, Frozen Simulacrum, Glacial Charge, Hoarfrost, Boreal Sweep, Cryoseism; 1.19.1 General, Hoarfrost, Cryoseism)",
+    "Gaia Greaves (1.19 Cost, Health, Ability Haste, Tremor Damage Bonus Health Scaling)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Cannibalism"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "bayle/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Bayle (1.19 General, Cursed Edge, Dire Howl, Kingslayer)",
+    "Berserker's Axe (1.19 Blitz Bonus Physical Power Scaling)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Knell (1.19 Armor Steal, Shred Duration)",
+    "Resonant Repair (1.18.2 Resonant Repair)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "bayle/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Bayle (1.19 General, Cursed Edge, Dire Howl, Kingslayer)",
+    "Berserker's Axe (1.19 Blitz Bonus Physical Power Scaling)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Knell (1.19 Armor Steal, Shred Duration)",
+    "Resonant Repair (1.18.2 Resonant Repair)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "boris/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Boris (1.18.2 General, Detection Protocol, Primeval Roar; 1.19 General, Detection Protocol, Primeval Roar, Ursine Burst; 1.19.1 Primeval Roar)",
+    "Rapture (1.19 Attack Speed)",
+    "Draconum (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Weald (1.19 per-target cooldown)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "countess/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Countess (1.19 General, Shadow Slip, Eventide, Blade Siphon; 1.19.1 Shadow Slip, Eventide, Blade Siphon)",
+    "Spirit Of Amir (1.19 Ability Haste)",
+    "Lifebinder (1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "countess/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Countess (1.19 General, Shadow Slip, Eventide, Blade Siphon; 1.19.1 Shadow Slip, Eventide, Blade Siphon)",
+    "Noxia (1.19 Ability Haste)",
+    "Lifebinder (1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "countess/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Countess (1.19 General, Shadow Slip, Eventide, Blade Siphon; 1.19.1 Shadow Slip, Eventide, Blade Siphon)",
+    "Noxia (1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Lifebinder (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "crunch/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Crunch (1.18.2 General; 1.19 General, Left Crunch, Right Crunch, Forward Crunch)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Mutilator (1.18.2 Devour Mutilate Damage Modifier; 1.19 Physical Power; 1.19.1 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "crunch/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Crunch (1.18.2 General; 1.19 General, Left Crunch, Right Crunch, Forward Crunch)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Mutilator (1.18.2 Devour Mutilate Damage Modifier; 1.19 Physical Power; 1.19.1 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "dekker/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "Dekker (1.18.2 Photon Disruptor; 1.19 General, Photon Disruptor, Containment Fence, Stasis Bomb, Ion Strike; 1.19.1 General, Stasis Bomb)",
+    "Tainted Scepter (1.19 Ability Haste)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "drongo/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "Drongo (1.19 General, Gag Grenade, Old Rusty, Shrapnel Cannon; 1.19.1 General)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal)",
+    "Weald (1.19 per-target cooldown)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "eden/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "Eden (1.19 General, Tachyon Lance, Axiom Strike, Sidewind, Talon Drive, Limit Break; 1.19.1 General, Tachyon Lance, Axiom Strike, Limit Break, Kindred Light, Benediction)",
+    "Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "feng-mao/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Feng Mao (1.19 General, Hamstring, Reaping Dash, Earth Shatter; 1.19.1 Hamstring, Reaping Dash)",
+    "The Perforator (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Envy (1.19 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "feng-mao/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Feng Mao (1.19 General, Hamstring, Reaping Dash, Earth Shatter; 1.19.1 Hamstring, Reaping Dash)",
+    "The Perforator (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Envy (1.19 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "grim-exe/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "GRIM.exe (1.18.2 General, Displacement Blast; 1.19 General, Displacement Blast; 1.19.1 General)",
+    "Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "gadget/midlane",
+   "result": "changed",
+   "official_changes": [
+    "Gadget (1.18.2 General, Sticky Mine; 1.19 General, Sticky Mine, Security Gate, Seek and Destroy, Tesla Dome; 1.19.1 General)",
+    "Azure Core (1.18.2 Spirit Shield Max Mana Scaling; 1.19 Ability Haste)",
+    "Entropy (1.19 Ability Haste, Mana, Magical Penetration, Recipe)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)",
+    "Auto-Lock Amp (1.18.2 Auto-Lock Amp)"
+   ],
+   "revisions": [
+    "Entropy lost its 400 mana and gained 8 magical penetration in 1.19 (its haste fell from 15 to 10); its note now says so. Repeated ability hits still trigger it, so it stays."
+   ]
+  },
+  {
+   "plan": "gadget/support",
+   "result": "changed",
+   "official_changes": [
+    "Gadget (1.18.2 General, Sticky Mine; 1.19 General, Sticky Mine, Security Gate, Seek and Destroy, Tesla Dome; 1.19.1 General)",
+    "Soulbinder (1.19 Ability Haste)",
+    "Entropy (1.19 Ability Haste, Mana, Magical Penetration, Recipe)",
+    "Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste)",
+    "Spellbreaker (1.19 Ability Haste)",
+    "Auto-Lock Amp (1.18.2 Auto-Lock Amp)"
+   ],
+   "revisions": [
+    "Entropy lost its 400 mana and gained 8 magical penetration in 1.19 (its haste fell from 15 to 10); its note now says so. Repeated ability hits still trigger it, so it stays."
+   ]
+  },
+  {
+   "plan": "gideon/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Gideon (1.18.2 General; 1.19 General, Cosmic Power, Cosmic Rift, Torn Space, Void Breach; 1.19.1 General)",
+    "Azure Core (1.18.2 Spirit Shield Max Mana Scaling; 1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Soulbearer (1.18.2 Anima Shield, Anima Shield Magical Power Scaling, Anima Shield Max Mana Scaling)",
+    "Phylactery (1.18.2 Phylactery)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "greystone/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Greystone (1.19 General, Sacred Oath, Stone Forged Soul; 1.19.1 Sacred Oath)",
+    "Overlord (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Aegis Of Agawar (1.19 Bludgeon Bonus Health to Physical Power Scaling)",
+    "Savage Strikes (1.18.2 Savage Strikes)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "greystone/offlane",
+   "result": "changed",
+   "official_changes": [
+    "Greystone (1.19 General, Sacred Oath, Stone Forged Soul; 1.19.1 Sacred Oath)",
+    "Overlord (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Aegis Of Agawar (1.19 Bludgeon Bonus Health to Physical Power Scaling)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Cannibalism"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "grux/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Grux (1.19 General, Smash ’n Grab, Stampede, Double Pain, Warlord’s Challenge; 1.19.1 Smash ’n Grab, Stampede)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Mutilator (1.18.2 Devour Mutilate Damage Modifier; 1.19 Physical Power; 1.19.1 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "grux/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Grux (1.19 General, Smash ’n Grab, Stampede, Double Pain, Warlord’s Challenge; 1.19.1 Smash ’n Grab, Stampede)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Mutilator (1.18.2 Devour Mutilate Damage Modifier; 1.19 Physical Power; 1.19.1 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "howitzer/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Howitzer (1.18.2 General, H11 Cluster Grenades, Make It Rain; 1.19 General, R2000 Missile, Land Mine, H11 Cluster Grenades; 1.19.1 General, H11 Cluster Grenades)",
+    "Noxia (1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "iggy-scorch/offlane",
+   "result": "changed",
+   "official_changes": [
+    "Iggy & Scorch (1.18.2 General, Oil Spill; 1.19 General, Flame Turret, Oil Spill, Molotov, Inferno; 1.19.1 General, Flame Turret, Oil Spill, Molotov)",
+    "Entropy (1.19 Ability Haste, Mana, Magical Penetration, Recipe)",
+    "Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)"
+   ],
+   "revisions": [
+    "Entropy lost its 400 mana and gained 8 magical penetration in 1.19; its note no longer claims mana. Repeated turret and oil hits still trigger it, so it stays."
+   ]
+  },
+  {
+   "plan": "iggy-scorch/midlane",
+   "result": "changed",
+   "official_changes": [
+    "Iggy & Scorch (1.18.2 General, Oil Spill; 1.19 General, Flame Turret, Oil Spill, Molotov, Inferno; 1.19.1 General, Flame Turret, Oil Spill, Molotov)",
+    "Entropy (1.19 Ability Haste, Mana, Magical Penetration, Recipe)",
+    "Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)"
+   ],
+   "revisions": [
+    "Entropy lost its 400 mana and gained 8 magical penetration in 1.19 (its haste fell from 15 to 10); its note now says so. Repeated ability hits still trigger it, so it stays."
+   ]
+  },
+  {
+   "plan": "ikra/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Ikra (1.18.2 General, Hydroclasm, Genesis; 1.19 General, Narcosis, Hydroclasm, Brine; 1.19.1 Narcosis)",
+    "Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste)",
+    "Prophecy (1.19 Ability Haste; 1.19.1 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "kaelen/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Kaelen (1.18.2 General, Heart Of Ice, Razorstorm, Winter’s Pursuit, Frostfall; 1.19 General, Heart of Ice, Razorstorm, Winter’s Pursuit, Rimefang, Frostfall)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Forticus (1.18.2 Cost, Immovable Shield Max Health Scaling, Immovable Shield Duration, Immovable Cooldown, Swell Base Health Gain, Swell Movement Speed; 1.19 Health, Tenacity)",
+    "Aegis Of Agawar (1.19 Bludgeon Bonus Health to Physical Power Scaling)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "kallari/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Kallari (1.19 General, Crippling Dagger, Guillotine)",
+    "The Perforator (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Envy (1.19 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "khaimera/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Khaimera (1.19 General, Unleash, Ambush, Cull; 1.19.1 Ambush)",
+    "Overlord (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Draconum (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Savage Strikes (1.18.2 Savage Strikes)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "khaimera/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Khaimera (1.19 General, Unleash, Ambush, Cull; 1.19.1 Ambush)",
+    "Overlord (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Draconum (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Savage Strikes (1.18.2 Savage Strikes)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "kira/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "Kira (1.19 General, Dusk, Shadow Glide, Mercy; 1.19.1 General, Dusk)",
+    "Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Weald (1.19 per-target cooldown)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "kwang/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Kwang (1.19 General, Judgement of the Heavens, Surge of the Heavens, Fury of the Heavens)",
+    "Spirit Of Amir (1.19 Ability Haste)",
+    "Oathkeeper (1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Nihil (1.18.2 General)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "kwang/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Kwang (1.19 General, Judgement of the Heavens, Surge of the Heavens, Fury of the Heavens)",
+    "Magnify (1.19 Ability Haste; 1.19.1 Ability Haste)",
+    "Oathkeeper (1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Nihil (1.18.2 General)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "legion/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "Legion (1.18.2 Ballistic Calibration, K-75 Storm Rifle, Orbital Sanction; 1.19 General, Saturation Charge, Rally Point, Orbital Sanction; 1.19.1 General)",
+    "The Perforator (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Scorched Earth (1.18.2 Scorched Earth)",
+    "Savage Strikes (1.18.2 Savage Strikes)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "legion/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Legion (1.18.2 Ballistic Calibration, K-75 Storm Rifle, Orbital Sanction; 1.19 General, Saturation Charge, Rally Point, Orbital Sanction; 1.19.1 General)",
+    "The Perforator (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Scorched Earth (1.18.2 Scorched Earth)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "lt-belica/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Lt. Belica (1.18.2 General; 1.19 General, Seismic Assault, Void Bomb, Neural Disruptor; 1.19.1 General, Seismic Assault, Void Bomb)",
+    "Noxia (1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "lt-belica/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "Lt. Belica (1.18.2 General; 1.19 General, Seismic Assault, Void Bomb, Neural Disruptor; 1.19.1 General, Seismic Assault, Void Bomb)",
+    "Tainted Scepter (1.19 Ability Haste)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "maco/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "Maco (1.19 General, Maco Gift!, Maco Fly!, Maco Sparkle!, Maco Strike!; 1.19.1 Maco Gift!, Maco Sparkle!)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "morigesh/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Morigesh (1.18.2 General; 1.19 General, Pestilence, Hive, Mark)",
+    "Lifebinder (1.19 Ability Haste)",
+    "Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)",
+    "Soulbearer (1.18.2 Anima Shield, Anima Shield Magical Power Scaling, Anima Shield Max Mana Scaling)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "mourn/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "Mourn (1.18.2 Contagion; 1.19 General, Contagion, Beguile, Abduct)",
+    "Hexbound Bracers (1.18.2 Ability Haste)",
+    "Astral Catalyst (1.19 Ability Haste)",
+    "Knell (1.19 Armor Steal, Shred Duration)",
+    "Resonant Repair (1.18.2 Resonant Repair)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "murdock/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "Murdock (1.19 General, The Enforcer, Static Trap, Buckshot; 1.19.1 General)",
+    "Storm Breaker (1.19 Cost, Magical Power, Recipe, Electric Momentum; 1.19.1 Cost)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "muriel/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "Muriel (1.18.2 General; 1.19 General, Consecrated Ground, Alacrity, Serenity, Reversal of Fortune; 1.19.1 Serenity, Reversal of Fortune)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "narbash/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "Narbash (1.18.2 General, March, Song Of My People; 1.19 General, March!, Song of My People, Thunk, Crash Bang Boom!; 1.19.1 Thunk)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "neon/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "phase/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "Phase (1.19 General, Energy Lance, Psychic Flare; 1.19.1 Energy Lance)",
+    "Galaxy Greaves (1.19 Cost, Base Mana Regen, Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "rampage/jungle",
+   "result": "changed",
+   "official_changes": [
+    "Rampage (1.18.2 General, Rumble, Behemoth; 1.19 General, Boulder Throw, Rumble, Pounce, Behemoth; 1.19.1 Boulder Throw)",
+    "Overlord (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Rapture (1.19 Attack Speed)",
+    "Cursed Scroll (1.19 Curse of Pain Max Health Scaling)",
+    "Aegis Of Agawar (1.19 Bludgeon Bonus Health to Physical Power Scaling)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)",
+    "Predator (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Predator"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "rampage/offlane",
+   "result": "changed",
+   "official_changes": [
+    "Rampage (1.18.2 General, Rumble, Behemoth; 1.19 General, Boulder Throw, Rumble, Pounce, Behemoth; 1.19.1 Boulder Throw)",
+    "Elafrost (1.19 Frostblade Base Damage)",
+    "Overlord (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Aegis Of Agawar (1.19 Bludgeon Bonus Health to Physical Power Scaling)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Cannibalism"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "renna/midlane",
+   "result": "changed",
+   "official_changes": [
+    "Renna (1.18.2 General; 1.19 General, Echoes of the Damned, Mortal Coil, Stupor, Soulfire, Abyssal Rift)",
+    "Entropy (1.19 Ability Haste, Mana, Magical Penetration, Recipe)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": [
+    "Entropy lost its 400 mana and gained 8 magical penetration in 1.19 (its haste fell from 15 to 10); its note now says so. Repeated ability hits still trigger it, so it stays."
+   ]
+  },
+  {
+   "plan": "revenant/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "Revenant (1.18.2 General, Fate, Reckoning; 1.19 General, Fate, Obliterate, Scar, Hellfire Rounds, Reckoning; 1.19.1 General, Scar)",
+    "Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "riktor/jungle",
+   "result": "changed",
+   "official_changes": [
+    "Riktor (1.18.2 General, Electrocute, Riplash; 1.19 General, Shock Therapy, Electrocute, Riplash; 1.19.1 Shock Therapy)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)",
+    "Predator (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Predator"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "riktor/support",
+   "result": "changed",
+   "official_changes": [
+    "Riktor (1.18.2 General, Electrocute, Riplash; 1.19 General, Shock Therapy, Electrocute, Riplash; 1.19.1 Shock Therapy)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Cannibalism"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "riktor/offlane",
+   "result": "changed",
+   "official_changes": [
+    "Riktor (1.18.2 General, Electrocute, Riplash; 1.19 General, Shock Therapy, Electrocute, Riplash; 1.19.1 Shock Therapy)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Cannibalism"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "scarlett/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Scarlett (1.18.2 General, Minuet; 1.19 Last Light, Ashen Vow, First Intent, Swan Song; 1.19.1 Ashen Vow)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Mutilator (1.18.2 Devour Mutilate Damage Modifier; 1.19 Physical Power; 1.19.1 Physical Power)",
+    "Knell (1.19 Armor Steal, Shred Duration)",
+    "Resonant Repair (1.18.2 Resonant Repair)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "scarlett/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Scarlett (1.18.2 General, Minuet; 1.19 Last Light, Ashen Vow, First Intent, Swan Song; 1.19.1 Ashen Vow)",
+    "Earthshaker (1.18.2 Physical Power)",
+    "The Perforator (1.19 Physical Power; 1.19.1 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "serath/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Serath (1.19 General, Heaven’s Fury, Ascend, Chastise, Heresy; 1.19.1 General, Heaven’s Fury, Ascend, Chastise, Heresy)",
+    "Storm Breaker (1.19 Cost, Magical Power, Recipe, Electric Momentum; 1.19.1 Cost)",
+    "Draconum (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Weald (1.19 per-target cooldown)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "serath/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Serath (1.19 General, Heaven’s Fury, Ascend, Chastise, Heresy; 1.19.1 General, Heaven’s Fury, Ascend, Chastise, Heresy)",
+    "Storm Breaker (1.19 Cost, Magical Power, Recipe, Electric Momentum; 1.19.1 Cost)",
+    "Draconum (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Savage Strikes (1.18.2 Savage Strikes)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "sevarog/jungle",
+   "result": "changed",
+   "official_changes": [
+    "Sevarog (1.18.2 Siphon, Subjugate, Colossal Blow; 1.19 General, Siphon, Subjugate, Phantom Rush, Colossal Blow; 1.19.1 Subjugate, Phantom Rush)",
+    "Fist Of Razuul (1.19 General)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)",
+    "Predator (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Predator"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "sevarog/offlane",
+   "result": "changed",
+   "official_changes": [
+    "Sevarog (1.18.2 Siphon, Subjugate, Colossal Blow; 1.19 General, Siphon, Subjugate, Phantom Rush, Colossal Blow; 1.19.1 Subjugate, Phantom Rush)",
+    "Fist Of Razuul (1.19 General)",
+    "Gaia Greaves (1.19 Cost, Health, Ability Haste, Tremor Damage Bonus Health Scaling)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Cannibalism"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "shinbi/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Shinbi (1.18.2 Line Tempo, Rushing Beat; 1.19 General, Line Tempo, Circle Rhythm, Rushing Beat, All-Kill!; 1.19.1 Line Tempo, Rushing Beat, All-Kill!)",
+    "Spirit Of Amir (1.19 Ability Haste)",
+    "Oathkeeper (1.19 Ability Haste)",
+    "Magnify (1.19 Ability Haste; 1.19.1 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "shinbi/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Shinbi (1.18.2 Line Tempo, Rushing Beat; 1.19 General, Line Tempo, Circle Rhythm, Rushing Beat, All-Kill!; 1.19.1 Line Tempo, Rushing Beat, All-Kill!)",
+    "Oathkeeper (1.19 Ability Haste)",
+    "Magnify (1.19 Ability Haste; 1.19.1 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "skylar/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "Skylar (1.18.2 General; 1.19 General, Starfire, Plasma Grenade, Air Assault, Hypercharge, Atomiser; 1.19.1 General, Plasma Grenade, Air Assault, Atomiser)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "sparrow/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "Sparrow (1.19 General, Heartpiercer, Hail of Arrows, Piercing Shot; 1.19.1 General, Piercing Shot)",
+    "Storm Breaker (1.19 Cost, Magical Power, Recipe, Electric Momentum; 1.19.1 Cost)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal)",
+    "Sun Shards (1.19 Sun Shards)",
+    "Weald (1.19 per-target cooldown)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "steel/offlane",
+   "result": "changed",
+   "official_changes": [
+    "Steel (1.19 General, Bull Rush, Force Shield, Shield Bash, Shield Slam; 1.19.1 Shield Bash, Shield Slam)",
+    "Fist Of Razuul (1.19 General)",
+    "Heavy Metal (1.19 Heavy Metal)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Cannibalism"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "steel/support",
+   "result": "changed",
+   "official_changes": [
+    "Steel (1.19 General, Bull Rush, Force Shield, Shield Bash, Shield Slam; 1.19.1 Shield Bash, Shield Slam)",
+    "Gaia Greaves (1.19 Cost, Health, Ability Haste, Tremor Damage Bonus Health Scaling)",
+    "Heavy Metal (1.19 Heavy Metal)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Cannibalism"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "steel/jungle",
+   "result": "changed",
+   "official_changes": [
+    "Steel (1.19 General, Bull Rush, Force Shield, Shield Bash, Shield Slam; 1.19.1 Shield Bash, Shield Slam)",
+    "Heavy Metal (1.19 Heavy Metal)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)",
+    "Predator (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Predator"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "terra/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Terra (1.19 General, Ruthless Assault, Highland Hurl, Wild Rush)",
+    "Elafrost (1.19 Frostblade Base Damage)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "terra/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Terra (1.19 General, Ruthless Assault, Highland Hurl, Wild Rush)",
+    "Elafrost (1.19 Frostblade Base Damage)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "the-fey/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "The Fey (1.18.2 General, Bramble Patch, Fly Trap; 1.19 General, Bramble Patch, Harvest Nettles, Fly Trap; 1.19.1 General, Bramble Patch, Fly Trap)",
+    "Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "the-fey/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "The Fey (1.18.2 General, Bramble Patch, Fly Trap; 1.19 General, Bramble Patch, Harvest Nettles, Fly Trap; 1.19.1 General, Bramble Patch, Fly Trap)",
+    "Galaxy Greaves (1.19 Cost, Base Mana Regen, Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "twinblast/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "TwinBlast (1.18.2 General, Vaporize; 1.19 General, Lunari 4.0, Vaporize, Vortex Grenade, Ventilate; 1.19.1 General, Vaporize, Vortex Grenade, Ventilate)",
+    "Tainted Rounds (1.19 Cost)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "wraith/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Wraith (1.18.2 General; 1.19 General, The Neutralizer, Peekaboo!, Knock, Knock!; 1.19.1 The Neutralizer, Knock, Knock!)",
+    "The Perforator (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Sniper's Bounty (1.19.1 Sniper’s Bounty)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "wraith/carry",
+   "result": "checked and retained",
+   "official_changes": [
+    "Wraith (1.18.2 General; 1.19 General, The Neutralizer, Peekaboo!, Knock, Knock!; 1.19.1 The Neutralizer, Knock, Knock!)",
+    "Envy (1.19 Physical Power)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "wukong/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Wukong (1.18.2 Ruyi Jingu Bang, Pole Vault, 84,000 Hairs; 1.19 General, Cyclebreaker, Force Push)",
+    "The Perforator (1.19 Physical Power; 1.19.1 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "yin/jungle",
+   "result": "changed",
+   "official_changes": [
+    "Yin (1.19 General, Silksong, Lash Kick, Backlash, Quelling Gale; 1.19.1 Backlash)",
+    "Storm Breaker (1.19 Cost, Magical Power, Recipe, Electric Momentum; 1.19.1 Cost)",
+    "Onixian Quiver (1.18.2 Lifesteal changed to 7% Omnivamp., General)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Storm of Salvation (1.19 Storm of Salvation)",
+    "Weald (1.19 per-target cooldown)"
+   ],
+   "revisions": [
+    "Onixian Quiver's 7% lifesteal became 7% omnivamp in 1.18.2, which favours melee Yin; its note now says omnivamp."
+   ]
+  },
+  {
+   "plan": "yin/offlane",
+   "result": "changed",
+   "official_changes": [
+    "Yin (1.19 General, Silksong, Lash Kick, Backlash, Quelling Gale; 1.19.1 Backlash)",
+    "Storm Breaker (1.19 Cost, Magical Power, Recipe, Electric Momentum; 1.19.1 Cost)",
+    "Onixian Quiver (1.18.2 Lifesteal changed to 7% Omnivamp., General)",
+    "Demolisher (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Storm of Salvation (1.19 Storm of Salvation)",
+    "Weald (1.19 per-target cooldown)"
+   ],
+   "revisions": [
+    "Onixian Quiver's 7% lifesteal became 7% omnivamp in 1.18.2, which favours melee Yin; its note now says omnivamp."
+   ]
+  },
+  {
+   "plan": "yurei/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Yurei (1.19 General, Anima Burst, Whispering Echoes, Soulstorm; 1.19.1 Anima Burst, Soulstorm)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)",
+    "Mutilator (1.18.2 Devour Mutilate Damage Modifier; 1.19 Physical Power; 1.19.1 Physical Power)",
+    "Knell (1.19 Armor Steal, Shred Duration)",
+    "Resonant Repair (1.18.2 Resonant Repair)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "zarus/jungle",
+   "result": "checked and retained",
+   "official_changes": [
+    "Zarus (1.18.2 Spear Of Nyr; 1.19 General, Barricade, Spear of Nyr; 1.19.1 Barricade)",
+    "Berserker's Axe (1.19 Blitz Bonus Physical Power Scaling)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "zarus/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Zarus (1.18.2 Spear Of Nyr; 1.19 General, Barricade, Spear of Nyr; 1.19.1 Barricade)",
+    "Mutilator (1.18.2 Devour Mutilate Damage Modifier; 1.19 Physical Power; 1.19.1 Physical Power)",
+    "Basilisk (1.19 Physical Power; 1.19.1 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "zinx/offlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Zinx (1.18.2 Ricochet, Neural Regenesis; 1.19 General, Ricochet, Bad Medicine, Infuse; 1.19.1 Ricochet, Infuse)",
+    "Prophecy (1.19 Ability Haste; 1.19.1 Ability Haste)",
+    "Magnify (1.19 Ability Haste; 1.19.1 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "zinx/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "Zinx (1.18.2 Ricochet, Neural Regenesis; 1.19 General, Ricochet, Bad Medicine, Infuse; 1.19.1 Ricochet, Infuse)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "zinx/carry",
+   "result": "changed",
+   "official_changes": [
+    "Zinx (1.18.2 Ricochet, Neural Regenesis; 1.19 General, Ricochet, Bad Medicine, Infuse; 1.19.1 Ricochet, Infuse)",
+    "Prophecy (1.19 Ability Haste; 1.19.1 Ability Haste)",
+    "Spectra (1.19 Cost, Attack Speed, Physical Power, Movement Speed, Ability Haste, Recipe and 3 more; 1.19.1 Prisma Damage per Level)",
+    "Orion (1.19 Ability Haste)",
+    "Magnify (1.19 Ability Haste; 1.19.1 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Spellbreaker (1.19 Ability Haste)",
+    "Weald (1.19 per-target cooldown)"
+   ],
+   "revisions": [
+    "Spectra was soft-reworked in 1.19 (no haste, on-hit and cooldown effect removed; 40% attack speed, 30 physical power, 4% movement speed and a third-hit magical Prisma that scales to 2x on low-health targets; 1.19.1 cut Prisma to +3 per level). The note and the reasoning are rewritten; it stays because the official note positions it as a first buy for on-hit heroes, which carry Zinx is."
+   ]
+  },
+  {
+   "plan": "akeron/support",
+   "result": "unresolved",
+   "official_changes": [
+    "Akeron (1.18.2 Consume; 1.19 Hellfire, Web Lash, Crushing Maw, Consume)",
+    "Galaxy Greaves (1.19 Cost, Base Mana Regen, Ability Haste)",
+    "Krix (1.18.2 bug fix; 1.19 rework, with Bulk and Thick Hide replacing two blessings)",
+    "Regenerative Tissue (removed in 1.19)"
+   ],
+   "revisions": [
+    "Krix was reworked in 1.19 and its Regenerative Tissue and Predator blessings were removed; the plan keeps Krix and takes Voracity and Cannibalism, the surviving blessings that match the old roles (sustain between trades, permanent health)."
+   ],
+   "blessings": {
+    "before": [
+     "Regenerative Tissue",
+     "Cannibalism"
+    ],
+    "after": [
+     "Voracity",
+     "Cannibalism"
+    ]
+   }
+  },
+  {
+   "plan": "grim-exe/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "GRIM.exe (1.18.2 General, Displacement Blast; 1.19 General, Displacement Blast; 1.19.1 General)",
+    "Storm Breaker (1.19 Cost, Magical Power, Recipe, Electric Momentum; 1.19.1 Cost)",
+    "Terminus (1.18.2 Shield Total Physical Power Scaling; 1.19.1 Lifesteal)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Weald (1.19 per-target cooldown)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "wraith/support",
+   "result": "checked and retained",
+   "official_changes": [
+    "Wraith (1.18.2 General; 1.19 General, The Neutralizer, Peekaboo!, Knock, Knock!; 1.19.1 The Neutralizer, Knock, Knock!)",
+    "Galaxy Greaves (1.19 Cost, Base Mana Regen, Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "wukong/offlane",
+   "result": "unresolved",
+   "official_changes": [
+    "Wukong (1.18.2 Ruyi Jingu Bang, Pole Vault, 84,000 Hairs; 1.19 General, Cyclebreaker, Force Push)",
+    "Mutilator (1.18.2 Devour Mutilate Damage Modifier; 1.19 Physical Power; 1.19.1 Physical Power)",
+    "The Perforator (1.19 Physical Power; 1.19.1 Physical Power)"
+   ],
+   "revisions": []
+  },
+  {
+   "plan": "valmont/midlane",
+   "result": "checked and retained",
+   "official_changes": [
+    "Valmont (1.18.2 General; 1.19 Rupture, Blood Bound, Arterial Grip)",
+    "Azure Core (1.18.2 Spirit Shield Max Mana Scaling; 1.19 Ability Haste)",
+    "Megacosm (1.18.2 Recipe, Disintegrate, General; 1.19 Ability Haste)",
+    "Caustica (1.19 Magical Power; 1.19.1 Magical Power)",
+    "Soulbearer (1.18.2 Anima Shield, Anima Shield Magical Power Scaling, Anima Shield Max Mana Scaling)",
+    "Phylactery (1.18.2 Phylactery)"
+   ],
+   "revisions": []
+  }
+ ]
+}
