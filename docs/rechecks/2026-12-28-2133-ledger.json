@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "title": "Scheduled recheck, 28 Dec 2026 21:33 UTC (weekly pass 2026-W52)",
+  "reviewed_at": "2026-12-28T21:40:00+00:00",
+  "reviewer": "Claude, scheduled recheck runner (Predecessor Meta rechecks, cloud routine)",
+  "scope": "Weekly backstop for 2026-W52 together with every item in the live queue, against the live bundles published 2026-12-28T18:35:46+00:00 (publish run 52358787514, tool 2.59.0; collection 2026-12-28 about 12:27-12:30 CST). Gold+ withheld grades: Countess Midlane and Zinx Support (statistics moved), both rechecked and kept. Gold+ inactive plans: Adele Support only, unresolved (Dawnstar text split differently on Gold+ and Diamond+). Other ranks: Bronze+, Silver+, Platinum+ and Master+ have every plan active; Diamond+ has only Adele Support inactive; Paragon+ has every plan inactive because Statz stopped publishing Paragon+ after 1.18 and Pred.gg failed, so it has no current mechanics text (unresolved, nothing to compare). Grades outside Gold+ show 'Review covers a different cohort' by design. patch-change:17b9782d8e51fc needs the one-time 1.19 strategy review (packet patch 1.18) and stays queued. Not a full review.",
+  "standard": "docs/RECHECK-RUNNER.md and the 2.34 / 27 Sep grade standard: a grade moves one step at most, a drop without a kit reason needs the 95% interval to exclude the review rate, a high rate alone never raises a grade; a plan's preconditions change only from current live text.",
+  "entries": [
+    {
+      "kind": "grade",
+      "slug": "countess",
+      "role": "midlane",
+      "queue_id": "grade-moved:countess/midlane",
+      "verdict": "checked and retained",
+      "old_tier": "C",
+      "tier": "C",
+      "reason": "Statz Gold+ 1.19 midlane: 46.6% over 667 games (95% interval 42.9 to 50.4) against 50.6% over 427 at the 24 Dec review; role average 51.3%. The interval excludes the review rate and sits below the role average, which supports C. C is the lowest grade, so the drop rule cannot move it. Evidence, watch and rechecked_at updated.",
+      "limitation": "Statz is a broad cohort; the sample is cumulative over 1.19 and includes the games of the 24 Dec sample. No in-game test.",
+      "figures": {
+        "winRate": 46.63,
+        "wonGames": 311,
+        "matches": 667,
+        "interval95": [
+          42.9,
+          50.4
+        ],
+        "role_average": 51.3,
+        "review_winRate": 50.59,
+        "review_matches": 427
+      },
+      "reviewed_at": "2026-12-28T21:40:00+00:00",
+      "sources": [
+        {
+          "url": "https://statz.gg/predecessor/heroes/countess/build/midlane/gold",
+          "fetched_at": "2026-12-28T12:27:26-06:00"
+        },
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+          "fetched_at": "2026-12-28T12:27:07-06:00"
+        }
+      ]
+    },
+    {
+      "kind": "grade",
+      "slug": "zinx",
+      "role": "support",
+      "queue_id": "grade-moved:zinx/support",
+      "verdict": "checked and retained",
+      "old_tier": "A",
+      "tier": "A",
+      "reason": "Statz Gold+ 1.19 support: 52.2% over 1,017 games (95% interval 49.1 to 55.3) against 55.5% over 546 at the 24 Dec raise; role average 50.2%. The drop rule would allow B (the interval excludes 55.5%), but it does not require it: she is still above the support average and above Lt. Belica (51.8%) and Phase (51.2%), which hold A, and the 1.19 kit reasons for the raise (Infuse heal, Ricochet stun, Bad Medicine slow) are unchanged. Kept at A with a watch line saying when she drops.",
+      "limitation": "The interval now reaches the role average, so the rate no longer backs the raise on its own; the grade leans on the kit reasons. Statz is a broad cohort. No in-game test.",
+      "figures": {
+        "winRate": 52.21,
+        "wonGames": 531,
+        "matches": 1017,
+        "interval95": [
+          49.1,
+          55.3
+        ],
+        "role_average": 50.2,
+        "review_winRate": 55.49,
+        "review_matches": 546
+      },
+      "reviewed_at": "2026-12-28T21:40:00+00:00",
+      "sources": [
+        {
+          "url": "https://statz.gg/predecessor/heroes/zinx/build/support/gold",
+          "fetched_at": "2026-12-28T12:27:17-06:00"
+        },
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+          "fetched_at": "2026-12-28T12:27:07-06:00"
+        }
+      ]
+    },
+    {
+      "kind": "plan",
+      "slug": "adele",
+      "role": "support",
+      "queue_id": "plan-mechanics:adele/support",
+      "verdict": "unresolved",
+      "reason": "The engine reports Item Dawnstar changed on Gold+ and Diamond+ only. The words are the same: on those two ranks no hero page used Dawnstar in the 28 Dec 2026 collection, so it came from the Statz items page, whose parser split the second effect as condition 'On' and text starting 'Immobilizing Heroes:'. Bronze+, Silver+, Platinum+ and Master+ read it from hero pages as condition 'On Immobilizing Heroes:', which matches the plan. The plan's reasoning holds. Re-pinning to the Gold+ split would make the plan inactive on four ranks to activate it on two, and a source reconciliation entry accepts only pred.gg sources, so the precondition is left as it is and the plan stays inactive on Gold+ and Diamond+.",
+      "limitation": "Needs a parser fix in the Statz items-page reader (statz_parse_items) or a Gold+ hero page that uses Dawnstar; either is outside a review pass. Paragon+ has no current text at all.",
+      "mechanics_checked": [
+        "Dawnstar stats and both effects on all seven live bundles"
+      ],
+      "text_changed": [],
+      "reviewed_at": "2026-12-28T21:40:00+00:00",
+      "sources": [
+        {
+          "url": "https://statz.gg/predecessor/items",
+          "fetched_at": "2026-12-28T12:27:12-06:00"
+        },
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+          "fetched_at": "2026-12-28T12:27:07-06:00"
+        }
+      ]
+    },
+    {
+      "kind": "mechanics",
+      "section": "patch",
+      "key": "patch-change:17b9782d8e51fc",
+      "queue_id": "patch-change:17b9782d8e51fc",
+      "verdict": "unresolved",
+      "reason": "Guidance packet patch is 1.18 and the live patch is 1.19. Clearing it needs the one-time 1.19 strategy review (notes, counters, compositions, pools), which a routine recheck does not do. Gold+ grades and build plans are already on 1.19.",
+      "limitation": "Stays queued until that review is authorized and merged.",
+      "reviewed_at": "2026-12-28T21:40:00+00:00",
+      "sources": [
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+          "fetched_at": "2026-12-28T12:27:07-06:00"
+        }
+      ]
+    },
+    {
+      "kind": "mechanics",
+      "section": "weekly",
+      "key": "weekly:2026-W52",
+      "queue_id": "weekly:2026-W52",
+      "verdict": "unresolved",
+      "reason": "Weekly backstop: every withheld grade and inactive plan on every rank was listed through the engine (grades: Countess Midlane, Zinx Support on Gold+; plans: Adele Support on Gold+ and Diamond+, all 115 on Paragon+). Paragon+ has no current Statz or Pred.gg text (Statz discontinued Paragon+ after 1.18; Pred.gg 'no structured page responses found'), so its plans cannot be compared. Logged so the weekly item clears.",
+      "limitation": "Paragon+ stays without current mechanics until a source publishes it.",
+      "reviewed_at": "2026-12-28T21:40:00+00:00",
+      "sources": [
+        {
+          "url": "https://www.predecessorgame.com/en-US/news/patch-notes/PatchNotes_1.19",
+          "fetched_at": "2026-12-28T12:27:07-06:00"
+        }
+      ]
+    }
+  ]
+}

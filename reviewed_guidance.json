@@ -47875,7 +47875,7 @@
           "role": "midlane",
           "tier": "C",
           "why": "Shadow Slip and Blade Siphon support short trades; Feast converts a target after two ability hits apply Haemorrhage.",
-          "watch": "Kept at C for 1.19: the official 1.18.2, 1.19 and 1.19.1 changes and the first Statz Gold+ 1.19 sample (50.6% over 427 Gold+ midlane games, 95% interval 45.9 to 55.3, role average 51.3%) do not point the same way strongly enough to move it.",
+          "watch": "Kept at C on the 28 Dec 2026 recheck: the Statz Gold+ 1.19 sample collected 28 Dec 2026 (46.6% over 667 Gold+ midlane games, 95% interval 42.9 to 50.4, role average 51.3%) has fallen below the 50.6% of the 24 Dec review, which points the same way as C; C is already the lowest grade, so nothing moves.",
           "ability_keys": [
             "RMB",
             "Q",
@@ -47883,13 +47883,14 @@
             "Passive"
           ],
           "evidence": {
-            "winRate": 50.585480093676814,
-            "wonGames": 216,
-            "matches": 427,
+            "winRate": 46.63,
+            "wonGames": 311,
+            "matches": 667,
             "url": "https://statz.gg/predecessor/heroes/countess/build/midlane/gold",
-            "fetched_at": "2026-12-23T12:18:09-06:00",
+            "fetched_at": "2026-12-28T12:27:26-06:00",
             "patch": "1.19"
-          }
+          },
+          "rechecked_at": "2026-12-28T21:40:00+00:00"
         },
         {
           "slug": "crunch",
@@ -49039,20 +49040,21 @@
           "role": "support",
           "tier": "A",
           "why": "Infuse heals a damaged ally, Ricochet can create a catch, and Neural Regenesis protects a planned fight.",
-          "watch": "Raised from B: on the first Statz Gold+ 1.19 sample (55.5% over 546 Gold+ support games, 95% interval 51.3 to 59.6, role average 50.1%) she is well above the support average, and 1.19 raised Infuse's heal and lengthened Ricochet's stun and Bad Medicine's slow.",
+          "watch": "Raised from B on 24 Dec 2026, when she was well above the support average and 1.19 raised Infuse's heal and lengthened Ricochet's stun and Bad Medicine's slow. Kept at A on the 28 Dec 2026 recheck: the Statz Gold+ 1.19 sample collected 28 Dec 2026 (52.2% over 1,017 Gold+ support games, 95% interval 49.1 to 55.3, role average 50.2%) is lower than at the raise and its interval now reaches the role average, so the rate alone would no longer raise her; she still sits above the average and above Lt. Belica and Phase, which hold A, and the 1.19 buffs stand. Drops to B if the interval falls to the role average or below.",
           "ability_keys": [
             "RMB",
             "Q",
             "R"
           ],
           "evidence": {
-            "winRate": 55.494505494505496,
-            "wonGames": 303,
-            "matches": 546,
+            "winRate": 52.21,
+            "wonGames": 531,
+            "matches": 1017,
             "url": "https://statz.gg/predecessor/heroes/zinx/build/support/gold",
-            "fetched_at": "2026-12-23T12:18:02-06:00",
+            "fetched_at": "2026-12-28T12:27:17-06:00",
             "patch": "1.19"
-          }
+          },
+          "rechecked_at": "2026-12-28T21:40:00+00:00"
         },
         {
           "slug": "kaelen",
@@ -60798,6 +60800,21 @@
         "scope": "The weekly backstop for 2026-W48 (weekly:2026-W48), against the live bundles published 2026-11-29T20:46:47+00:00 (publish run 46308211854, tool 2.59.0; collection 2026-11-29 about 14:41-14:44 CST, cloud host). The live queue also held 91 plan-mechanics items and patch-change:15140aded67576 (live patch 1.18.2, guidance reviewed for 1.18). Pred.gg failed on all seven ranks in that collection ('Pred.gg: no structured page responses found'), with no retained sample or definitions, so item, ability and loadout text is the omeda.city fallback and no rank has a Pred.gg sample. Every one of the 94 reviewed plans is inactive on every rank and was checked: 91 report changed mechanics that cannot be compared with fallback text, Akeron Support and Wukong Offlane stay parked by the owner's 1.18 decisions, and Argus Support waits only on the 1.18.2 review. All 87 reviewed Gold+ grades are withheld ('Patch or guidance needs review'); with no Pred.gg sample there is nothing to recheck them against, so none was rechecked or changed. The 91 plan-mechanics items and the patch-change item stay queued. Not a full review and not a 1.18.2 build pass.",
         "ledger": "docs/rechecks/2026-11-29-2134-ledger.json",
         "result": "0 changed, 0 checked and retained, 94 unresolved"
+      },
+      {
+        "kind": "weekly",
+        "week": "2026-W52",
+        "reviewed_at": "2026-12-28T21:40:00+00:00",
+        "items": [
+          "weekly:2026-W52",
+          "grade-moved:countess/midlane",
+          "grade-moved:zinx/support",
+          "plan-mechanics:adele/support",
+          "patch-change:17b9782d8e51fc"
+        ],
+        "scope": "Weekly backstop for 2026-W52 together with every item in the live queue, against the live bundles published 2026-12-28T18:35:46+00:00 (publish run 52358787514, tool 2.59.0; collection 2026-12-28 about 12:27-12:30 CST). Gold+ withheld grades: Countess Midlane and Zinx Support (statistics moved), both rechecked and kept. Gold+ inactive plans: Adele Support only, unresolved (Dawnstar text split differently on Gold+ and Diamond+). Other ranks: Bronze+, Silver+, Platinum+ and Master+ have every plan active; Diamond+ has only Adele Support inactive; Paragon+ has every plan inactive because Statz stopped publishing Paragon+ after 1.18 and Pred.gg failed, so it has no current mechanics text (unresolved, nothing to compare). Grades outside Gold+ show 'Review covers a different cohort' by design. patch-change:17b9782d8e51fc needs the one-time 1.19 strategy review (packet patch 1.18) and stays queued. Not a full review.",
+        "ledger": "docs/rechecks/2026-12-28-2133-ledger.json",
+        "result": "0 changed, 2 checked and retained, 3 unresolved"
       }
     ]
   },

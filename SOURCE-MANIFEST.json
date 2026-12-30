@@ -186,7 +186,7 @@
     "recommendation_view.js": "e91043d234099c260802a1c35e76bc0e963a85cc030d7f73a5b5c0cdc7b7a559",
     "review_gate.py": "7d51b1bd31e9fa47ac978798ea41db7d16ca3d7e899638fb187793838c8aa5c5",
     "review_queue.cjs": "4b791e5229ee4166fd9c9ebd64a4f602be3a65639cdd8a0a1b5b55784f960e0d",
-    "reviewed_guidance.json": "d486e21a9862788497344b7f0537d2013fcf124d28b105bd612a71f067fd76a8",
+    "reviewed_guidance.json": "dc08b8d789566767caf26c6601f84d293b1f33479f15ce44859c414779ac2c10",
     "shared_server.py": "1fff1e172f74d5764ed1ee9671fba59ec4c1eb7b4f87b0959eaf532602a339f7",
     "skill_guide.js": "d5b9d7c9d5cbb2d0bd5e41b2c9c9d73116caf9f0ef1e82cb58c211a4dc6c1312",
     "static_client.js": "2f8d0069aceadb603c718d18665da80fbf5b232a6e152a5f9c9a85d6d338ce5f",
@@ -437,6 +437,8 @@
     "docs/rechecks/2026-12-27-0915.md": "a25bc7d5dbca67e45eeb4d217ec99b330c590735512023ea1798f53b7eaff2d8",
     "tests/faith_carry_activation.test.cjs": "1fa1c459ec1e21cfd6e5a81eb8f3ed56eb8057f39f2b5fd42ee51796fd233fcb",
     "tests/deployed_smoke_identity.test.cjs": "35ce32a5a50907c4727892b1fa60f198b0acc18780e47c0f71498d7cd682d52f",
-    "tests/test_static_review_gate_settle.py": "37d520a6ce617f8b88bd9bf818bd0dd0434b685ebdf56e7ffc5c3fcd6c2617ef"
+    "tests/test_static_review_gate_settle.py": "37d520a6ce617f8b88bd9bf818bd0dd0434b685ebdf56e7ffc5c3fcd6c2617ef",
+    "docs/rechecks/2026-12-28-2133-ledger.json": "a77cc67c41c37c84b86375367eafad46914f734a67c3dc7624a19ff5a5f449c6",
+    "docs/rechecks/2026-12-28-2133.md": "31294db954abf5b36409195134b6e4ceb65d24e044d485d42e871040524254e6"
   }
 }
