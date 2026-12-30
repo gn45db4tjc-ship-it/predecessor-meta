@@ -118,6 +118,10 @@ In order. Grades first, as the brief asks.
 - **Watchdog:** a recheck queued for over 24 hours is reported as `queue-overdue`.
 - **Watchdog (2.57.0):** a live site whose manifest app release differs from main's `VERSION` 90 minutes after main last changed is reported as `release-behind` (no refresh request; the next hourly publication publishes main again).
 - **Watchdog (PRED-M11, owner's decision of 28 Nov 2026):** when the publisher's 24-hour recovery hold (`live_recovery_hold_hours`) ends with a rank the live site had still not restored or replaced, the site is published without it and the manifest names that rank in `recovery_expired` (`static_publish.expired_hold`); the watchdog reports it as `recovery-expired` (no refresh request; each publication run retries the restore).
+- **A second cache loss (PRED-M27, #297, 29 Dec 2026):** the published manifest carries each missing rank with the date it needs and its own start (`recovery_expired`), and a restore takes that back (`static_publish.published_recovery`), so a rank stays named and keeps its own 24 hours when the saved state is lost again. Three gaps the owner accepted on 29 Dec 2026, listed on #284 for a later fix:
+  - A rank whose date is unknown takes the date of a live manifest that lists it and names nothing missing. If that manifest is an older one, its older bundle ends the gap.
+  - A rank whose saved date is unreadable loses its name and becomes an unknown gap (`*`), and that gap's 24 hours begin again.
+  - A record without any map of start times gives every rank the record's oldest start, whether it is the saved record or the published one.
 - **Tests:**
   - `tests/recheck_queue.test.cjs` (5);
   - `tests/test_static_recheck_log.py` (3);
