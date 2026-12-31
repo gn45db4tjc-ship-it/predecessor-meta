@@ -1,7 +1,10 @@
 {
  "schema": 1,
- "checked_at": "2026-12-31T15:38:08+00:00",
+ "checked_at": "2026-12-31T18:37:54+00:00",
  "open": {
+  "stats-age": {
+   "first_seen": "2026-12-31T18:37:54+00:00"
+  },
   "pred-age": {
    "first_seen": "2026-11-04T18:10:16+00:00"
   },
@@ -1617,6 +1620,12 @@
    "at": "2026-12-31T12:48:25+00:00",
    "started_at": "2026-12-31T12:40:01+00:00",
    "hours": 0.1
+  },
+  {
+   "id": "stats-age",
+   "event": "started",
+   "at": "2026-12-31T18:37:54+00:00",
+   "summary": "Statistics older than 24 hours: Gold+ (24 h), Bronze+ (24 h), Silver+ (24 h), Platinum+ (24 h), Diamond+ (24 h), Master+ (24 h)."
   }
  ]
 }
